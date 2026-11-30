@@ -3,13 +3,15 @@ extends Node
 ## (and one through the camcorder), and prints the average frame time and
 ## the GPU time of the 3D view at each spot, then quits. Run it before and
 ## after any visual change (dev_guidelines §9):
-##   godot --path game res://scenes/dev/bench.tscn -- --seed 1 [--graphics low|high] [--frames N] [--bench-shots <dir>]
+##   godot --path game res://scenes/dev/bench.tscn -- --seed 1 [--graphics low|high] [--frames N] [--bench-shots <dir>] [--station]
 ## --graphics is for this run only (not saved); --bench-shots also saves a
 ## screenshot of each spot.
 
 const MAIN := preload("res://scenes/main.tscn")
 ## Room type, through the camcorder.
 const SPOTS := [["hall", false], ["living", false], ["kitchen", false], ["kid", false], ["bedroom", false], ["hall", true]]
+## The second night (--station): Canal 9.
+const STATION_SPOTS := [["hall", false], ["studio", false], ["wardrobe", false], ["control", false], ["archive", false], ["hall", true]]
 
 
 func _ready() -> void:
@@ -36,7 +38,7 @@ func _ready() -> void:
 	var total_frame := 0.0
 	var total_gpu := 0.0
 	var n := 0
-	for spot: Array in SPOTS:
+	for spot: Array in (STATION_SPOTS if args.has("--station") else SPOTS):
 		if not _look_across(player, level, spot[0]):
 			continue
 		player.camcorder.force_held = spot[1]

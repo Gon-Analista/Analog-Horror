@@ -60,6 +60,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(Net.GAME_SCENE)
 		return
 	_build()
+	LoadingScreen.warm(Net.GAME_SCENE)  # (pressing play, it is already loaded)
 	if _reopen_options:
 		_reopen_options = false
 		_show_options(true)

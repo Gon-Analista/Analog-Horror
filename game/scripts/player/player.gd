@@ -118,7 +118,7 @@ func _ready() -> void:
 	collision_mask = Tuning.LAYER_WORLD | Tuning.LAYER_BOARDS
 	camera.current = is_local
 	camera.cull_mask &= ~TvBroadcast.FEED_LAYER  # only the TV's camera sees that
-	camera.fov = Tuning.FOV
+	camera.fov = Settings.fov
 	avatar = PlayerAvatar.new()
 	avatar.tint = tint
 	add_child(avatar)

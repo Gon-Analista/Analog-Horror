@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 	# FOV matters for the remote cameras too: the host checks their frame.
 	var cam := _player.camera
 	fov_kick = move_toward(fov_kick, 0.0, delta * 14.0)
-	cam.fov = lerpf(Tuning.FOV, Tuning.FILM_FOV, smoothstep(0.0, 1.0, raise)) - fov_kick
+	cam.fov = lerpf(Settings.fov, Tuning.FILM_FOV, smoothstep(0.0, 1.0, raise)) - fov_kick
 	if _player.seated:
 		cam.fov = _player.seat_fov  # sat: eyes on the screen
 	if filming or reveal or peeked:

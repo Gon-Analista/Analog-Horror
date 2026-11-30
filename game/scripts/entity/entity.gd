@@ -28,6 +28,8 @@ extends Node3D
 ##   LURK         saw you from afar: waits behind a corner near you, leaning out
 ##   AMBUSH       the Director guessed where you are going: it waits there
 ##   CORPSE       goes back for a body, drags it around laughing and throws it
+##   CORNER       you are shut in a room with one way out: it goes to that
+##                doorway, leans in to look at you, smiles... and lunges
 ## It only catches someone it can reach: close, on the same floor, nothing
 ## between (never through a wall or a corner), and not hidden, unless it
 ## checks the hiding place and has a reason to find you there.
@@ -41,7 +43,7 @@ signal moment(kind: String, who: Player)
 const LAYER_MASK := 2  # visual layer 2
 enum State { DORMANT, STALKING, FROZEN, FEEDING }
 enum Pose { STAND, REACH, TILT, PEEK, CROUCH, LUNGE, CRAWL, WALK, GALLOP, STRETCH, RUN }
-enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK }
+enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK, CORNER }
 
 ## The drawing: the new one (tools/gen_entity_v2.py, the costume from the
 ## show) or the classic ink one (tools/gen_entity.py); Net.entity_style.
@@ -237,6 +239,11 @@ var _twitch := Vector3.ZERO
 var _behind_dir := Vector3.BACK
 var _turned_t := 0.0
 var _burst := 0.0
+## CORNER: the doorway of the room they are shut in, how long it has been
+## leaning in there (<0: still on its way), and when it may do it again.
+var _corner_door := Vector3i(-1, -1, -1)
+var _corner_t := -1.0
+var _corner_cool := 0.0
 # The flash: who burned it, where it runs to, how long it lies low, and from
 # which side it came last time (it comes back another way).
 var _flash_immune := 0.0
@@ -470,7 +477,7 @@ func hint(pos: Vector3) -> void:
 ## Host (Director): go and wait behind a corner of `dest`, where `p` is
 ## going, out of their sight. False if there is no such corner (or it is busy).
 func ambush(p: Player, dest: Vector3i) -> bool:
-	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.PEEK] or _carrying() or enraged or hunt_only or camping():
+	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.PEEK, Mode.CORNER] or _carrying() or enraged or hunt_only or camping():
 		return false
 	var look := level.center(dest) + Vector3.UP * 1.4
 	var up := _rng.randf() < 0.5 and _pick_ceiling(level.nearest_walkable(level.cell_of(p.global_position)), dest)
@@ -797,7 +804,7 @@ func _too_close(c: Vector3i) -> bool:
 
 ## Busy with someone, or close to someone (the Director leaves it alone).
 func engaged(alive: Array[Player]) -> bool:
-	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.FLEE, Mode.STALK] or _recover > 0.0:
+	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.FLEE, Mode.STALK, Mode.CORNER] or _recover > 0.0:
 		return true
 	for p in alive:
 		if _steps_to(p.global_position) <= 3:
@@ -937,6 +944,7 @@ func _think(delta: float) -> void:
 			filmer = p
 	_fury = maxf(0.0, _fury - delta)
 	_burst = maxf(0.0, _burst - delta)
+	_corner_cool = maxf(0.0, _corner_cool - delta)
 	_flash_immune = maxf(0.0, _flash_immune - delta)
 	# Burned by the flash: coming apart, then gone (somewhere else, unseen,
 	# silent), then back from there.
@@ -1035,6 +1043,8 @@ func _think(delta: float) -> void:
 			_stalk(delta)
 		Mode.PEEK:
 			_peek_hidden()
+		Mode.CORNER:
+			_corner(delta)
 	_camp = clampf(_camp + (delta if mode in [Mode.LURK, Mode.AMBUSH] else -delta * 0.5), 0.0, Tuning.CAMP_MAX * 2.0)
 	if mode != Mode.FOLLOW:
 		_stared = 0.0
@@ -1188,8 +1198,23 @@ func _decide(alive: Array[Player], delta: float) -> void:
 		if _recover <= 0.0:
 			_comeback(alive)
 		return
-	if mode == Mode.PEEK:
-		return  # leaning into a hiding place: nothing else matters
+	if mode == Mode.PEEK or mode == Mode.CORNER:
+		return  # leaning into a hiding place, or at the door of a room it has them shut in
+	# Someone it knows is shut in a room with one way out, and it is near
+	# that way: it goes to the door to show itself first.
+	var shut_in: Player = null
+	if _corner_cool <= 0.0 and not _carrying() and not _taking_away and mode != Mode.CORPSE:
+		for q in _seen:
+			if shut_in == null or _pull(q) < _pull(shut_in):
+				shut_in = q
+		if shut_in == null and mode == Mode.CHASE and target and target.alive and _clue_age < Tuning.CORNER_CLUE_AGE:
+			shut_in = target
+	if shut_in:
+		var door := _trap_door(shut_in)
+		if door.x >= 0:
+			_start_corner(shut_in, door)
+			_heard_new = false
+			return
 	if enraged and not hunt_only:
 		# It does not know where you are, but it hunts harder: every few
 		# seconds it goes to sniff around somebody (roughly where), and it
@@ -1264,7 +1289,7 @@ func _decide(alive: Array[Player], delta: float) -> void:
 	_heard_new = false
 	if _mode_left <= 0.0:
 		match mode:
-			Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.INVESTIGATE:
+			Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.INVESTIGATE, Mode.CORNER:
 				_start_search("se acaba el tiempo")
 			Mode.SEARCH:
 				if _rng.randf() < 0.4:
@@ -1757,6 +1782,84 @@ func _peek_into(spot: HideSpot, p: Player) -> void:
 	_say("voice_found")
 	_note(events, "te encuentra escondido (%s)" % p.display_name)
 	moment.emit("peek", p)
+
+
+## The doorway of the room `p` is shut in, if that room has one way out
+## (not the hall), it is a plain doorway, and it is outside, a few steps
+## from it. (-1, -1, -1) otherwise.
+func _trap_door(p: Player) -> Vector3i:
+	var none := Vector3i(-1, -1, -1)
+	if p.is_hidden():
+		return none
+	var L := level.layout
+	var room := L.room_at(level.nearest_walkable(level.cell_of(p.global_position)))
+	if room < 0 or L.rooms[room].type == "hall":
+		return none
+	var rect: Rect2i = L.rooms[room].rect
+	var f: int = L.rooms[room].floor
+	var doors := {}
+	for z in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			for d in HouseLayout.DIRS:
+				var n := Vector3i(x + d.x, f, z + d.y)
+				if L.char_at(n) in ["D", "U", "X"]:
+					doors[n] = true
+	if doors.size() != 1:
+		return none
+	var door: Vector3i = doors.keys()[0]
+	if L.char_at(door) != "D":
+		return none
+	var me := level.nearest_walkable(level.cell_of(global_position))
+	if L.room_at(me) == room:
+		return none  # already in there with them: just get them
+	var steps := level.path(me, door).size()
+	if (steps == 0 and me != door) or steps > Tuning.CORNER_REACH:
+		return none
+	return door
+
+
+func _start_corner(p: Player, door: Vector3i) -> void:
+	target = p
+	_corner_door = door
+	_corner_t = -1.0
+	_corner_cool = Tuning.CORNER_COOLDOWN
+	_set_mode(Mode.CORNER, 12.0, "%s está encerrado: va a la puerta" % p.display_name)
+
+
+## At the door of the room they are shut in: in the doorway it leans in,
+## peering, then its neck grows and the head comes at them, smiling...
+## and it lunges, far too fast. (The flash still burns it as anywhere.)
+func _corner(delta: float) -> void:
+	if _mode_left <= 0.0:
+		_start_chase("no llega a la puerta")
+		return
+	if target == null or not target.alive or target.is_hidden():
+		_start_search("se le esconde")
+		return
+	if _corner_t < 0.0:
+		if _trap_door(target) != _corner_door:
+			_start_chase("sale de la habitación")
+			return
+		var at := level.center(_corner_door)
+		_walk_to(at, maxf(Tuning.CHASE_MIN_SPEED, speed() * Tuning.CHASE_SPEED_MULT) * delta, delta)
+		if _flat(at - global_position).length() < 0.3:
+			_corner_t = 0.0
+			pose = Pose.PEEK
+			_facing = _flat(target.global_position - global_position).normalized()
+			_say("voice_giggle")
+			_note(events, "se asoma a la puerta y sonríe a %s" % target.display_name)
+			moment.emit("found", target)
+		return
+	_corner_t += delta
+	if _corner_t > Tuning.CORNER_PEEK:
+		pose = Pose.STRETCH
+	if _corner_t >= Tuning.CORNER_STARE:
+		pose = Pose.STAND
+		_shout_in = 8.0
+		_scream()
+		_fury = Tuning.FURY_TIME
+		_burst = Tuning.BURST_TIME
+		_start_chase("encerrado: se asoma, sonríe y se lanza")
 
 
 func _peek_hidden() -> void:
@@ -2342,7 +2445,7 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 	var eye := viewer.camera.global_position if viewer else Vector3.INF
 	# After them (or at them): it faces you and its head turns to you.
 	# Otherwise it does not know where you are, and does not look at you.
-	var aware := mode in [Mode.CHASE, Mode.STALK, Mode.FOLLOW, Mode.PEEK] or state == State.FEEDING or _scare > 0.0 \
+	var aware := mode in [Mode.CHASE, Mode.STALK, Mode.FOLLOW, Mode.PEEK, Mode.CORNER] or state == State.FEEDING or _scare > 0.0 \
 			or shown_pose == Pose.STRETCH or shown_pose == Pose.LUNGE or on_ceiling
 	var want := _model_yaw
 	if moved.length() > 0.004 and not on_ceiling and mode != Mode.PEEK and state != State.FEEDING:

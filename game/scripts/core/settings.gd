@@ -36,6 +36,11 @@ var reduce_flashes := false
 var photosensitivity_seen := false
 const SENS_MIN := 0.25
 const SENS_MAX := 2.5
+## Field of view, looking with your own eyes (degrees, vertical). The
+## camcorder's view is the camcorder's: it does not change.
+var fov := Tuning.FOV
+const FOV_MIN := 60.0
+const FOV_MAX := 100.0
 ## The language the game is written in (its texts are the keys).
 const SOURCE_LANGUAGE := "es"
 ## Each language's name in itself, for the options. (A new language with
@@ -154,6 +159,11 @@ func look_scale() -> Vector2:
 	return Vector2(k, -k if invert_y else k)
 
 
+func set_fov(value: float) -> void:
+	fov = clampf(roundf(value), FOV_MIN, FOV_MAX)
+	save()
+
+
 func set_mouse_sens(value: float) -> void:
 	mouse_sens = clampf(value, SENS_MIN, SENS_MAX)
 	save()
@@ -210,6 +220,7 @@ func save() -> void:
 	cfg.set_value("display", "graphics", graphics)
 	cfg.set_value("game", "reload_hint_seen", reload_hint_seen)
 	cfg.set_value("controls", "mouse_sens", mouse_sens)
+	cfg.set_value("display", "fov", fov)
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("display", "reduce_flashes", reduce_flashes)
 	cfg.set_value("display", "photosensitivity_seen", photosensitivity_seen)
@@ -230,6 +241,7 @@ func _load() -> void:
 	graphics = str(cfg.get_value("display", "graphics", "high"))
 	reload_hint_seen = bool(cfg.get_value("game", "reload_hint_seen", false))
 	mouse_sens = clampf(float(cfg.get_value("controls", "mouse_sens", 1.0)), SENS_MIN, SENS_MAX)
+	fov = clampf(float(cfg.get_value("display", "fov", Tuning.FOV)), FOV_MIN, FOV_MAX)
 	invert_y = bool(cfg.get_value("controls", "invert_y", false))
 	reduce_flashes = bool(cfg.get_value("display", "reduce_flashes", false))
 	photosensitivity_seen = bool(cfg.get_value("display", "photosensitivity_seen", false))

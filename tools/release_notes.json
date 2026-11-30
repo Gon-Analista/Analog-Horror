@@ -1,4 +1,13 @@
 [
+  {"version": "0.4.5", "items": [
+    {"t": "fix", "es": "Con 3 o más jugadores, uno veía la partida por los ojos de otro.", "en": "With 3 or more players, one of them saw the game through someone else's eyes."}
+  ]},
+  {"version": "0.4.4", "items": [
+    {"t": "new", "es": "Si te encierras en una habitación sin otra salida, la Visita se asoma a la puerta, te sonríe... y se lanza.", "en": "Shut yourself in a room with no other way out and the Visitor leans in at the door, smiles at you... and lunges."},
+    {"t": "new", "es": "Pantalla de carga al empezar la partida (antes parecía que el juego se quedaba pegado).", "en": "A loading screen when the night starts (before, the game seemed to freeze)."},
+    {"t": "new", "es": "Opción de campo de visión (FOV) en Opciones y en la pausa.", "en": "Field of view (FOV) option in Options and in the pause menu."},
+    {"t": "fix", "es": "Los maniquíes y otros muebles ya no tapan el flash ni la cámara más de lo que se ven.", "en": "Dress forms and other furniture no longer block the flash or the camera beyond what you see."}
+  ]},
   {"version": "0.4.3", "items": [
     {"t": "new", "es": "Casas más grandes con habitaciones nuevas: despacho con pasillos de estanterías, lavadero, cuarto de juegos, cuarto de costura, despensa y más.", "en": "Bigger houses with new rooms: a study with aisles of bookcases, a laundry, a playroom, a sewing room, a pantry and more."},
     {"t": "up", "es": "Al coger la última cinta, un aviso claro: sal por la puerta por la que entraste.", "en": "When you take the last tape, a clear message: get out through the door you came in by."},

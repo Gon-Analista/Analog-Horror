@@ -96,6 +96,21 @@ func run_smoke(main: Node) -> void:
 
 	await get_tree().physics_frame
 	_check_pickups(run)
+	# A look (the flash, the camera) goes past a dress form and under a
+	# table; a body bumps into both.
+	var see_through := true
+	var bump := true
+	var looks := run.level.get_world_3d().direct_space_state
+	for ch: String in ["n", "t"]:
+		for c: Vector3i in run.level.layout.find_all(ch):
+			var y := 0.5 if ch == "n" else 0.4
+			var a := run.level.center(c) + Vector3(-0.45, y, 0.01)  # (inside the cell: next to it may be a wall)
+			var b := run.level.center(c) + Vector3(0.45, y, 0.01)
+			see_through = see_through and looks.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, Tuning.LAYER_WORLD)).is_empty()
+			var body_q := PhysicsRayQueryParameters3D.create(a, b, player.collision_mask)
+			body_q.hit_from_inside = true
+			bump = bump and not looks.intersect_ray(body_q).is_empty()
+	_check("looks go past dress forms and under tables; bodies bump into them", see_through and bump, "see=%s bump=%s" % [see_through, bump])
 	await _check_batteries(run, player)
 
 	# 1. The camera no longer stops it: filmed, it comes on; the flash
@@ -233,6 +248,7 @@ func run_smoke(main: Node) -> void:
 	await _check_voice(main, player)
 	await _check_doors(main, run, player, entity)
 	await _check_windows(run, player)
+	await _check_corner(run, player, entity)
 	# Translations: English loaded and complete for what the menu shows;
 	# Spanish (the source) shows the text itself.
 	var was := TranslationServer.get_locale()
@@ -909,7 +925,7 @@ func _check_windows(run: Run, player: Player) -> void:
 	# Out through the gap under the lifted sash: something solid stops you.
 	var from := level.center(room) + Vector3.UP * (HouseWindow.SILL_Y + 0.2)
 	var out := Vector3(-w.inward.x, 0, -w.inward.y)
-	var q := PhysicsRayQueryParameters3D.create(from, from + out * 2.5, Tuning.LAYER_WORLD)
+	var q := PhysicsRayQueryParameters3D.create(from, from + out * 2.5, player.collision_mask)  # (what a body bumps into)
 	var blocked := not player.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	run._request_window(String(w.name))
 	var closed := not w.is_open
@@ -925,6 +941,74 @@ func _check_windows(run: Run, player: Player) -> void:
 ## the entity at it); the entity opens a closed door in its way and goes
 ## over a stable one; a closed door blocks its sight; a friend's flash
 ## dazzles you.
+## Shut in a room with one way out: it goes to that doorway, leans in and
+## smiles, then lunges, far too fast.
+func _check_corner(run: Run, player: Player, entity: Entity) -> void:
+	var L := run.level.layout
+	var door := Vector3i(-1, -1, -1)
+	var room := -1
+	for i in L.rooms.size():
+		if L.rooms[i].type == "hall":
+			continue
+		var rect: Rect2i = L.rooms[i].rect
+		var doors := {}
+		for z in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				for d in HouseLayout.DIRS:
+					var n := Vector3i(x + d.x, L.rooms[i].floor, z + d.y)
+					if L.char_at(n) in ["D", "U", "X"]:
+						doors[n] = true
+		if doors.size() == 1 and L.char_at(doors.keys()[0]) == "D":
+			door = doors.keys()[0]
+			room = i
+			break
+	if room < 0:
+		_check("shut in a room: (no dead end in this house)", true, "")
+		return
+	var dist := L.distances(door)
+	var inside := door
+	var outside := door
+	for c: Vector3i in dist.keys():
+		if L.room_at(c) == room and int(dist[c]) > int(dist.get(inside, 0)):
+			inside = c
+		elif L.room_at(c) != room and int(dist[c]) == 4 and outside == door:
+			outside = c
+	var was_phase := run.phase
+	var was_alive := player.alive
+	var was_processing := entity.is_physics_processing()
+	run.phase = Run.Phase.PLAYING
+	player.alive = true
+	player.net_god = true
+	entity.vanishing = false
+	entity.gone = false
+	entity.global_position = run.level.center(outside)
+	entity.net_pos = entity.global_position
+	entity._corner_cool = 0.0
+	entity.target = player
+	entity._start_chase("prueba")
+	entity._clue_age = 0.0
+	entity._clue_pos = player.global_position
+	player.global_position = run.level.center(inside)
+	entity.set_physics_process(true)
+	await _wait(0.3)
+	var went := entity.mode == Entity.Mode.CORNER
+	var t := 0.0
+	while entity._corner_t < 0.0 and t < 5.0 and entity.mode == Entity.Mode.CORNER:
+		await _wait(0.1)
+		t += 0.1
+	var leaned := entity._corner_t >= 0.0 and entity.pose == Entity.Pose.PEEK and run.level.cell_of(entity.global_position) == door
+	await _wait(Tuning.CORNER_STARE + 0.2)
+	var lunged := entity.mode == Entity.Mode.CHASE and entity._burst > 0.0
+	_check("shut in a room: it goes to the doorway, leans in smiling, then lunges", went and leaned and lunged,
+			"went=%s leaned=%s (t=%.1f pose=%s at %s, door %s) lunged=%s mode=%s" % [went, leaned, t, Entity.Pose.keys()[entity.pose],
+			run.level.cell_of(entity.global_position), door, lunged, Entity.Mode.keys()[entity.mode]])
+	entity.resume()
+	entity.set_physics_process(was_processing)
+	player.net_god = false
+	player.alive = was_alive
+	run.phase = was_phase
+
+
 func _check_doors(main: Node, run: Run, player: Player, entity: Entity) -> void:
 	var level := run.level
 	var full: Door = null

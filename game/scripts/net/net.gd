@@ -333,8 +333,7 @@ func _start(p_seed: int, tapes: int, p_mode := 0, p_entity := 0, p_bots := 0) ->
 
 func _enter_game() -> void:
 	log_line("enter game, my id %d, roster %s" % [my_id(), players.keys()])
-	get_tree().change_scene_to_file(GAME_SCENE)
-	TapeCut.play(get_tree())
+	LoadingScreen.go(get_tree(), GAME_SCENE)
 
 
 func _local_address() -> String:

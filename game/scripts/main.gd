@@ -193,4 +193,9 @@ func _spawn_players() -> Dictionary:
 		world.add_child(b)
 		b.set_multiplayer_authority(1)
 		out[id] = b
+	# Through our own eyes. (Each body has a camera; whichever entered the
+	# view first could stay the current one: with three or more players,
+	# one of them looked out through someone else's eyes, at himself.)
+	if player:
+		player.camera.make_current()
 	return out

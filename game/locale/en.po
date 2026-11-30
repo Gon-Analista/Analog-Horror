@@ -127,7 +127,7 @@ msgstr "%s is gone"
 msgid "Solo el anfitrión puede crear bots"
 msgstr "Only the host can add bots"
 
-#: scripts/core/run.gd:771 scripts/main.gd:191 scripts/ui/menu.gd:286
+#: scripts/core/run.gd:771 scripts/main.gd:191 scripts/ui/menu.gd:287
 msgid "Bot %d"
 msgstr "Bot %d"
 
@@ -243,27 +243,31 @@ msgstr "Camcorder"
 msgid "Batería"
 msgstr "Battery"
 
-#: scripts/ui/access_options.gd:13
+#: scripts/ui/access_options.gd:14
 msgid "SENSIBILIDAD"
 msgstr "SENSITIVITY"
 
-#: scripts/ui/access_options.gd:40
+#: scripts/ui/access_options.gd:34
+msgid "CAMPO DE VISIÓN"
+msgstr "FIELD OF VIEW"
+
+#: scripts/ui/access_options.gd:61
 msgid "Menos ruido de imagen, destellos y cortes de color (fotosensibilidad)"
 msgstr "Less picture noise, flashes and colour cuts (photosensitivity)"
 
-#: scripts/ui/access_options.gd:45
+#: scripts/ui/access_options.gd:66
 msgid "EJE Y: INVERTIDO"
 msgstr "Y AXIS: INVERTED"
 
-#: scripts/ui/access_options.gd:45
+#: scripts/ui/access_options.gd:66
 msgid "EJE Y: NORMAL"
 msgstr "Y AXIS: NORMAL"
 
-#: scripts/ui/access_options.gd:49
+#: scripts/ui/access_options.gd:70
 msgid "MENOS DESTELLOS: SÍ"
 msgstr "FEWER FLASHES: ON"
 
-#: scripts/ui/access_options.gd:49
+#: scripts/ui/access_options.gd:70
 msgid "MENOS DESTELLOS: NO"
 msgstr "FEWER FLASHES: OFF"
 
@@ -279,123 +283,127 @@ msgstr "This game has flickering lights, flashes and intermittent picture noise 
 msgid "(pulsa una tecla para seguir)"
 msgstr "(press any key to continue)"
 
-#: scripts/ui/entity_monitor.gd:53
+#: scripts/ui/entity_monitor.gd:55
 msgid "MERODEA"
 msgstr "ROAMING"
 
-#: scripts/ui/entity_monitor.gd:53
+#: scripts/ui/entity_monitor.gd:55
 msgid "INVESTIGA"
 msgstr "INVESTIGATING"
 
-#: scripts/ui/entity_monitor.gd:53
+#: scripts/ui/entity_monitor.gd:55
 msgid "BUSCA"
 msgstr "SEARCHING"
 
-#: scripts/ui/entity_monitor.gd:54
+#: scripts/ui/entity_monitor.gd:56
 msgid "PERSIGUE"
 msgstr "CHASING"
 
-#: scripts/ui/entity_monitor.gd:54
+#: scripts/ui/entity_monitor.gd:56
 msgid "SIGUE"
 msgstr "FOLLOWING"
 
-#: scripts/ui/entity_monitor.gd:54
+#: scripts/ui/entity_monitor.gd:56
 msgid "ACECHA"
 msgstr "LURKING"
 
-#: scripts/ui/entity_monitor.gd:55
+#: scripts/ui/entity_monitor.gd:57
 msgid "EMBOSCADA"
 msgstr "AMBUSH"
 
-#: scripts/ui/entity_monitor.gd:55
+#: scripts/ui/entity_monitor.gd:57
 msgid "CADÁVER"
 msgstr "BODY"
 
-#: scripts/ui/entity_monitor.gd:55
+#: scripts/ui/entity_monitor.gd:57
 msgid "HUYE"
 msgstr "FLEEING"
 
-#: scripts/ui/entity_monitor.gd:55
+#: scripts/ui/entity_monitor.gd:57
 msgid "SIGILO"
 msgstr "STALKING"
 
-#: scripts/ui/entity_monitor.gd:56
+#: scripts/ui/entity_monitor.gd:58
 msgid "SE ASOMA"
 msgstr "PEEKING"
 
-#: scripts/ui/entity_monitor.gd:99
+#: scripts/ui/entity_monitor.gd:58
+msgid "ENCERRADO"
+msgstr "CORNERED"
+
+#: scripts/ui/entity_monitor.gd:101
 msgid "Empezar otra noche siendo la Visita"
 msgstr "Start another night as the Visitor"
 
-#: scripts/ui/entity_monitor.gd:99
+#: scripts/ui/entity_monitor.gd:101
 msgid "Empezar otra noche como jugador"
 msgstr "Start another night as a player"
 
-#: scripts/ui/entity_monitor.gd:178
+#: scripts/ui/entity_monitor.gd:180
 msgid "ESTADO %s   POSE %s%s"
 msgstr "STATE %s   POSE %s%s"
 
-#: scripts/ui/entity_monitor.gd:178
+#: scripts/ui/entity_monitor.gd:180
 msgid "   ENFURECIDA"
 msgstr "   ENRAGED"
 
-#: scripts/ui/entity_monitor.gd:179
+#: scripts/ui/entity_monitor.gd:181
 msgid "MODO %s  (%.0f s)"
 msgstr "MODE %s  (%.0f s)"
 
-#: scripts/ui/entity_monitor.gd:181
+#: scripts/ui/entity_monitor.gd:183
 msgid "OBJETIVO %s"
 msgstr "TARGET %s"
 
-#: scripts/ui/entity_monitor.gd:182
+#: scripts/ui/entity_monitor.gd:184
 msgid "VE A %s"
 msgstr "SEES %s"
 
-#: scripts/ui/entity_monitor.gd:182
+#: scripts/ui/entity_monitor.gd:184
 msgid "nadie"
 msgstr "nobody"
 
-#: scripts/ui/entity_monitor.gd:185
+#: scripts/ui/entity_monitor.gd:187
 msgid "SABE nada de vosotros"
 msgstr "KNOWS nothing about you"
 
-#: scripts/ui/entity_monitor.gd:187
+#: scripts/ui/entity_monitor.gd:189
 msgid "PISTA hace %.1f s · %s%s"
 msgstr "CLUE %.1f s ago · %s%s"
 
-#: scripts/ui/entity_monitor.gd:187
+#: scripts/ui/entity_monitor.gd:189
 msgid "vista"
 msgstr "seen"
 
-#: scripts/ui/entity_monitor.gd:187
+#: scripts/ui/entity_monitor.gd:189
 msgid "oída"
 msgstr "heard"
 
-#: scripts/ui/entity_monitor.gd:187
+#: scripts/ui/entity_monitor.gd:189
 msgid " · exacta"
 msgstr " · exact"
 
-#: scripts/ui/entity_monitor.gd:189
+#: scripts/ui/entity_monitor.gd:191
 msgid "TE VIO ESCONDERTE EN %s"
 msgstr "SAW YOU HIDE IN %s"
 
-#: scripts/ui/entity_monitor.gd:190
+#: scripts/ui/entity_monitor.gd:192
 msgid "DIRECTOR calma %.0f / %.0f s"
 msgstr "DIRECTOR calm %.0f / %.0f s"
 
-#: scripts/ui/entity_monitor.gd:192
+#: scripts/ui/entity_monitor.gd:194
 msgid "(su mente corre en el anfitrión)"
 msgstr "(its mind runs on the host)"
 
-#: scripts/ui/entity_monitor.gd:194
+#: scripts/ui/entity_monitor.gd:196
 msgid "A TI %.1f m"
 msgstr "TO YOU %.1f m"
 
-#: scripts/ui/entity_monitor.gd:196
+#: scripts/ui/entity_monitor.gd:198
 msgid "DECISIONES"
 msgstr "DECISIONS"
 
-#: scripts/ui/entity_monitor.gd:197
+#: scripts/ui/entity_monitor.gd:199
 msgid "HA DICHO"
 msgstr "HAS SAID"
 
@@ -451,255 +459,267 @@ msgstr "RIGHT"
 msgid "Arrastra para cambiar · TAB: cerrar"
 msgstr "Drag to swap · TAB: close"
 
-#: scripts/ui/menu.gd:171
+#: scripts/ui/loading_screen.gd:72
+msgid "CALLE OLMOS · 14 OCT 1989"
+msgstr "OLMOS STREET · OCT 14 1989"
+
+#: scripts/ui/loading_screen.gd:82
+msgid "CARGANDO LA CINTA"
+msgstr "LOADING THE TAPE"
+
+#: scripts/ui/loading_screen.gd:116
+msgid "ENTRANDO EN LA CASA"
+msgstr "ENTERING THE HOUSE"
+
+#: scripts/ui/menu.gd:172
 msgid "Creando sala…"
 msgstr "Creating room…"
 
-#: scripts/ui/menu.gd:182
+#: scripts/ui/menu.gd:183
 msgid "Escribe el código de la sala"
 msgstr "Type the room code"
 
-#: scripts/ui/menu.gd:185
+#: scripts/ui/menu.gd:186
 msgid "Buscando la sala…"
 msgstr "Looking for the room…"
 
-#: scripts/ui/menu.gd:194
+#: scripts/ui/menu.gd:195
 msgid "Conectando…"
 msgstr "Connecting…"
 
-#: scripts/ui/menu.gd:210
+#: scripts/ui/menu.gd:211
 msgid "Operador"
 msgstr "Operator"
 
-#: scripts/ui/menu.gd:261
+#: scripts/ui/menu.gd:262
 msgid "SALA LAN · %s"
 msgstr "LAN ROOM · %s"
 
-#: scripts/ui/menu.gd:263
+#: scripts/ui/menu.gd:264
 msgid "CÓDIGO DE SALA: %s"
 msgstr "ROOM CODE: %s"
 
-#: scripts/ui/menu.gd:275
+#: scripts/ui/menu.gd:276
 msgid "  (anfitrión)"
 msgstr "  (host)"
 
-#: scripts/ui/menu.gd:286
+#: scripts/ui/menu.gd:287
 msgid "  (IA)"
 msgstr "  (AI)"
 
-#: scripts/ui/menu.gd:289
+#: scripts/ui/menu.gd:290
 msgid "  · libre"
 msgstr "  · open"
 
-#: scripts/ui/menu.gd:298 scripts/ui/menu.gd:459
+#: scripts/ui/menu.gd:299 scripts/ui/menu.gd:460
 msgid "BOTS: %d"
 msgstr "BOTS: %d"
 
-#: scripts/ui/menu.gd:299
+#: scripts/ui/menu.gd:300
 msgid "Esperando a que el anfitrión empiece…"
 msgstr "Waiting for the host to start…"
 
-#: scripts/ui/menu.gd:388
+#: scripts/ui/menu.gd:389
 msgid "UNIDAD DE RECUPERACIÓN · CANAL 9 · 1989"
 msgstr "RECOVERY UNIT · CHANNEL 9 · 1989"
 
-#: scripts/ui/menu.gd:392
+#: scripts/ui/menu.gd:393
 msgid "NOMBRE "
 msgstr "NAME "
 
-#: scripts/ui/menu.gd:403
+#: scripts/ui/menu.gd:404
 msgid "JUGAR SOLO"
 msgstr "PLAY ALONE"
 
-#: scripts/ui/menu.gd:405 scripts/ui/pause_menu.gd:38
+#: scripts/ui/menu.gd:406 scripts/ui/pause_menu.gd:38
 msgid "OPCIONES"
 msgstr "OPTIONS"
 
-#: scripts/ui/menu.gd:406
+#: scripts/ui/menu.gd:407
 msgid "CREAR SALA ONLINE"
 msgstr "CREATE ONLINE ROOM"
 
-#: scripts/ui/menu.gd:409
+#: scripts/ui/menu.gd:410
 msgid "UNIRSE"
 msgstr "JOIN"
 
-#: scripts/ui/menu.gd:411
+#: scripts/ui/menu.gd:412
 msgid "código"
 msgstr "code"
 
-#: scripts/ui/menu.gd:415
+#: scripts/ui/menu.gd:416
 msgid "LAN"
 msgstr "LAN"
 
-#: scripts/ui/menu.gd:416 scripts/ui/menu.gd:634
+#: scripts/ui/menu.gd:417 scripts/ui/menu.gd:635
 msgid "CRÉDITOS"
 msgstr "CREDITS"
 
-#: scripts/ui/menu.gd:417
+#: scripts/ui/menu.gd:418
 msgid "SALIR"
 msgstr "QUIT"
 
-#: scripts/ui/menu.gd:431
+#: scripts/ui/menu.gd:432
 msgid "COPIAR"
 msgstr "COPY"
 
-#: scripts/ui/menu.gd:433
+#: scripts/ui/menu.gd:434
 msgid "Código %s copiado: pégalo a tus amigos"
 msgstr "Code %s copied: paste it to your friends"
 
-#: scripts/ui/menu.gd:434
+#: scripts/ui/menu.gd:435
 msgid "Pasa el código a tus amigos (hasta 4)."
 msgstr "Give your friends the code (up to 4)."
 
-#: scripts/ui/menu.gd:453
+#: scripts/ui/menu.gd:454
 msgid "Uno de vosotros controla a la Visita (2 jugadores o más)"
 msgstr "One of you controls the Visitor (2 players or more)"
 
-#: scripts/ui/menu.gd:463
+#: scripts/ui/menu.gd:464
 msgid "Compañeros manejados por la casa (para llenar la sala o para cazarlos siendo la Visita)"
 msgstr "Crew members played by the house (to fill the room, or to hunt as the Visitor)"
 
-#: scripts/ui/menu.gd:465
+#: scripts/ui/menu.gd:466
 msgid "EMPEZAR LA NOCHE"
 msgstr "START THE NIGHT"
 
-#: scripts/ui/menu.gd:467
+#: scripts/ui/menu.gd:468
 msgid "SALIR DE LA SALA"
 msgstr "LEAVE THE ROOM"
 
-#: scripts/ui/menu.gd:473
+#: scripts/ui/menu.gd:474
 msgid "Auriculares recomendados."
 msgstr "Headphones recommended."
 
-#: scripts/ui/menu.gd:494
+#: scripts/ui/menu.gd:495
 msgid "Clic: más cintas · clic derecho: menos"
 msgstr "Click: more tapes · right click: fewer"
 
-#: scripts/ui/menu.gd:500
+#: scripts/ui/menu.gd:501
 msgid "MODO: NORMAL"
 msgstr "MODE: NORMAL"
 
-#: scripts/ui/menu.gd:501
+#: scripts/ui/menu.gd:502
 msgid "MODO: VISITA AL AZAR"
 msgstr "MODE: RANDOM VISITOR"
 
-#: scripts/ui/menu.gd:501
+#: scripts/ui/menu.gd:502
 msgid "MODO: VISITA ES %s"
 msgstr "MODE: %s IS THE VISITOR"
 
-#: scripts/ui/menu.gd:506
+#: scripts/ui/menu.gd:507
 msgid "casa pequeña"
 msgstr "small house"
 
-#: scripts/ui/menu.gd:506
+#: scripts/ui/menu.gd:507
 msgid "casa grande"
 msgstr "big house"
 
-#: scripts/ui/menu.gd:506
+#: scripts/ui/menu.gd:507
 msgid "dos plantas"
 msgstr "two floors"
 
-#: scripts/ui/menu.gd:506
+#: scripts/ui/menu.gd:507
 msgid "casa enorme"
 msgstr "huge house"
 
-#: scripts/ui/menu.gd:507
+#: scripts/ui/menu.gd:508
 msgid "CINTAS: %d · %s"
 msgstr "TAPES: %d · %s"
 
-#: scripts/ui/menu.gd:521 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:522 scripts/ui/pause_menu.gd:55
 msgid "GENERAL"
 msgstr "MASTER"
 
-#: scripts/ui/menu.gd:521 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:522 scripts/ui/pause_menu.gd:55
 msgid "MÚSICA"
 msgstr "MUSIC"
 
-#: scripts/ui/menu.gd:521 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:522 scripts/ui/pause_menu.gd:55
 msgid "EFECTOS"
 msgstr "EFFECTS"
 
-#: scripts/ui/menu.gd:521 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:522 scripts/ui/pause_menu.gd:55
 msgid "CHAT DE VOZ"
 msgstr "VOICE CHAT"
 
-#: scripts/ui/menu.gd:584 scripts/ui/menu.gd:616 scripts/ui/menu.gd:651
+#: scripts/ui/menu.gd:585 scripts/ui/menu.gd:617 scripts/ui/menu.gd:652
 msgid "VOLVER"
 msgstr "BACK"
 
-#: scripts/ui/menu.gd:585 scripts/ui/menu.gd:610
+#: scripts/ui/menu.gd:586 scripts/ui/menu.gd:611
 msgid "CONTROLES Y ACCESIBILIDAD"
 msgstr "CONTROLS & ACCESSIBILITY"
 
-#: scripts/ui/menu.gd:613
+#: scripts/ui/menu.gd:614
 msgid "WASD moverse · RATÓN mirar · SHIFT correr\nC agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"
 msgstr "WASD move · MOUSE look · SHIFT run\nC crouch · E use · F flashlight · R batteries\nRIGHT CLICK camera · LEFT CLICK flash\nTAB inventory · V talk · ESC pause"
 
-#: scripts/ui/menu.gd:637
+#: scripts/ui/menu.gd:638
 msgid "UN JUEGO DE"
 msgstr "A GAME BY"
 
-#: scripts/ui/menu.gd:638
+#: scripts/ui/menu.gd:639
 msgid "MÚSICA Y SONIDO"
 msgstr "MUSIC AND SOUND"
 
-#: scripts/ui/menu.gd:638
+#: scripts/ui/menu.gd:639
 msgid "síntesis propia"
 msgstr "original, synthesized"
 
-#: scripts/ui/menu.gd:639
+#: scripts/ui/menu.gd:640
 msgid "MOTOR"
 msgstr "ENGINE"
 
-#: scripts/ui/menu.gd:640
+#: scripts/ui/menu.gd:641
 msgid "ONLINE"
 msgstr "ONLINE"
 
-#: scripts/ui/menu.gd:641
+#: scripts/ui/menu.gd:642
 msgid "FUENTE"
 msgstr "FONT"
 
-#: scripts/ui/menu.gd:649
+#: scripts/ui/menu.gd:650
 msgid "Gracias por grabar con nosotros."
 msgstr "Thank you for recording with us."
 
-#: scripts/ui/menu.gd:667 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:668 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: COMPLETA (F11)"
 msgstr "SCREEN: FULL (F11)"
 
-#: scripts/ui/menu.gd:667 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:668 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: VENTANA (F11)"
 msgstr "SCREEN: WINDOW (F11)"
 
-#: scripts/ui/menu.gd:671
+#: scripts/ui/menu.gd:672
 msgid "GRÁFICOS: ALTOS (960x540)"
 msgstr "GRAPHICS: HIGH (960x540)"
 
-#: scripts/ui/menu.gd:671
+#: scripts/ui/menu.gd:672
 msgid "GRÁFICOS: BAJOS (480x270)"
 msgstr "GRAPHICS: LOW (480x270)"
 
-#: scripts/ui/menu.gd:675
+#: scripts/ui/menu.gd:676
 msgid "IDIOMA: %s"
 msgstr "LANGUAGE: %s"
 
-#: scripts/ui/menu.gd:680 scripts/ui/pause_menu.gd:172
+#: scripts/ui/menu.gd:681 scripts/ui/pause_menu.gd:172
 msgid "EL DEL SISTEMA"
 msgstr "SYSTEM DEFAULT"
 
-#: scripts/ui/menu.gd:683
+#: scripts/ui/menu.gd:684
 msgid "ENTRADA: %s"
 msgstr "INPUT: %s"
 
-#: scripts/ui/menu.gd:709
+#: scripts/ui/menu.gd:710
 msgid "MICRÓFONO: ABIERTO"
 msgstr "MICROPHONE: OPEN"
 
-#: scripts/ui/menu.gd:709
+#: scripts/ui/menu.gd:710
 msgid "MICRÓFONO: PULSA V"
 msgstr "MICROPHONE: PUSH V"
 
-#: scripts/ui/menu.gd:709
+#: scripts/ui/menu.gd:710
 msgid "MICRÓFONO: APAGADO"
 msgstr "MICROPHONE: OFF"
 
@@ -913,11 +933,11 @@ msgstr "[E] Hide under the table"
 msgid "[E] Esconderse en el armario"
 msgstr "[E] Hide in the wardrobe"
 
-#: scripts/world/house_window.gd:109
+#: scripts/world/house_window.gd:113
 msgid "[E] Cerrar la ventana"
 msgstr "[E] Close the window"
 
-#: scripts/world/house_window.gd:110
+#: scripts/world/house_window.gd:114
 msgid "[E] Abrir la ventana"
 msgstr "[E] Open the window"
 

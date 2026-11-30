@@ -102,7 +102,7 @@ func setup(p_run: Run, ui: Node) -> void:
 	level.add_child(body)
 	body.global_position = entity.global_position
 	camera = Camera3D.new()
-	camera.fov = Tuning.PILOT_FOV
+	camera.fov = Tuning.PILOT_FOV + Settings.fov - Tuning.FOV  # (the player's choice, as much wider or narrower)
 	camera.near = 0.05
 	camera.cull_mask = run.local_player.camera.cull_mask & ~(Entity.LAYER_MASK | ViewModel.LAYER_MASK)
 	camera.environment = _vision()
@@ -346,7 +346,7 @@ func _place_view(delta: float) -> void:
 		camera.global_transform = Transform3D(b, hidden.inside + Vector3.UP * hidden.eye())
 		camera.fov = lerpf(camera.fov, 62.0, minf(1.0, delta * 6.0))
 	var lunge_fov := 14.0 if lunge > 0.0 else 0.0
-	camera.fov = lerpf(camera.fov, Tuning.PILOT_FOV + (8.0 if move == Move.SPRINT else 0.0) + lunge_fov - (6.0 if move == Move.SNEAK else 0.0), minf(1.0, delta * 6.0))
+	camera.fov = lerpf(camera.fov, Tuning.PILOT_FOV + Settings.fov - Tuning.FOV + (8.0 if move == Move.SPRINT else 0.0) + lunge_fov - (6.0 if move == Move.SNEAK else 0.0), minf(1.0, delta * 6.0))
 
 
 ## What the others see of it (this machine draws nothing, but the host

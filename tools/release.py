@@ -348,8 +348,12 @@ def cmd_full(args) -> None:
         if not info.get("bridge") or not (folder / PCK).exists():
             continue
         if not same_project(folder / "project.godot", GAME / "project.godot", ignore_version=True):
-            print("no bridge from %s: its project.godot differs (they get the itch notice)" % folder.name)
-            continue
+            if not args.force:
+                print("no bridge from %s: its project.godot differs (they get the itch notice)" % folder.name)
+                continue
+            # (--force: the change only matters to those who download the
+            # new base; a bridge brings the rest, as patch --force.)
+            print("bridge from %s although its project.godot differs (--force)" % folder.name)
         pck = WORK / ("legacy_%s_to_%s.pck" % (folder.name, ver))
         export_patch(folder / PCK, pck)
         binp = pck.with_suffix(".bin")
@@ -438,6 +442,7 @@ def main() -> None:
     f.add_argument("--push", action="store_true")
     f.add_argument("--hidden", action="store_true")
     f.add_argument("--manifest-only", action="store_true", help="the base is already on itch: only publish its manifest")
+    f.add_argument("--force", action="store_true", help="bridges for old bases even if project.godot changed (only when the change is not needed to run the new content)")
     pa = sub.add_parser("patch", help="a patch over the base; --push: publish it")
     pa.add_argument("version")
     pa.add_argument("--push", action="store_true")

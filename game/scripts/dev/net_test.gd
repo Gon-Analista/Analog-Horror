@@ -12,6 +12,14 @@ func run_test(main: Node) -> void:
 	var run: Run = main.run
 	var me: Player = main.player
 	await _wait(1.0)
+	# Each machine looks through its own player's eyes (players reported
+	# seeing themselves through someone else's).
+	var cam: Camera3D = me.get_viewport().get_camera_3d()
+	var owner_of := "none"
+	for p: Player in run.players.values():
+		if p.camera == cam:
+			owner_of = "P%d" % p.peer_id
+	print("NETCAM role=%s me=P%d current=%s own=%s" % [Net.test_role, me.peer_id, owner_of, cam == me.camera])
 	if run.entity_peer != 0:
 		await _versus(main, run, me)
 		return

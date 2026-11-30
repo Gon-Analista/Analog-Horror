@@ -84,6 +84,13 @@ var _surfaces := {}  # material key -> SurfaceTool
 var _mats := {}      # material key -> StandardMaterial3D
 var _decor := RandomNumberGenerator.new()
 var _furniture_body: StaticBody3D
+## Where bodies bump into the furniture (its whole footprint), on the
+## boards' layer: looks and flashes go through it.
+var _bump_body: StaticBody3D
+## While on, what is drawn goes into surfaces left out of the collision
+## mesh (looks and flashes pass through it): the dress forms, the bear.
+var _loose := false
+const LOOSE := "~loose"
 var _boards_body: StaticBody3D
 
 
@@ -98,6 +105,10 @@ func build(p_layout: HouseLayout, decor_seed := 14) -> void:
 	_furniture_body.name = "Furniture"
 	_furniture_body.collision_layer = Tuning.LAYER_WORLD
 	_furniture_body.collision_mask = 0
+	_bump_body = StaticBody3D.new()
+	_bump_body.name = "FurnitureFootprints"
+	_bump_body.collision_layer = Tuning.LAYER_BOARDS
+	_bump_body.collision_mask = 0
 	for f in floors:
 		for z in depth:
 			for x in width:
@@ -110,6 +121,7 @@ func build(p_layout: HouseLayout, decor_seed := 14) -> void:
 	_commit()
 	_build_outside()
 	add_child(_furniture_body)
+	add_child(_bump_body)
 	_build_doors(decor_seed)
 	_build_windows()
 
@@ -518,12 +530,14 @@ func _stairwell_edges(c: Vector3i) -> void:
 		box.size = along * CELL + Vector3(0.1, 1.0, 0.1) - along * 0.1
 		shape.shape = box
 		shape.position = edge + Vector3.UP * 0.5
-		_furniture_body.add_child(shape)
+		_bump_body.add_child(shape)  # (a railing: you see between its posts)
 
 
 # --- geometry helpers -----------------------------------------------------------
 
 func _st(key: String) -> SurfaceTool:
+	if _loose:
+		key += LOOSE
 	if not _surfaces.has(key):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -661,7 +675,7 @@ func _commit() -> void:
 		st.generate_tangents()  # for the relief (normal maps)
 		st.commit(arch)
 		arch.surface_set_name(arch.get_surface_count() - 1, key)
-		arch.surface_set_material(arch.get_surface_count() - 1, mat(key))
+		arch.surface_set_material(arch.get_surface_count() - 1, mat(key.trim_suffix(LOOSE)))
 	_surfaces.clear()
 	var mi := MeshInstance3D.new()
 	mi.name = "House"
@@ -685,8 +699,12 @@ func _commit() -> void:
 	body.name = "HouseCollision"
 	body.collision_layer = Tuning.LAYER_WORLD
 	body.collision_mask = 0
+	var solid := SurfaceTool.new()
+	for i in arch.get_surface_count():
+		if not arch.surface_get_name(i).ends_with(LOOSE):
+			solid.append_from(arch, i, Transform3D.IDENTITY)
 	var shape := CollisionShape3D.new()
-	shape.shape = arch.create_trimesh_shape()
+	shape.shape = solid.commit().create_trimesh_shape()
 	body.add_child(shape)
 	add_child(body)
 
@@ -719,7 +737,8 @@ func _add_occluder(arch: ArrayMesh) -> void:
 # --- furniture --------------------------------------------------------------------
 
 ## Each connected group of the same furniture char becomes one piece,
-## shaped by its type; collision is one box per piece.
+## shaped by its type; bodies bump into one box per piece (looks hit what
+## is drawn).
 func _build_furniture() -> void:
 	var seen := {}
 	for f in floors:
@@ -863,19 +882,41 @@ func _furniture_piece(ch: String, r: Rect2i, f: int) -> void:
 			# The show's bear in the playroom; dress forms anywhere else.
 			var bear := layout.room_type_at(Vector3i(r.position.x, f, r.position.y)) == "playroom"
 			height = 0.98 if bear else 1.62
+			# (Loose: not in the collision mesh. Nothing to hide behind,
+			# nothing that stops a flash.)
+			_loose = true
 			for c in _cells_of(r, f):
 				if bear:
 					_bear(center(c), _toward_middle(c))
 				else:
 					_dress_form(center(c))
-	var shape := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(sx, height, sz)
-	shape.shape = bs
-	shape.position = Vector3(cx, base + height * 0.5, cz)
-	_furniture_body.add_child(shape)
+			_loose = false
+	# Bodies bump into the whole footprint (its own layer); a look, the
+	# camera or the flash is stopped only by the furniture as drawn (the
+	# house's collision mesh): under a table, between a bed's legs, past a
+	# railing. (Each piece's box used to be solid to looks too: players
+	# found a dress form, mostly air, stopping a flash.)
+	var full := Vector3(sx, height, sz)
+	var at := Vector3(cx, base + height * 0.5, cz)
+	if ch in ["n", "c", "m"]:
+		# One by one, as big as they are drawn (a dress form is no wider
+		# than its shoulders, a box than itself), not the whole cell.
+		var w: float = {"n": 0.5, "c": 0.66, "m": 0.74}[ch]
+		for c in _cells_of(r, f):
+			_collide(_bump_body, center(c) + Vector3.UP * height * 0.5, Vector3(w, height, w))
+	else:
+		_collide(_bump_body, at, full)
 	if ch in ["b", "t", "w"]:
-		_add_hide_spot(ch, r, f, Vector3(cx, base + height * 0.5, cz), bs.size)
+		_add_hide_spot(ch, r, f, at, full)
+
+
+func _collide(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.position = at
+	body.add_child(shape)
 
 
 func _cells_of(r: Rect2i, f: int) -> Array[Vector3i]:
@@ -1470,7 +1511,7 @@ func _add_window(c: Vector3i, d: Vector2i, wall_key: String) -> void:
 	block.size = size.call(hw * 2.0, W.HEAD_Y - W.SILL_Y, 0.08)
 	shape.shape = block
 	shape.position = at.call(0.0, (W.SILL_Y + W.HEAD_Y) * 0.5, -W.UPPER_DEPTH)
-	_furniture_body.add_child(shape)
+	_bump_body.add_child(shape)  # (shut to bodies, not to looks)
 	_window_plan.append([c, d, _decor.randf() < 0.3])
 
 

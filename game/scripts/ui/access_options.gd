@@ -1,9 +1,15 @@
 class_name AccessOptions
 extends RefCounted
 ## The controls and accessibility rows shared by the main menu's options and
-## the pause menu: mouse sensitivity, the inverted vertical axis and fewer
+## the pause menu: mouse sensitivity, the field of view, the inverted
+## vertical axis and fewer
 ## flashes (saved by Settings). Each menu passes its own way of making a
 ## button, a label and a slider, so the rows look like the rest of it.
+
+
+## The names in front of the sliders: wide enough for the longest, so the
+## sliders line up.
+const NAME_W := 104.0
 
 
 ## Adds the rows to `box`. `button(text, action) -> Button`,
@@ -11,7 +17,7 @@ extends RefCounted
 static func add_rows(box: Container, button: Callable, label: Callable, style_slider: Callable) -> void:
 	var row := HBoxContainer.new()
 	var name_label: Label = label.call("  " + TranslationServer.translate("SENSIBILIDAD"))  # (lined up with the buttons' "  ")
-	name_label.custom_minimum_size = Vector2(82, 0)
+	name_label.custom_minimum_size = Vector2(NAME_W, 0)
 	row.add_child(name_label)
 	var slider := HSlider.new()
 	slider.min_value = Settings.SENS_MIN
@@ -28,6 +34,26 @@ static func add_rows(box: Container, button: Callable, label: Callable, style_sl
 	row.add_child(slider)
 	row.add_child(value)
 	box.add_child(row)
+	# The field of view (seen at once if a night is on: the camera reads it).
+	var fov_row := HBoxContainer.new()
+	var fov_name: Label = label.call("  " + TranslationServer.translate("CAMPO DE VISIÓN"))
+	fov_name.custom_minimum_size = Vector2(NAME_W, 0)
+	fov_row.add_child(fov_name)
+	var fov_slider := HSlider.new()
+	fov_slider.min_value = Settings.FOV_MIN
+	fov_slider.max_value = Settings.FOV_MAX
+	fov_slider.step = 1.0
+	fov_slider.value = Settings.fov
+	fov_slider.custom_minimum_size = Vector2(110, 12)
+	fov_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	style_slider.call(fov_slider)
+	var fov_value: Label = label.call(" %d°" % int(Settings.fov))
+	fov_slider.value_changed.connect(func(v: float) -> void:
+		Settings.set_fov(v)
+		fov_value.text = " %d°" % int(Settings.fov))
+	fov_row.add_child(fov_slider)
+	fov_row.add_child(fov_value)
+	box.add_child(fov_row)
 	var invert: Button = button.call(invert_label(), func() -> void: pass)
 	invert.pressed.connect(func() -> void:
 		Settings.set_invert_y(not Settings.invert_y)

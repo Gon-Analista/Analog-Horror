@@ -70,6 +70,8 @@ var _flash_lit := {}
 var _voice_in := 30.0
 var _goal := Vector3.ZERO
 var _has_goal := false
+## The last goal could not be reached (it gives up on that clue).
+var _unreachable := false
 var _watchers: Array[Player] = []
 ## Clients: shown pose and yaw (held while our player sees it).
 var _shown_look := HuskModel.Pose.SLUMP
@@ -417,10 +419,15 @@ func _decide_husk(alive: Array[Player], delta: float) -> void:
 		_has_goal = true
 		return
 	if _clue_age < 12.0:
+		if _unreachable:
+			_unreachable = false
+			_clue_age = INF  # (somewhere it cannot get to: it forgets it)
+			_go(Mode.WANDER, "no puede llegar")
+			return
 		if mode != Mode.INVESTIGATE or _heard_new or not _has_goal:
 			_heard_new = false
 			_go(Mode.INVESTIGATE, "oye algo")
-			_goal = _clue_pos
+			_goal = _snap(_clue_pos)
 			_has_goal = true
 		if _flat(global_position - _goal).length() < 0.4:
 			_clue_age = INF
@@ -430,7 +437,7 @@ func _decide_husk(alive: Array[Player], delta: float) -> void:
 		# Long without a trace: the building leads it (a vague nudge).
 		var p: Player = alive[_rng.randi() % alive.size()]
 		var off := Vector3(_rng.randf_range(-3.0, 3.0), 0.0, _rng.randf_range(-3.0, 3.0))
-		hint(level.center(level.nearest_walkable(level.cell_of(p.global_position + off))))
+		hint(_snap(p.global_position + off))
 		_goal = _clue_pos
 		_has_goal = true
 		return
@@ -440,6 +447,30 @@ func _decide_husk(alive: Array[Player], delta: float) -> void:
 		_goal = level.center(_wander_cell())
 		_has_goal = true
 		_mode_left = 14.0
+
+
+## The nearest cell to `pos` it can walk to (not past the boards, not off
+## the map, not into furniture); where it stands if none is near.
+func _snap(pos: Vector3) -> Vector3:
+	if _dist.is_empty():
+		_dist = level.layout.distances(level.nearest_walkable(level.cell_of(global_position)), "U")
+	var c := level.cell_of(pos)
+	if _dist.has(c):
+		return level.center(c)
+	for r in range(1, 7):
+		var best := Vector3i(-1, -1, -1)
+		var best_d := INF
+		for z in range(c.z - r, c.z + r + 1):
+			for x in range(c.x - r, c.x + r + 1):
+				var n := Vector3i(x, c.y, z)
+				if _dist.has(n):
+					var d := Vector2(x - c.x, z - c.z).length()
+					if d < best_d:
+						best_d = d
+						best = n
+		if best.x >= 0:
+			return level.center(best)
+	return level.center(level.nearest_walkable(level.cell_of(global_position)))
 
 
 func _go(m: Mode, why: String) -> void:
@@ -488,6 +519,7 @@ func _walk_husk(goal_pos: Vector3, dist: float, delta: float) -> void:
 				_path.push_front(here)
 		elif goal != here:
 			_has_goal = false  # (not reachable without the boards)
+			_unreachable = true
 			return
 	while not _path.is_empty() and (level.center(_path[0]) - global_position).length() < 0.06:
 		_path.pop_front()
@@ -511,6 +543,8 @@ func _try_catch_husk(alive: Array[Player]) -> void:
 		var d := p.global_position - global_position
 		if absf(d.y) > 1.2 or Vector2(d.x, d.z).length() > CATCH:
 			continue
+		if float(_blink_left.get(p, 0.0)) > 0.0:
+			continue  # (a blink brings it closer, never takes you: that would be no choice of yours)
 		if p.is_hidden():
 			# Only where it saw them crawl in.
 			if _clue_spot == null or _spot_of(p) != _clue_spot or _clue_age > 4.0:
@@ -558,6 +592,17 @@ func _process(delta: float) -> void:
 		_shown_yaw = yaw
 	_husk.set_pose(_shown_look)
 	_husk.rotation.y = _shown_yaw
+	# Taken: it shudders in front of your eyes, the head snapping, as if
+	# something inside it tried the arms for the first time.
+	if _scare > 0.0:
+		var k := _scare / 1.5
+		_husk.position = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.5, 0.5), _rng.randf_range(-1, 1)) * 0.05 * k
+		_husk.rotation.x = _rng.randf_range(-0.12, 0.12) * k
+		_husk.rotation.z = _rng.randf_range(-0.2, 0.2) * k
+	else:
+		_husk.position = Vector3.ZERO
+		_husk.rotation.x = 0.0
+		_husk.rotation.z = 0.0
 	visible = true
 	# The fur dragging while it moves (nobody hears it start: only stop).
 	var going := moving and state == State.STALKING

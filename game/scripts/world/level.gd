@@ -21,6 +21,8 @@ const LAMP_SHADOW_RANGE := 6.5
 const MOON_COLOR := Color(0.45, 0.56, 0.9)
 const PHOTO_CHANCE := 0.1
 const PAPER_CHANCE := 0.12
+## Canal 9: the programme's promotional stills, framed along the corridors.
+const POSTER_CHANCE := 0.07
 ## Moonlight of the nearest window casts shadows within this range, with
 ## the "high" graphics (one spot shadow pass: update_shadows).
 const MOON_SHADOW_RANGE := 7.0
@@ -401,6 +403,8 @@ func _build_cell(c: Vector3i) -> void:
 				_add_wall_trim(c, d, base, top, key)
 			if ch == "#" and key.begins_with("wallpaper") and _decor.randf() < PHOTO_CHANCE:
 				_add_photo(c, d)
+			elif ch == "#" and key == "wall_block" and _decor.randf() < POSTER_CHANCE:
+				_add_poster(c, d)
 		if ch == "X":
 			_add_spot(ch, c)
 		return
@@ -617,7 +621,7 @@ func mat(key: String) -> StandardMaterial3D:
 		return _mats[key]
 	if key == "glass":
 		return HouseWindow.glass_material()
-	if key.begins_with("glow_"):
+	if key.begins_with("glow_") or key == "show_print":
 		return _glow_material(key)
 	var m := StandardMaterial3D.new()
 	var path := "res://assets/textures/%s.png" % key
@@ -1725,6 +1729,14 @@ func _glow_material(key: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.86, 0.95, 0.9)
 			m.emission = Color(0.8, 0.95, 0.88)
 			m.emission_energy_multiplier = 0.0  # set by its FlickerLight
+		"show_print":
+			# A still of the programme printed on paper: not lit, faded.
+			m.albedo_texture = load(TvShow.SHEET) as Texture2D
+			m.albedo_color = Color(0.8, 0.76, 0.66)
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			m.roughness = 0.5
+			_mats[key] = m
+			return m
 		"glow_show":
 			# The monitors in the control room, still showing the tape: a
 			# frame of the programme, frozen.
@@ -2068,3 +2080,17 @@ func _ghost_light(at: Vector3) -> void:
 	light.bulb = glow
 	add_child(light)
 	lamps.append(light)
+
+
+## A framed still of the programme on a corridor wall (Canal 9): Vecinito
+## and the set, the cover, the opening; never the frames that went wrong.
+func _add_poster(c: Vector3i, d: Vector2i) -> void:
+	var n := Vector3(d.x, 0, d.y)
+	var mid := center(c) + n * (CELL * 0.5) + Vector3.UP * 1.5
+	var w := 0.56
+	var h := 0.42
+	_box("metal", mid + n * 0.012, Vector3(w if d.y != 0 else 0.024, h, 0.024 if d.y != 0 else w))
+	var frames := [TvShow.COVER_A, TvShow.COVER_B, TvShow.OPEN_A, TvShow.PART, TvShow.LEAN, TvShow.SEEK_A]
+	var frame: int = frames[_decor.randi() % frames.size()]
+	var uv := Rect2(float(frame * TvShow.FRAME.x) / 9600.0, 0, float(TvShow.FRAME.x) / 9600.0, 1)
+	_wall_sheet("show_print", mid + n * 0.025, n, w - 0.05, h - 0.05, uv)

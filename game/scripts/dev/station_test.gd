@@ -19,6 +19,10 @@ func run_test(main: Node, shots_dir: String) -> void:
 		await _tour(main, shots_dir)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--soak"):
+		await _soak(run, player, husk, level)
+		get_tree().quit(1 if _fails > 0 else 0)
+		return
 	_check_generation()
 	_check_build(level)
 	player.net_god = false
@@ -245,6 +249,11 @@ func _tour(main: Node, dir: String) -> void:
 	player.camcorder.force_held = true
 	await _wait(Tuning.CAMCORDER_RAISE_TIME + 0.6)
 	await _shot(dir, "s_husk_on_camera")
+	var was := husk.global_position
+	husk.global_position = Vector3(-50, 0, -50)  # (the same picture without it: only its shadow differs)
+	await _wait(0.3)
+	await _shot(dir, "s_husk_on_camera_empty")
+	husk.global_position = was
 	player.camcorder.force_held = false
 	await _wait(Tuning.CAMCORDER_RAISE_TIME + 0.3)
 	# The blink.
@@ -321,3 +330,55 @@ func _check(what: String, ok: bool, detail: String) -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+
+
+## The hunt across the whole building: the player stands somewhere far off,
+## facing a wall, still and silent; woken, it must find them (by the
+## Director's nudges, wandering, opening doors) within the time, again and
+## again. Catches only count (net_god: it lets go). Also: never stuck.
+##   godot --headless --path game -- --station --smoke --soak [--seed N]
+func _soak(run: Run, player: Player, husk: Husk, level: Level) -> void:
+	Engine.time_scale = 4.0
+	player.net_god = true
+	var catches := [0]
+	husk.caught.connect(func(_p: Player) -> void: catches[0] += 1)
+	run._request_pickup(String(run.get_tree().get_nodes_in_group("pickups").filter(func(p: Node) -> bool: return (p as Pickup).kind == Pickup.Kind.TAPE)[0].name))
+	var reach := level.layout.distances(level.nearest_walkable(level.cell_of(husk.global_position)), "U")
+	var cells: Array = reach.keys().filter(func(c: Vector3i) -> bool: return int(reach[c]) > 12 and level.char_at(c) in [".", ",", "L", "l", "T", "B"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = run.run_seed
+	var times := PackedFloat32Array()
+	var stuck := 0
+	for k in 5:
+		var c: Vector3i = cells[rng.randi() % cells.size()]
+		player.global_position = level.center(c)
+		var wall := Vector2i.ZERO
+		for d in Level.DIRS:
+			if HouseLayout.is_solid_char(level.char_at(c + Vector3i(d.x, 0, d.y))):
+				wall = d
+		player.set_view(atan2(-float(wall.x), -float(wall.y)) if wall != Vector2i.ZERO else rng.randf() * TAU)
+		player.light_on = false
+		var before: int = catches[0]
+		var t := 0.0
+		var last := husk.global_position
+		var still := 0.0
+		while catches[0] == before and t < 150.0:
+			await get_tree().create_timer(1.0).timeout
+			t += 1.0
+			if husk.moving and husk.global_position.distance_to(last) < 0.2:
+				still += 1.0
+			else:
+				still = 0.0
+			if still >= 8.0:
+				stuck += 1
+				print("SOAK stuck at %s mode %s goal %s" % [level.cell_of(husk.global_position), Entity.Mode.keys()[husk.mode], level.cell_of(husk._goal)])
+				still = -1000.0
+			last = husk.global_position
+		times.append(t)
+		husk.global_position = level.center(level.nearest_walkable(level.cell_of(husk.global_position)))
+	Engine.time_scale = 1.0
+	var found := 0
+	for t in times:
+		if t < 150.0:
+			found += 1
+	_check("soak seed %d: it finds a still, silent player %d/5 times (s: %s), never stuck (%d)" % [run.run_seed, found, str(times), stuck], found >= 4 and stuck == 0, "")

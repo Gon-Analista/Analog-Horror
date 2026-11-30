@@ -166,14 +166,17 @@ static func _rot(deg: Vector3) -> Basis:
 ## Facing -Z, feet at y = 0. Joints are composed by hand (MeshMerge takes
 ## each part's own transform, so the parts are all children of `root`).
 static func _build(root: Node3D, p: Dictionary) -> void:
+	# Few materials (each is a draw call per pass, and there are several of
+	# these in the wardrobe): the fur, the cream felt (snout, belly, gloves),
+	# the red felt, the black inside (gap, nose, zip), and the two decals.
 	var fur := _mat("husk_fur", Color.WHITE, 1.6)
-	var fur_dark := _mat("husk_fur", Color(0.62, 0.58, 0.52), 1.6)  # the seams, the soles, gone grey
+	var fur_dark := fur
 	var cream := _mat("husk_glove", Color(1.0, 0.93, 0.78), 2.0)
-	var glove := _mat("husk_glove", Color.WHITE, 2.0)
+	var glove := cream
 	var felt := _mat("husk_felt", Color.WHITE, 3.0)
 	var inside := _mat("husk_inside", Color.WHITE, 2.0)
-	var plastic := _mat("husk_inside", Color(0.5, 0.45, 0.4), 4.0, 0.3)
-	var zip := _mat("metal", Color(0.7, 0.68, 0.6), 4.0, 0.5)
+	var plastic := inside
+	var zip := inside
 	var drop: float = p.get("drop", 0.0)
 	var lean: float = p.get("lean", 0.0)
 	var hips := Transform3D(_rot(Vector3(-lean, 0, 0)), Vector3(0, 0.82 - drop, 0))  # forward is -Z: lean pitches -x

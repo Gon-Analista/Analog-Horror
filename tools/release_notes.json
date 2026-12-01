@@ -1,4 +1,8 @@
 [
+  {"version": "0.5.0", "items": [
+    {"t": "new", "es": "Segunda noche: los estudios de Canal 9. Recupera los másteres del programa.", "en": "Second night: Channel 9's studios. Recover the master tapes of the show."},
+    {"t": "new", "es": "La Presentadora: dirige un concurso con vosotros de concursantes. «Canal 9 dice», el escondite, silencio en el plató... Si pierdes, va a por ti.", "en": "The Hostess: she runs a game show with you as contestants. «Channel 9 says», hide-and-seek, quiet on set... Lose and she comes for you."}
+  ]},
   {"version": "0.4.5", "items": [
     {"t": "fix", "es": "Con 3 o más jugadores, uno veía la partida por los ojos de otro.", "en": "With 3 or more players, one of them saw the game through someone else's eyes."}
   ]},

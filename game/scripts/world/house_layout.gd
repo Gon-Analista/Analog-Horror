@@ -93,7 +93,7 @@ func is_walkable(c: Vector3i) -> bool:
 	return not is_solid_char(ch) and not FURNITURE_CHARS.contains(ch) and ch != "S"
 
 
-## `avoid`: chars it may not step on (The Husk: "U", the boarded doorways).
+## `avoid`: chars it may not step on (the Presentadora: "U", the boarded doorways).
 func neighbours(c: Vector3i, avoid := "") -> Array[Vector3i]:
 	var out: Array[Vector3i] = []
 	for d in DIRS:

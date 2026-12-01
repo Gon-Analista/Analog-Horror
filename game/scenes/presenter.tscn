@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/entity/presenter.gd" id="1_pr"]
+
+[node name="Entity" type="Node3D"]
+script = ExtResource("1_pr")
+
+[node name="Jingle" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+unit_size = 1.6
+max_distance = 16.0
+
+[node name="Drone" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+volume_db = -80.0
+unit_size = 1.2
+max_distance = 12.0
+
+[node name="Voice" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+unit_size = 3.0
+max_distance = 30.0
+
+[node name="Steps" type="AudioStreamPlayer3D" parent="."]
+unit_size = 2.2
+max_distance = 22.0

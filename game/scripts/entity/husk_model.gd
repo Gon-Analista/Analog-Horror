@@ -1,6 +1,8 @@
 class_name HuskModel
 extends Node3D
-## The Husk in 3D: the walking costume of Vecinito, the bear from the
+## The costumes of Vecinito hung in Canal 9's wardrobe (they were The Husk,
+## the second night's first entity, before the Presentadora took its place): the
+## walking costume of Vecinito, the bear from the
 ## Saturday show, and nobody inside it. Mustard fur gone grey at the seams,
 ## a big round head on a body too wide for it, a cream snout with the smile
 ## sewn shut in black thread, plastic eyes (one hanging loose), a red felt

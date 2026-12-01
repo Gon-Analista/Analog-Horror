@@ -10,10 +10,12 @@ extends RefCounted
 ## at the far end), rooms off both sides of it by binary partition.
 ## Rooms, each laid out to play differently against The Husk:
 ##   studio       the biggest: the show's set (the living room, its sofa, its
-##                rug) between flats, studio cameras pointed at it, dark
+##                rug) between flats, studio cameras pointed at it, dark; the
+##                Presentadora stands on it, waiting for her cue, until the
+##                first master is taken
 ##   archive      aisles of tape shelves: line of sight lost every two steps
-##   wardrobe     the costumes standing in a row (one of them is The Husk:
-##                it starts among them), lockers to hide in
+##   wardrobe     the costumes of the show standing in a row, lockers to
+##                hide in
 ##   control      the mixing desk under the monitors
 ##   transmitter  racks of humming equipment
 ##   dressing     the make-up counter, lockers
@@ -27,7 +29,7 @@ const MIN_TAPES := HouseGenerator.MIN_TAPES
 const MAX_TAPES := HouseGenerator.MAX_TAPES
 const FIXED: Array[String] = ["studio", "archive", "wardrobe", "control", "transmitter", "dressing", "breakroom", "office", "restroom"]
 const POOL: Array[String] = ["office", "storage", "archive", "dressing", "office", "storage"]
-## Costumes standing in the wardrobe (The Husk is one more among them).
+## Costumes standing in the wardrobe.
 const DECOYS_MIN := 3
 const DECOYS_MAX := 5
 
@@ -96,7 +98,7 @@ static func _try(p_seed: int, tapes: int) -> HouseLayout:
 	if not HouseGenerator._place_spots(L, rng, spawn, tapes):
 		return null
 	# It starts in the wardrobe, standing in the row of costumes.
-	if not _husk_among_costumes(L, rng):
+	if not _presenter_on_set(L, rng):
 		return null
 	return L
 
@@ -316,20 +318,29 @@ static func _add_lamps(L: HouseLayout, rng: RandomNumberGenerator, spine_x: int)
 			L.set_char(c, "l" if dead else "L")
 
 
-## The entity spot moves into the wardrobe, in the row of costumes: free
-## floor next to one, not in front of a door.
-static func _husk_among_costumes(L: HouseLayout, rng: RandomNumberGenerator) -> bool:
-	var costumes := L.find_all("n")
-	if costumes.is_empty():
+## The entity spot moves onto the studio's set: free floor by the sofa or
+## on the rug, not in front of a door. (The Presentadora stands there.)
+static func _presenter_on_set(L: HouseLayout, rng: RandomNumberGenerator) -> bool:
+	var room := -1
+	for i in L.rooms.size():
+		if L.rooms[i].type == "studio":
+			room = i
+	if room < 0:
 		return false
-	var room := L.room_at(costumes[0])
 	var fronts := HouseGenerator._door_fronts(L, room)
 	var options: Array[Vector3i] = []
-	for c in costumes:
-		for d in HouseLayout.DIRS:
-			var n := c + Vector3i(d.x, 0, d.y)
-			if L.room_at(n) == room and L.char_at(n) in [".", ","] and not fronts.has(n):
-				options.append(n)
+	var rect: Rect2i = L.rooms[room].rect
+	for z in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var c := Vector3i(x, L.rooms[room].floor, z)
+			if (L.char_at(c) == "r" or (L.char_at(c) in [".", ","] and HouseGenerator._next_to(L, c, "s"))) and not fronts.has(c):
+				options.append(c)
+	if options.is_empty():  # (no set that fits: anywhere in the room)
+		for z in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				var c := Vector3i(x, L.rooms[room].floor, z)
+				if L.char_at(c) in [".", ","] and not fronts.has(c):
+					options.append(c)
 	if options.is_empty():
 		return false
 	for c in L.find_all("E"):

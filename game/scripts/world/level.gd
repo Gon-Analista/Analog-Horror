@@ -130,9 +130,6 @@ func build(p_layout: HouseLayout, decor_seed := 14) -> void:
 	for s in layout.stairs:
 		_build_stairs(s)
 	_build_furniture()
-	if is_station():
-		for c in layout.find_all("E"):
-			_hook(center(c))  # The Husk hangs there too, until it wakes
 	_build_decor()
 	if is_station():
 		_build_set()
@@ -164,7 +161,7 @@ func _plan_doors(seed_value: int) -> void:
 				if rng.randf() > Tuning.DOOR_CHANCE:
 					continue
 				_door_plan[c] = {"axis": axis, "face": 1 if rng.randf() < 0.5 else -1, "hinge": 1 if rng.randf() < 0.5 else -1,
-						"transom": rng.randf() < Tuning.TRANSOM_CHANCE and not is_station(),  # (the Husk cannot climb)
+						"transom": rng.randf() < Tuning.TRANSOM_CHANCE and not is_station(),  # (the Presentadora cannot climb)
 						 "open": rng.randf() < Tuning.DOOR_OPEN_CHANCE}
 	# Most have the window, but at least one is a whole door (to shut
 	# yourself in behind).
@@ -936,8 +933,7 @@ func _furniture_piece(ch: String, r: Rect2i, f: int) -> void:
 		"n":
 			# The show's bear in the playroom; dress forms anywhere else.
 			if is_station():
-				# The costumes in the wardrobe: The Husk's double, again and
-				# again (it stands among them until it wakes).
+				# The costumes of the show, hung in the wardrobe.
 				height = 1.95
 				for c in _cells_of(r, f):
 					_costume(c)
@@ -1920,8 +1916,7 @@ func _rack(p: Vector3, front: Vector3) -> void:
 	_box("metal", face + Vector3.UP * 1.84, _sized(along, 0.78, 0.02, 0.08))
 
 
-## A costume of Vecinito hung on its hook: The Husk's double. The same
-## model as The Husk asleep, a plain prop (the camcorder sees these).
+## A costume of Vecinito hung on its hook, empty: a plain prop.
 func _costume(c: Vector3i) -> void:
 	var m := HuskModel.new()
 	m.name = "Costume%d_%d" % [c.x, c.z]

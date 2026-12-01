@@ -9,7 +9,7 @@ extends Node
 ##   --tapes N       tapes to recover (5-12, the house grows with it)
 ##   --shots <dir>   fixed camera tour that saves screenshots and quits
 ##   --smoke         checks the core rules headless and quits
-##   --station       the second night (Canal 9, The Husk); with --smoke or
+##   --station       the second night (Canal 9, the Presentadora); with --smoke or
 ##                   --shots, its own checks and tour
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
@@ -52,17 +52,17 @@ func _ready() -> void:
 	var station := Net.night == Net.Night.STATION
 	var tv: TvBroadcast = null
 	if station:
-		# The second night: Canal 9's studios, and The Husk in place of the
-		# Visita (the same node name and path on every machine).
-		var husk := (load("res://scenes/husk.tscn") as PackedScene).instantiate() as Husk
+		# The second night: Canal 9's studios, and the Presentadora in place
+		# of the Visita (the same node name and path on every machine).
+		var announcer := (load("res://scenes/presenter.tscn") as PackedScene).instantiate() as Presenter
 		var at := entity.get_index()
 		entity.name = "VisitaUnused"
 		world.remove_child(entity)
 		entity.queue_free()
-		husk.name = "Entity"
-		world.add_child(husk)
-		world.move_child(husk, at)
-		entity = husk
+		announcer.name = "Entity"
+		world.add_child(announcer)
+		world.move_child(announcer, at)
+		entity = announcer
 		level.build(StationGenerator.generate(run_seed, Net.tape_count), run_seed)
 	else:
 		# The house: generated from the run's seed, sized for the tapes.
@@ -116,7 +116,7 @@ func _ready() -> void:
 		night.name = "StationNight"
 		$UILayer.add_child(night)
 		$UILayer.move_child(night, 0)  # (under the viewfinder and the HUD)
-		night.setup(run, entity as Husk)
+		night.setup(run, entity as Presenter)
 	var ambience := AudioStreamPlayer.new()
 	ambience.stream = Sfx.get_stream("station_ambience" if station else "house_ambience", true)
 	ambience.volume_db = -18.0 if station else -20.0  # the air of the place: there, but under everything

@@ -789,7 +789,7 @@ static func _exits(L: HouseLayout, room: int) -> int:
 ## Boards across a doorway or two between rooms (crouch to pass), only
 ## where the rooms stay connected another way.
 ## `avoid`: "U" to count the boarded doorways already placed as walls too
-## (the station: nobody gets through them, The Husk included).
+## (the station: nobody gets through them, the Presentadora included).
 static func _board_doors(L: HouseLayout, rng: RandomNumberGenerator, count: int, avoid := "") -> void:
 	var doors := L.find_all("D")
 	_shuffle(doors, rng)

@@ -15,7 +15,7 @@ var _credits: Label
 var _caught_text := ""
 var _win_tv_nodes: Array[CanvasItem] = []
 var _thanks: Label
-## The second night (Canal 9, The Husk): its own briefing and tape label.
+## The second night (Canal 9, the Presentadora): its own briefing and tape label.
 var station := false
 ## The end of the first night offers the second (host: N).
 var offer_station := false
@@ -45,8 +45,8 @@ func show_intro(player_count: int, tapes: int, entity_name := "") -> void:
 	if entity_name != "":
 		crew += " · " + tr("LA VISITA ES %s") % entity_name.to_upper()
 	if station:
-		# The second night: the master tapes, the costume, the loading dock.
-		_show(Color.BLACK, tr("15-OCT-1989 · 03:10 · CANAL 9 · ESTUDIOS · %s\n\n1. ENCUENTRA %d MÁSTERES DEL PROGRAMA\n2. SAL POR EL MUELLE DE CARGA\n\nEl disfraz no se mueve si lo miras. La cámara no lo ve: tus ojos sí.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)") % [crew, tapes])
+		# The second night: the master tapes, the Presentadora, the loading dock.
+		_show(Color.BLACK, tr("15-OCT-1989 · 03:10 · CANAL 9 · ESTUDIOS · %s\n\n1. ENCUENTRA %d MÁSTERES DEL PROGRAMA\n2. SAL POR EL MUELLE DE CARGA\n\nLa presentadora dirige un concurso: obedece solo si dice «Canal 9 dice». Si pierdes una prueba, va a por ti.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)") % [crew, tapes])
 		_text.add_theme_font_size_override("font_size", FONT_SIZE - 3)
 		_waiting_intro = true
 		return

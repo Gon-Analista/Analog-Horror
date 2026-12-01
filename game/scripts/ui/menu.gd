@@ -509,14 +509,14 @@ func _tapes_button() -> Button:
 
 
 ## Which night (propuesta): the house and the Visita, or Canal 9's studios
-## and The Husk.
+## and the Presentadora.
 func _night_button() -> Button:
 	var b := _button(_night_label(), func() -> void: pass)
 	b.pressed.connect(func() -> void:
 		Net.night = Net.Night.STATION if Net.night == Net.Night.HOUSE else Net.Night.HOUSE
 		b.text = b.text.left(2) + _night_label()
 		_refresh_lobby())
-	b.tooltip_text = tr("Noche 1: la casa y la Visita · noche 2: la emisora y The Husk")
+	b.tooltip_text = tr("Noche 1: la casa y la Visita · noche 2: la emisora y la Presentadora")
 	return b
 
 

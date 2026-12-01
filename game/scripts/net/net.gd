@@ -36,7 +36,7 @@ var entity_choice := 0
 var entity_peer := 0
 var _last_entity := 0
 ## Which night (propuesta): 0 the house and the Visita, 1 Canal 9's
-## studios and The Husk. The host picks it; sent with the start.
+## studios and the Presentadora. The host picks it; sent with the start.
 enum Night { HOUSE, STATION }
 var night := Night.HOUSE
 ## Crew members played by the house (CrewBot), added in the lobby: the room

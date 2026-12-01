@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 func _host_tick(delta: float) -> void:
 	# The alert cutting into the show is what wakes it; if nobody watches
 	# the TV, the alert cuts in anyway after a while. (At the station there
-	# is no TV: the first master tape taken wakes The Husk.)
+	# is no TV: the first master tape taken wakes the Presentadora.)
 	if tv == null:
 		_watch_close_calls(delta)
 		return
@@ -218,8 +218,8 @@ func _mark_moment(id: int, kind: String, focus: int) -> void:
 func _disturb() -> void:
 	var awake := entity.state != Entity.State.DORMANT
 	var at := entity.global_position
-	# The Husk: only the tubes right over it stutter, and the flashlights
-	# never fail for it (seeing it is all you have).
+	# The Presentadora: only the tubes right over her stutter, and the
+	# flashlights never fail for her.
 	var station := level.is_station()
 	var reach := Tuning.FLICKER_RANGE * (0.45 if station else 1.0)
 	for lamp in level.lamps:
@@ -305,8 +305,8 @@ func _spawn_entity() -> void:
 	entity.viewer = local_player
 	entity.global_position = level.center(c)
 	entity.net_pos = entity.global_position
-	if entity is Husk:
-		(entity as Husk).place_dormant(entity.global_position)  # facing the room, like the costumes
+	if entity is Presenter:
+		(entity as Presenter).place_dormant(entity.global_position)  # on the show's set, waiting for her cue
 
 
 ## Same seed on every machine: the same pickups in the same places, with

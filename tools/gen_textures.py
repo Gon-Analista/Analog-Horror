@@ -843,7 +843,64 @@ LATER = {
     "brass": brass,
     "linen": linen,
     "plastic": plastic,
+    # The Presentadora (second night).
+    "pres_face": lambda: pres_face(),
+    "pres_blazer": lambda: small((0.12, 0.46, 0.48), "checks"),
+    "pres_hair": lambda: pres_hair(),
 }
+
+
+def pres_face() -> np.ndarray:
+    """The hostess's face, painted on (a decal, alpha outside the oval): the
+    make-up of a 1989 children's quiz, perfect, and wrong. The eyes are a
+    touch too far apart and stare, the pupils pinpricks, heavy lashes; thin
+    arched brows; round rouged cheeks; a red smile far too wide, up into
+    the cheeks, a line of small even teeth. It does not move when she
+    talks."""
+    n = 96
+    y, x = grid(n, n)
+    u = (x - n / 2) / (n / 2)
+    v = (y - n / 2) / (n / 2)
+    img = np.zeros((n, n, 4))
+    oval = (u / 0.92) ** 2 + (v / 1.0) ** 2 < 1.0
+    skin = np.array([0.93, 0.80, 0.72])
+    img[oval, :3] = skin * (0.97 + 0.03 * rng.random((n, n)))[oval][:, None]
+    img[oval, 3] = 1.0
+    def put(mask, col):
+        img[mask & oval, :3] = col
+    for side in (-1, 1):
+        ex, ey = side * 0.36, -0.18
+        d = ((u - ex) / 0.2) ** 2 + ((v - ey) / 0.11) ** 2
+        put(d < 1.0, (0.97, 0.96, 0.93))  # the white
+        put(((u - ex) / 0.065) ** 2 + ((v - ey) / 0.065) ** 2 < 1.0, (0.3, 0.5, 0.66))  # the iris, small
+        put(((u - ex) / 0.018) ** 2 + ((v - ey) / 0.018) ** 2 < 1.0, (0.02, 0.02, 0.02))  # a pinprick
+        put((d > 1.0) & (d < 1.6) & (v > ey + 0.08), (0.78, 0.62, 0.6))  # tired under the eyes
+        put((d > 0.85) & (d < 1.35) & (v < ey), (0.05, 0.04, 0.05))  # lashes, liner
+        bd = ((u - ex) / 0.24) ** 2 + ((v - ey + 0.17) / 0.07) ** 2
+        put((bd > 0.75) & (bd < 1.0) & (v < ey - 0.12), (0.25, 0.14, 0.1))  # the brow
+        put(((u - side * 0.5) / 0.14) ** 2 + ((v - 0.18) / 0.1) ** 2 < 1.0, (0.92, 0.55, 0.55))  # rouge
+    # The smile: a wide arc up into the cheeks.
+    smile_y = 0.36 - 0.55 * u ** 2
+    lips = (np.abs(v - smile_y) < 0.07 + 0.03 * (1 - np.abs(u))) & (np.abs(u) < 0.58)
+    put(lips, (0.72, 0.06, 0.1))
+    teeth = (np.abs(v - smile_y) < 0.03) & (np.abs(u) < 0.42)
+    put(teeth, (0.95, 0.93, 0.85))
+    put(teeth & ((x.astype(int) % 5) == 0), (0.6, 0.55, 0.5))
+    put((np.abs(u) < 0.04) & (v > 0.0) & (v < 0.14), (0.85, 0.7, 0.62))  # the nose's shade
+    img[..., :3] = posterize(img[..., :3], 18)
+    return img
+
+
+def pres_hair() -> np.ndarray:
+    """A big auburn perm, lacquered: tight curls catching the light."""
+    h, w = 32 * K, 32 * K
+    y, x = grid(h, w)
+    img = rgb((0.36, 0.16, 0.08), h, w)
+    curl = 0.5 + 0.5 * np.sin(x * 1.3 + np.sin(y * 0.9) * 2.0) * np.sin(y * 1.1 + np.sin(x * 0.7) * 2.0)
+    img = shade(img, 0.65 + 0.6 * curl)
+    img = shade(img, 0.85 + 0.25 * fbm(h, w, 4, 3))
+    img += grain(h, w, 0.04)[..., None]
+    return posterize(img, 18)
 
 
 def later(names) -> None:

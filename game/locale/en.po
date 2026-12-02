@@ -7,139 +7,139 @@ msgstr ""
 "Language: en\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: scripts/core/run.gd:297
+#: scripts/core/run.gd:302
 msgid "No llevas cámara: quédate cerca de quien la lleva"
 msgstr "You have no camcorder: stay close to whoever has one"
 
-#: scripts/core/run.gd:369
+#: scripts/core/run.gd:374
 msgid "%s se ha desconectado"
 msgstr "%s has disconnected"
 
-#: scripts/core/run.gd:394
+#: scripts/core/run.gd:399
 msgid "No te caben más baterías"
 msgstr "You can't carry more batteries"
 
-#: scripts/core/run.gd:448
+#: scripts/core/run.gd:453
 msgid "Algo la sujeta desde el otro lado"
 msgstr "Something is holding it from the other side"
 
-#: scripts/core/run.gd:524
+#: scripts/core/run.gd:529
 msgid "Ya llevas una cámara"
 msgstr "You already have a camcorder"
 
-#: scripts/core/run.gd:535
+#: scripts/core/run.gd:540
 msgid "No llevas baterías"
 msgstr "You have no batteries"
 
-#: scripts/core/run.gd:537
+#: scripts/core/run.gd:542
 msgid "No llevas cámara"
 msgstr "You have no camera"
 
-#: scripts/core/run.gd:539
+#: scripts/core/run.gd:544
 msgid "La cámara ya está cargada"
 msgstr "The camera is fully charged"
 
-#: scripts/core/run.gd:546
+#: scripts/core/run.gd:551
 msgid "Batería cargada"
 msgstr "Battery charged"
 
-#: scripts/core/run.gd:612
+#: scripts/core/run.gd:617
 msgid "Has soltado la cámara"
 msgstr "You dropped the camcorder"
 
-#: scripts/core/run.gd:612
+#: scripts/core/run.gd:617
 msgid "%s ha soltado la cámara"
 msgstr "%s dropped the camcorder"
 
-#: scripts/core/run.gd:663
+#: scripts/core/run.gd:668
 msgid "Se oyen cintas rebobinándose por toda la casa"
 msgstr "Tapes are rewinding all over the house"
 
-#: scripts/core/run.gd:683
+#: scripts/core/run.gd:688
 msgid "Llevas la cámara (%d%%)"
 msgstr "You have the camcorder (%d%%)"
 
-#: scripts/core/run.gd:685
+#: scripts/core/run.gd:690
 msgid "%s lleva la cámara"
 msgstr "%s has the camcorder"
 
-#: scripts/core/run.gd:689
+#: scripts/core/run.gd:694
 msgid "Batería guardada"
 msgstr "Battery stored"
 
-#: scripts/core/run.gd:699
+#: scripts/core/run.gd:704
 msgid "¡Tienen todas las cintas! Van a la puerta de entrada"
 msgstr "They have all the tapes! They're heading for the front door"
 
-#: scripts/core/run.gd:702
+#: scripts/core/run.gd:707
 msgid "¡TENÉIS TODAS LAS CINTAS!"
 msgstr "YOU HAVE ALL THE TAPES!"
 
-#: scripts/core/run.gd:702
+#: scripts/core/run.gd:707
 msgid "¡TIENES TODAS LAS CINTAS!"
 msgstr "YOU HAVE ALL THE TAPES!"
 
-#: scripts/core/run.gd:703
+#: scripts/core/run.gd:708
 msgid "Salid por la puerta por la que entrasteis"
 msgstr "Get out through the door you came in by"
 
-#: scripts/core/run.gd:703
+#: scripts/core/run.gd:708
 msgid "Sal por la puerta por la que entraste"
 msgstr "Get out through the door you came in by"
 
-#: scripts/core/run.gd:704
+#: scripts/core/run.gd:709
 msgid "▶ Volved a la puerta de entrada"
 msgstr "▶ Back to the front door"
 
-#: scripts/core/run.gd:704
+#: scripts/core/run.gd:709
 msgid "▶ Vuelve a la puerta de entrada"
 msgstr "▶ Back to the front door"
 
-#: scripts/core/run.gd:706
+#: scripts/core/run.gd:711
 msgid "¡Corred a la furgoneta!"
 msgstr "Everyone, run to the van!"
 
-#: scripts/core/run.gd:706
+#: scripts/core/run.gd:711
 msgid "¡Corre a la furgoneta!"
 msgstr "Run to the van!"
 
-#: scripts/core/run.gd:708
+#: scripts/core/run.gd:713
 msgid "%s encontró una cinta (%d de %d)"
 msgstr "%s found a tape (%d of %d)"
 
-#: scripts/core/run.gd:710
+#: scripts/core/run.gd:715
 msgid "Cinta %d de %d"
 msgstr "Tape %d of %d"
 
-#: scripts/core/run.gd:743
+#: scripts/core/run.gd:748
 msgid "Se ha ido la luz"
 msgstr "The power is out"
 
-#: scripts/core/run.gd:776
+#: scripts/core/run.gd:781
 msgid "Clic: cambiar de cámara"
 msgstr "Click: switch camera"
 
-#: scripts/core/run.gd:779
+#: scripts/core/run.gd:784
 msgid "%s ha desaparecido"
 msgstr "%s is gone"
 
-#: scripts/core/run.gd:788
+#: scripts/core/run.gd:793
 msgid "Solo el anfitrión puede crear bots"
 msgstr "Only the host can add bots"
 
-#: scripts/core/run.gd:793 scripts/main.gd:223 scripts/ui/menu.gd:289
+#: scripts/core/run.gd:798 scripts/main.gd:223 scripts/ui/menu.gd:289
 msgid "Bot %d"
 msgstr "Bot %d"
 
-#: scripts/core/run.gd:812
+#: scripts/core/run.gd:817
 msgid "%s se une a la noche"
 msgstr "%s joins the night"
 
-#: scripts/core/run.gd:1017
+#: scripts/core/run.gd:1022
 msgid "La Visita era %s"
 msgstr "The Visitor was %s"
 
-#: scripts/core/run.gd:1089
+#: scripts/core/run.gd:1094
 msgid "La Visita se ha desconectado: ahora la controla la casa"
 msgstr "The Visitor disconnected: the house controls it now"
 
@@ -1006,12 +1006,12 @@ msgid "● SILENCIO EN EL PLATÓ"
 msgstr "● QUIET ON SET"
 
 #: scripts/world/station_night.gd:105
-msgid "● ESCONDEOS: CUENTA"
-msgstr "● HIDE: SHE IS COUNTING"
+msgid "● PILLA-PILLA: ¡CORRED!"
+msgstr "● TAG: RUN!"
 
 #: scripts/world/station_night.gd:105
-msgid "● OS ESTÁ BUSCANDO"
-msgstr "● SHE IS LOOKING FOR YOU"
+msgid "● PILLA-PILLA: AGUANTA"
+msgstr "● TAG: STAY AHEAD"
 
 #: scripts/world/station_night.gd:107
 msgid "● PAUSA PUBLICITARIA"
@@ -1034,118 +1034,134 @@ msgid "MEGAFONÍA: «Atención: el concurso ha empezado. Obedezcan a la presenta
 msgstr "PA: «Attention: the game show has begun. Obey the hostess... only if she says «Channel 9 says».»"
 
 #: scripts/world/station_night.gd:178
-msgid "PRESENTADORA: «¡Buenas noches, niños! ¡Bienvenidos al concurso de Canal 9!»"
-msgstr "HOSTESS: «Good evening, children! Welcome to the Channel 9 game show!»"
+msgid "PRESENTADORA: «¡Buenas noches, niños! Bienvenidos al concurso de Canal 9.»"
+msgstr "HOSTESS: «Good evening, children! Welcome to the Channel 9 game show.»"
 
 #: scripts/world/station_night.gd:180
-msgid "PRESENTADORA: «¡Muy bien, %s! ¡Diez puntos!»"
-msgstr "HOSTESS: «Very good, %s! Ten points!»"
+msgid "PRESENTADORA: «¡Muy bien, %s! Diez puntos.»"
+msgstr "HOSTESS: «Very good, %s! Ten points.»"
 
 #: scripts/world/station_night.gd:182
-msgid "PRESENTADORA: «¡%s ha perdido! ¡Vamos a por ti!»"
-msgstr "HOSTESS: «%s has lost! Here we come!»"
+msgid "PRESENTADORA: «%s ha perdido. Vamos a por ti.»"
+msgstr "HOSTESS: «%s has lost. We're coming for you.»"
 
 #: scripts/world/station_night.gd:184
-msgid "PRESENTADORA: «¡Escondite! Contad hasta diez... ¡y buscadme!»"
-msgstr "HOSTESS: «Hide-and-seek! Count to ten... and come and find me!»"
+msgid "PRESENTADORA: «¡Escondite! Contad hasta diez... y buscadme.»"
+msgstr "HOSTESS: «Hide-and-seek! Count to ten... and come find me.»"
 
 #: scripts/world/station_night.gd:186
-msgid "PRESENTADORA: «Ji, ji, ji...»"
-msgstr "HOSTESS: «Hee, hee, hee...»"
+msgid "PRESENTADORA: «Ji, ji, ji, ji...»"
+msgstr "HOSTESS: «Hee, hee, hee, hee...»"
 
 #: scripts/world/station_night.gd:188
-msgid "PRESENTADORA: «¡Me has encontrado, %s!»"
-msgstr "HOSTESS: «You found me, %s!»"
+msgid "PRESENTADORA: «Me has encontrado, %s.»"
+msgstr "HOSTESS: «You found me, %s.»"
 
 #: scripts/world/station_night.gd:190
-msgid "PRESENTADORA: «¡Silencio en el plató!»"
-msgstr "HOSTESS: «Quiet on set!»"
+msgid "PRESENTADORA: «Silencio en el plató.»"
+msgstr "HOSTESS: «Quiet on the set.»"
 
 #: scripts/world/station_night.gd:192
-msgid "PRESENTADORA: «¡Escondeos! Cuento hasta quince...»"
-msgstr "HOSTESS: «Go and hide! I'll count to fifteen...»"
+msgid "PRESENTADORA: «¡Pilla-pilla! Corred, niños. Corred.»"
+msgstr "HOSTESS: «Tag! Run, children. Run.»"
 
 #: scripts/world/station_night.gd:194
-msgid "PRESENTADORA: «¡Lista o no, allá voy!»"
-msgstr "HOSTESS: «Ready or not, here I come!»"
+msgid "PRESENTADORA: «Lista o no... allá voy.»"
+msgstr "HOSTESS: «Ready or not... here I come.»"
 
 #: scripts/world/station_night.gd:196
-msgid "PRESENTADORA: «¡Te encontré, %s!»"
-msgstr "HOSTESS: «Found you, %s!»"
+msgid "PRESENTADORA: «Te pillé, %s.»"
+msgstr "HOSTESS: «Got you, %s.»"
 
 #: scripts/world/station_night.gd:198
+msgid "PRESENTADORA: «Te veo.»"
+msgstr "HOSTESS: «I see you.»"
+
+#: scripts/world/station_night.gd:200
+msgid "PRESENTADORA: «Concursante. No corras.»"
+msgstr "HOSTESS: «Contestant. Don't run.»"
+
+#: scripts/world/station_night.gd:202
+msgid "PRESENTADORA: «No se vale esconderse, %s.»"
+msgstr "HOSTESS: «No hiding allowed, %s.»"
+
+#: scripts/world/station_night.gd:204
+msgid "PRESENTADORA: «¿Dónde te has metido?»"
+msgstr "HOSTESS: «Where have you got to?»"
+
+#: scripts/world/station_night.gd:206
 msgid "PRESENTADORA: «Pausa publicitaria. Volvemos enseguida.»"
 msgstr "HOSTESS: «Commercial break. We'll be right back.»"
 
-#: scripts/world/station_night.gd:200
+#: scripts/world/station_night.gd:208
 msgid "PRESENTADORA: «¡Se ha ido la luz! ¡Qué emoción!»"
 msgstr "HOSTESS: «The lights went out! How exciting!»"
 
-#: scripts/world/station_night.gd:202
+#: scripts/world/station_night.gd:210
 msgid "PRESENTADORA: «Fin del programa. No se vayan.»"
 msgstr "HOSTESS: «That's the end of the show. Don't go.»"
 
-#: scripts/world/station_night.gd:211
+#: scripts/world/station_night.gd:219
 msgid "¡Canal 9 dice: todos quietos!"
 msgstr "Channel 9 says: everybody freeze!"
 
-#: scripts/world/station_night.gd:213
+#: scripts/world/station_night.gd:221
 msgid "¡Canal 9 dice: agáchate, %s!"
 msgstr "Channel 9 says: crouch down, %s!"
 
-#: scripts/world/station_night.gd:215
+#: scripts/world/station_night.gd:223
 msgid "¡Canal 9 dice: de pie, %s!"
 msgstr "Channel 9 says: stand up, %s!"
 
-#: scripts/world/station_night.gd:217
+#: scripts/world/station_night.gd:225
 msgid "¡Canal 9 dice: enciende la linterna, %s!"
 msgstr "Channel 9 says: turn your flashlight on, %s!"
 
-#: scripts/world/station_night.gd:219
+#: scripts/world/station_night.gd:227
 msgid "¡Canal 9 dice: apaga la linterna, %s!"
 msgstr "Channel 9 says: turn your flashlight off, %s!"
 
-#: scripts/world/station_night.gd:221
+#: scripts/world/station_night.gd:229
 msgid "¡Canal 9 dice: mírame, %s!"
 msgstr "Channel 9 says: look at me, %s!"
 
-#: scripts/world/station_night.gd:223
+#: scripts/world/station_night.gd:231
 msgid "¡Canal 9 dice: levanta la cámara, %s!"
 msgstr "Channel 9 says: raise your camera, %s!"
 
-#: scripts/world/station_night.gd:225
+#: scripts/world/station_night.gd:233
 msgid "¡Canal 9 dice: sal de tu escondite, %s!"
 msgstr "Channel 9 says: come out of your hiding place, %s!"
 
-#: scripts/world/station_night.gd:228
+#: scripts/world/station_night.gd:236
 msgid "¡Todos quietos!"
 msgstr "Everybody freeze!"
 
-#: scripts/world/station_night.gd:230
+#: scripts/world/station_night.gd:238
 msgid "¡Agáchate, %s!"
 msgstr "Crouch down, %s!"
 
-#: scripts/world/station_night.gd:232
+#: scripts/world/station_night.gd:240
 msgid "¡De pie, %s!"
 msgstr "Stand up, %s!"
 
-#: scripts/world/station_night.gd:234
+#: scripts/world/station_night.gd:242
 msgid "¡Enciende la linterna, %s!"
 msgstr "Turn your flashlight on, %s!"
 
-#: scripts/world/station_night.gd:236
+#: scripts/world/station_night.gd:244
 msgid "¡Apaga la linterna, %s!"
 msgstr "Turn your flashlight off, %s!"
 
-#: scripts/world/station_night.gd:238
+#: scripts/world/station_night.gd:246
 msgid "¡Mírame, %s!"
 msgstr "Look at me, %s!"
 
-#: scripts/world/station_night.gd:240
+#: scripts/world/station_night.gd:248
 msgid "¡Levanta la cámara, %s!"
 msgstr "Raise your camera, %s!"
 
-#: scripts/world/station_night.gd:242
+#: scripts/world/station_night.gd:250
 msgid "¡Sal de tu escondite, %s!"
 msgstr "Come out of your hiding place, %s!"
 

@@ -218,16 +218,21 @@ func _mark_moment(id: int, kind: String, focus: int) -> void:
 func _disturb() -> void:
 	var awake := entity.state != Entity.State.DORMANT
 	var at := entity.global_position
-	# The Presentadora: only the tubes right over her stutter, and the
-	# flashlights never fail for her.
+	# The Presentadora: the tubes over her stutter, further while she runs
+	# at someone; then the flashlights stutter too, only close to her (they
+	# never die for her).
 	var station := level.is_station()
-	var reach := Tuning.FLICKER_RANGE * (0.45 if station else 1.0)
+	var running := station and awake and entity.mode == Entity.Mode.CHASE
+	var reach := Tuning.FLICKER_RANGE * ((0.9 if running else 0.45) if station else 1.0)
 	for lamp in level.lamps:
 		lamp.disturbance = clampf(1.0 - lamp.global_position.distance_to(at + Vector3.UP * 2.0) / reach, 0.0, 1.0) * (0.6 if station else 1.0) if awake else 0.0
 	level.update_shadows(viewed_player().global_position)
 	for p: Player in players.values():
 		var d := p.global_position.distance_to(at)
-		p.disturbance = clampf(1.0 - d / Tuning.FLASHLIGHT_FAIL_RANGE, 0.0, 1.0) if awake and not station else 0.0
+		if station:
+			p.disturbance = clampf(1.0 - d / 4.0, 0.0, 1.0) * 0.5 if running else 0.0
+		else:
+			p.disturbance = clampf(1.0 - d / Tuning.FLASHLIGHT_FAIL_RANGE, 0.0, 1.0) if awake else 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:

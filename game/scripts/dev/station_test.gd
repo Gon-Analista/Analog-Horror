@@ -61,6 +61,40 @@ func run_test(main: Node, shots_dir: String) -> void:
 			"clue=%s mode=%s d=%.1f light=%s dot=%.2f clear=%s game=%s alive=%s" % [_name(pr._clue_player), Entity.Mode.keys()[pr.mode], eye.distance_to(chest), player.net_light,
 			pr._flat(chest - eye).normalized().dot(pr._facing), pr._clear(pr.get_world_3d().direct_space_state, eye, chest), Presenter.Game.keys()[pr.game], player.alive])
 
+	# Lost from sight she does not let go at once: she keeps running where
+	# you were going for a moment, then says so and looks.
+	pr._clue_age = 1.6
+	pr._clue_seen = true
+	await get_tree().physics_frame
+	var kept := pr.mode == Entity.Mode.CHASE
+	pr._clue_age = Presenter.CHASE_MEMORY + 0.2
+	await get_tree().physics_frame
+	_check("lost from sight, she keeps after you a moment, then looks", kept and pr.mode != Entity.Mode.CHASE,
+			"kept=%s mode=%s" % [kept, Entity.Mode.keys()[pr.mode]])
+
+	# The flash freezes her like a paused tape; the next one, a moment later, does nothing.
+	player.net_god = true  # (once she moves again she reaches you: a catch only lets go)
+	_reset(pr, ahead.call(5))
+	player.global_position = level.center(start)
+	player.set_view(face)
+	pr._facing = Vector3(-dir.x, 0, -dir.y)
+	pr._sense_pr(run.alive_players())
+	await _wait(0.2)
+	var hit := pr.flash_hits(player)
+	if hit:
+		pr.flashed(player)
+	var still_at := pr.global_position
+	await _wait(1.2)
+	var held := pr.paused and pr.global_position.distance_to(still_at) < 0.01 and player.alive
+	var again := pr.flash_hits(player)
+	await _wait(Presenter.FREEZE_TIME)
+	_check("the flash freezes her (a paused tape), then she moves again; no chaining", hit and held and not again and not pr.paused,
+			"hit=%s held=%s again=%s paused=%s" % [hit, held, again, pr.paused])
+	player.global_position = level.center(start)
+	_reset(pr, level.center(_far_cell(level, level.cell_of(player.global_position))))
+	await _wait(0.3)
+	player.net_god = false
+
 	# «Canal 9 dice»: an order by name, obeyed or not; a trap; freeze.
 	player.light_on = false
 	var far := _far_cell(level, level.cell_of(player.global_position))
@@ -137,7 +171,11 @@ func run_test(main: Node, shots_dir: String) -> void:
 	pr.game_left = 0.05
 	await _wait(0.2)
 
-	# Hide-and-seek, she seeks: she counts, then looks in the hiding places.
+	# Pilla-pilla: she counts, then runs at you knowing where you are;
+	# hiding does not save you. (Immortal here: a catch only lets go.)
+	var caught_by := []
+	pr.caught.connect(func(p: Player) -> void: caught_by.append(p))
+	player.net_god = true
 	_reset(pr, level.center(level.nearest_walkable(level.cell_of(pr.global_position))))
 	var best: HideSpot = null
 	var dist := level.layout.distances(level.nearest_walkable(level.cell_of(pr.global_position)), "U")
@@ -147,21 +185,55 @@ func run_test(main: Node, shots_dir: String) -> void:
 	player.global_position = level.center(best.access)
 	player.hide_in(best)
 	await _wait(0.5)
-	pr._start_round(run.alive_players(), Presenter.Game.SEEK)
-	var counting := pr.look == PresenterModel.Pose.COVER or pr.game_phase == 0
+	pr._start_round(run.alive_players(), Presenter.Game.TAG)
+	var counting := pr.game_phase == 0
 	pr.game_left = 0.05
 	Engine.time_scale = 3.0
 	var t := 0.0
-	while t < 30.0 and not pr._round_losers.has(player) and pr.game == Presenter.Game.SEEK:
-		await _wait(0.5)
-		t += 0.5
+	while t < 30.0 and caught_by.is_empty() and pr.game == Presenter.Game.TAG:
+		await _wait(0.25)
+		t += 0.25
 	Engine.time_scale = 1.0
-	_check("«¡Escondeos!»: she counts, then looks in the hiding places and finds you (%d steps off)" % int(dist[best.access]),
-			counting and pr._round_losers.has(player), "found=%s t=%.0f game=%s" % [pr._round_losers.has(player), t, Presenter.Game.keys()[pr.game]])
+	_check("«¡Pilla-pilla!»: she counts, then comes for you and pulls you out of hiding (%d steps off)" % int(dist[best.access]),
+			counting and caught_by.has(player), "caught=%s t=%.0f game=%s" % [caught_by.has(player), t, Presenter.Game.keys()[pr.game]])
 	player.leave_hide()
 	pr._round_losers.clear()
 	pr.game = Presenter.Game.NONE
+	pr.game_phase = 0
 	pr._marked.clear()
+	pr._pulling.clear()
+	await _wait(0.3)
+
+	# Hiding in front of her does not work: she saw you, she pulls you out.
+	caught_by.clear()
+	_reset(pr, level.center(level.nearest_walkable(level.cell_of(best.access) + Vector3i(0, 0, 0))))
+	pr.global_position = level.center(_far_cell(level, best.access))
+	pr.net_pos = pr.global_position
+	player.global_position = level.center(best.access)
+	pr.target = player
+	pr._learn(player, true, true)
+	pr._go(Entity.Mode.CHASE, "prueba")
+	player.hide_in(best)
+	pr._sense_pr(run.alive_players())
+	var pulled := pr._pulling.has(player)
+	Engine.time_scale = 3.0
+	t = 0.0
+	while t < 30.0 and caught_by.is_empty():
+		await _wait(0.25)
+		t += 0.25
+	Engine.time_scale = 1.0
+	_check("seen hiding while she runs at you: she pulls you out", pulled and caught_by.has(player), "pulled=%s caught=%s t=%.0f" % [pulled, caught_by.has(player), t])
+	player.leave_hide()
+	pr._pulling.clear()
+	player.net_god = false
+	await _wait(0.3)
+
+	# Faster than you can sprint, once she runs at you.
+	pr.mode = Entity.Mode.CHASE
+	pr.target = player
+	_check("running at you she is faster than you can sprint (%.1f m/s vs %.1f)" % [pr.speed(), Tuning.SPRINT_SPEED], pr.speed() > Tuning.SPRINT_SPEED, "")
+	_reset(pr, level.center(_far_cell(level, level.cell_of(player.global_position))))
+	await _wait(0.2)
 
 	# The boards stop her: no path through a boarded doorway.
 	var through := 0
@@ -362,16 +434,23 @@ func _tour(main: Node, dir: String) -> void:
 	var ld: Vector2i = line[1]
 	pr.state = Entity.State.STALKING
 	pr.set_process(false)
-	for k in [PresenterModel.Pose.IDLE, PresenterModel.Pose.WALK, PresenterModel.Pose.PRESENT, PresenterModel.Pose.COVER, PresenterModel.Pose.HUNT, PresenterModel.Pose.LUNGE]:
+	for k in [PresenterModel.Pose.IDLE, PresenterModel.Pose.WALK, PresenterModel.Pose.PRESENT, PresenterModel.Pose.COVER, PresenterModel.Pose.HUNT, PresenterModel.Pose.LUNGE, PresenterModel.Pose.RUN]:
 		var n := 2 if k == PresenterModel.Pose.LUNGE else 3
+		# Running at you (RUN, HUNT, LUNGE) the signal tears: her picture
+		# and, through post_fx (mode CHASE), the whole screen.
+		var bad: bool = k in [PresenterModel.Pose.RUN, PresenterModel.Pose.HUNT, PresenterModel.Pose.LUNGE]
+		pr.mode = Entity.Mode.CHASE if bad else Entity.Mode.WANDER
+		PresenterModel.set_signal(0.85 if bad else 0.35)
 		var at := level.center(start + Vector3i(ld.x * n, 0, ld.y * n))
 		pr.global_position = at
 		pr.net_pos = at
 		pr.yaw = atan2(float(ld.x), float(ld.y))
 		pr._rig.rotation.y = pr.yaw
-		var moving := 1.2 if k == PresenterModel.Pose.WALK else (3.0 if k == PresenterModel.Pose.HUNT else 0.0)
+		var moving := 1.2 if k == PresenterModel.Pose.WALK else (3.0 if k == PresenterModel.Pose.HUNT else (4.4 if k == PresenterModel.Pose.RUN else 0.0))
 		pr._rig.set_frame(PresenterModel.Pose.IDLE if k == PresenterModel.Pose.WALK else k, moving, 0.25)
 		await _look_shot(player, level, start, at + Vector3.UP * 1.6, dir, "s_presenter_%s" % PresenterModel.Pose.keys()[k].to_lower())
+	pr.mode = Entity.Mode.WANDER
+	PresenterModel.set_signal(0.5)
 	# Through the camcorder.
 	player.camcorder.force_held = true
 	await _wait(Tuning.CAMCORDER_RAISE_TIME + 0.6)
@@ -392,6 +471,12 @@ func _tour(main: Node, dir: String) -> void:
 	night._show("pr_find", "", false)
 	await _wait(0.3)
 	await _shot(dir, "s_find")
+	pr.game = Presenter.Game.TAG
+	pr.game_phase = 1
+	pr.game_left = 17.0
+	night._show("pr_tag", "", false)
+	await _wait(0.3)
+	await _shot(dir, "s_tag")
 	pr.game = Presenter.Game.NONE
 	pr.set_process(true)
 	# Blackout.

@@ -26,6 +26,7 @@ func _process(_delta: float) -> void:
 		_mat.set_shader_parameter("static_amount", 0.0)
 		_mat.set_shader_parameter("hit", 0.0)
 		_mat.set_shader_parameter("dead", 0.0)
+		_mat.set_shader_parameter("signal_loss", 0.0)
 		return
 	if _run.replay and _run.replay.playing:
 		# Played back: a tape, nothing more (the picture of the night as it was).
@@ -33,6 +34,7 @@ func _process(_delta: float) -> void:
 		_mat.set_shader_parameter("static_amount", 0.04)
 		_mat.set_shader_parameter("hit", 0.0)
 		_mat.set_shader_parameter("dead", 0.0)
+		_mat.set_shader_parameter("signal_loss", 0.0)
 		return
 	# Whose eyes: the local player, or whom they watch after being taken
 	# (that view is always a camera feed).
@@ -56,3 +58,18 @@ func _process(_delta: float) -> void:
 	_mat.set_shader_parameter("static_amount", maxf(near if cam.filming or spectating else 0.0, ruined * 0.12) * calm)
 	_mat.set_shader_parameter("hit", (1.0 if hit else maxf(_run.rage_flash * 0.8, ruined * 0.22)) * calm)
 	_mat.set_shader_parameter("dead", 1.0 if not spectating and cam.battery <= 0.0 and not hit else 0.0)
+	_mat.set_shader_parameter("signal_loss", _signal_loss(p) * calm)
+
+
+## The Presentadora is footage: near her the whole picture loses its
+## signal, to the naked eye too; more when she runs at you, and in a spike
+## when the picture of her jumps or freezes.
+func _signal_loss(p: Player) -> float:
+	var pr := _entity as Presenter
+	if pr == null or pr.state == Entity.State.DORMANT or not pr.visible:
+		return 0.0
+	var d := p.global_position.distance_to(pr.global_position)
+	var near := clampf(1.0 - d / 10.0, 0.0, 1.0)
+	var running := pr.mode == Entity.Mode.CHASE
+	var amount := near * near * (0.75 if running else 0.4) + (0.1 if running and d < 18.0 else 0.0)
+	return clampf(maxf(amount, pr.glitch * clampf(1.0 - d / 16.0, 0.0, 1.0)), 0.0, 0.9)

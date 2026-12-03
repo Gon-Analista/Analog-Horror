@@ -101,8 +101,8 @@ func banner_text() -> String:
 			line = (tr("● ESCONDITE: CONTAD") if presenter.game_phase == 0 else tr("● ESCONDITE: ¡BUSCADLA!")) + "  ·  %d" % secs
 		Presenter.Game.QUIET:
 			line = tr("● SILENCIO EN EL PLATÓ") + "  ·  %d" % secs
-		Presenter.Game.SEEK:
-			line = (tr("● ESCONDEOS: CUENTA") if presenter.game_phase == 0 else tr("● OS ESTÁ BUSCANDO")) + "  ·  %d" % secs
+		Presenter.Game.TAG:
+			line = (tr("● PILLA-PILLA: ¡CORRED!") if presenter.game_phase == 0 else tr("● PILLA-PILLA: AGUANTA")) + "  ·  %d" % secs
 		Presenter.Game.AD:
 			line = tr("● PAUSA PUBLICITARIA") + "  ·  %d" % secs
 	if me and presenter.marked_ids.has(me.peer_id):
@@ -175,25 +175,33 @@ func text_for(key: String, who := "", says := false) -> String:
 		"wake":
 			return tr("MEGAFONÍA: «Atención: el concurso ha empezado. Obedezcan a la presentadora... solo si dice «Canal 9 dice».»")
 		"pr_hello":
-			return tr("PRESENTADORA: «¡Buenas noches, niños! ¡Bienvenidos al concurso de Canal 9!»")
+			return tr("PRESENTADORA: «¡Buenas noches, niños! Bienvenidos al concurso de Canal 9.»")
 		"pr_good":
-			return tr("PRESENTADORA: «¡Muy bien, %s! ¡Diez puntos!»") % who
+			return tr("PRESENTADORA: «¡Muy bien, %s! Diez puntos.»") % who
 		"pr_fail":
-			return tr("PRESENTADORA: «¡%s ha perdido! ¡Vamos a por ti!»") % who
+			return tr("PRESENTADORA: «%s ha perdido. Vamos a por ti.»") % who
 		"pr_find":
-			return tr("PRESENTADORA: «¡Escondite! Contad hasta diez... ¡y buscadme!»")
+			return tr("PRESENTADORA: «¡Escondite! Contad hasta diez... y buscadme.»")
 		"pr_giggle":
-			return tr("PRESENTADORA: «Ji, ji, ji...»")
+			return tr("PRESENTADORA: «Ji, ji, ji, ji...»")
 		"pr_found":
-			return tr("PRESENTADORA: «¡Me has encontrado, %s!»") % who
+			return tr("PRESENTADORA: «Me has encontrado, %s.»") % who
 		"pr_quiet":
-			return tr("PRESENTADORA: «¡Silencio en el plató!»")
-		"pr_seek":
-			return tr("PRESENTADORA: «¡Escondeos! Cuento hasta quince...»")
+			return tr("PRESENTADORA: «Silencio en el plató.»")
+		"pr_tag":
+			return tr("PRESENTADORA: «¡Pilla-pilla! Corred, niños. Corred.»")
 		"pr_ready":
-			return tr("PRESENTADORA: «¡Lista o no, allá voy!»")
-		"pr_seek_found":
-			return tr("PRESENTADORA: «¡Te encontré, %s!»") % who
+			return tr("PRESENTADORA: «Lista o no... allá voy.»")
+		"pr_gotcha":
+			return tr("PRESENTADORA: «Te pillé, %s.»") % who
+		"pr_seen":
+			return tr("PRESENTADORA: «Te veo.»")
+		"pr_seen2":
+			return tr("PRESENTADORA: «Concursante. No corras.»")
+		"pr_hiding":
+			return tr("PRESENTADORA: «No se vale esconderse, %s.»") % who
+		"pr_where":
+			return tr("PRESENTADORA: «¿Dónde te has metido?»")
 		"pr_ad":
 			return tr("PRESENTADORA: «Pausa publicitaria. Volvemos enseguida.»")
 		"pr_dark":

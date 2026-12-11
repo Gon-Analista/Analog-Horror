@@ -188,6 +188,12 @@ func set_open(on: bool, slow := false, toward := -1) -> void:
 	_audio.stream = Sfx.get_stream("door_creak" if slow else ("door_open" if on else "door_close"))
 	_audio.volume_db = 0.0 if slow else -4.0
 	_audio.play()
+	# The air it pushes rocks the hanging lamps nearby a little.
+	var level := get_parent() as Level
+	if level:
+		for lamp in level.lamps:
+			if lamp.global_position.distance_to(global_position) < 3.5:
+				lamp.nudge(0.12 if on else 0.2)
 
 
 func _process(delta: float) -> void:

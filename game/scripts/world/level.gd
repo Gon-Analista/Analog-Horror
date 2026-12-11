@@ -106,6 +106,8 @@ var _bump_body: StaticBody3D
 var _loose := false
 const LOOSE := "~loose"
 var _boards_body: StaticBody3D
+## Loose things on the floor (house only): rigid bodies kicked about.
+var clutter: Clutter
 
 
 func build(p_layout: HouseLayout, decor_seed := 14) -> void:
@@ -138,10 +140,16 @@ func build(p_layout: HouseLayout, decor_seed := 14) -> void:
 	_commit()
 	if not is_station():
 		_build_outside()
+		_add_air()
 	add_child(_furniture_body)
 	add_child(_bump_body)
 	_build_doors(decor_seed)
 	_build_windows()
+	if not is_station():
+		clutter = Clutter.new()
+		clutter.name = "Clutter"
+		add_child(clutter)
+		clutter.build(self, decor_seed)
 
 
 ## Most doorways get a door, some left open; over some there is a transom
@@ -373,6 +381,22 @@ func _floor_key(c: Vector3i) -> String:
 		elif n == "." or n == "r":
 			woods += 1
 	return "floor_tile" if tiles > woods else "floor_wood"
+
+
+## The footstep sound of the floor at `p`: the boards, the tiles, a rug
+## or carpet (Player and the others' bodies).
+func step_sound(p: Vector3) -> String:
+	if layout == null:
+		return "step"
+	var c := cell_of(p)
+	if char_at(c) == "S":
+		return "step"  # the stairs are wood
+	match _floor_key(c):
+		"floor_tile", "floor_lino", "floor_studio":
+			return "step_tile"
+		"rug", "carpet":
+			return "step_rug"
+	return "step"
 
 
 func _wall_key(open_cell: Vector3i) -> String:
@@ -1391,22 +1415,6 @@ func _add_lamp(c: Vector3i, dead: bool) -> void:
 		_add_tube_lamp(c, dead)
 		return
 	var p := center(c)
-	var fixture := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.2
-	cyl.bottom_radius = 0.13
-	cyl.height = 0.1
-	cyl.radial_segments = 8
-	cyl.rings = 1
-	fixture.mesh = cyl
-	fixture.position = p + Vector3.UP * (HEIGHT - 0.05)
-	fixture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var bulb := StandardMaterial3D.new()
-	bulb.albedo_color = Color(0.85, 0.8, 0.7)
-	bulb.emission_enabled = true
-	bulb.emission = LAMP_COLOR
-	fixture.material_override = bulb
-	add_child(fixture)
 	# Each kind of room has its own light: warm amber where the family sat,
 	# cold green-white tubes in the kitchen and bathroom, a dim reddish
 	# glow in the bedrooms, a sickly yellow in the hall, a bare bulb in the
@@ -1440,9 +1448,30 @@ func _add_lamp(c: Vector3i, dead: bool) -> void:
 			tone = Color(1.0, 0.76, 0.5)
 			power = 0.6
 	power *= _decor.randf_range(0.8, 1.15)
-	bulb.emission = tone
 	var light := FlickerLight.new()
-	light.position = p + Vector3.UP * (HEIGHT - 0.32)
+	var fitting := MeshInstance3D.new()
+	fitting.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fitting.set_instance_shader_parameter("tone", tone)
+	light.fitting = fitting
+	if tube:
+		# A strip fitting flat on the ceiling: a metal tray and its tube.
+		fitting.mesh = _lamp_fitting(true)
+		fitting.position = p + Vector3.UP * HEIGHT
+		fitting.rotation.y = (absi(hash(c)) % 2) * PI / 2
+		add_child(fitting)
+		light.position = p + Vector3.UP * (HEIGHT - 0.32)
+		add_child(light)
+	else:
+		# A pendant: a cord from the ceiling, an enamel shade and a bare
+		# bulb under it. It hangs from `pivot`, which swings (FlickerLight).
+		var pivot := Node3D.new()
+		pivot.position = p + Vector3.UP * HEIGHT
+		add_child(pivot)
+		fitting.mesh = _lamp_fitting(false)
+		pivot.add_child(fitting)
+		light.position = Vector3.DOWN * (PENDANT_DROP - 0.02)
+		light.pendant = pivot
+		pivot.add_child(light)
 	light.light_color = tone
 	light.omni_range = 4.2
 	light.omni_attenuation = 1.6
@@ -1468,9 +1497,112 @@ func _add_lamp(c: Vector3i, dead: bool) -> void:
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 14.0
 	light.dead = dead
-	light.bulb = bulb
-	add_child(light)
 	lamps.append(light)
+
+
+## The air of the house: drifting wisps and a mist on the floor, seen in
+## the lights' beams (`shaders/house_fog.gdshader`). One FogVolume over the
+## whole house; it only adds to the environment's volumetric fog, so it
+## costs nothing extra in draw calls (it is evaluated in the fog's froxels).
+func _add_air() -> void:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.06
+	noise.fractal_octaves = 2
+	var tex := NoiseTexture3D.new()
+	tex.width = 48
+	tex.height = 48
+	tex.depth = 48
+	tex.seamless = true
+	tex.noise = noise
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/house_fog.gdshader")
+	m.set_shader_parameter("noise_tex", tex)
+	m.set_shader_parameter("storey", FLOOR_H)
+	var vol := FogVolume.new()
+	vol.name = "Air"
+	vol.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	vol.size = Vector3(width * CELL, floors * FLOOR_H, depth * CELL)
+	vol.position = Vector3(width * CELL * 0.5, floors * FLOOR_H * 0.5 - 0.2, depth * CELL * 0.5)
+	vol.material = m
+	add_child(vol)
+
+
+## How far a pendant's bulb hangs under the ceiling (above a doorway's
+## lintel: nobody walks into it).
+const PENDANT_DROP := 0.5
+
+
+static var _fittings := {}
+
+
+## A house lamp's fitting as one mesh (one draw call, shared by every lamp):
+## a pendant (ceiling rose, cord, enamel shade open below, bare bulb) or a
+## strip (metal tray, tube). Its origin is on the ceiling. The colours are
+## in the vertex colour; the bulb's alpha is 1 (shaders/lamp_fitting).
+static func _lamp_fitting(tube: bool) -> ArrayMesh:
+	if _fittings.has(tube):
+		return _fittings[tube]
+	var metal := Color(0.32, 0.3, 0.26, 0.0)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if tube:
+		var tray := BoxMesh.new()
+		tray.size = Vector3(1.0, 0.05, 0.16)
+		_fitting_part(st, tray, Transform3D(Basis(), Vector3.DOWN * 0.025), metal)
+		var glass := CylinderMesh.new()
+		glass.top_radius = 0.025
+		glass.bottom_radius = 0.025
+		glass.height = 0.9
+		glass.radial_segments = 6
+		glass.rings = 1
+		_fitting_part(st, glass, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.DOWN * 0.07), Color(0.86, 0.95, 0.9, 1.0))
+	else:
+		var rose := CylinderMesh.new()
+		rose.top_radius = 0.07
+		rose.bottom_radius = 0.06
+		rose.height = 0.03
+		rose.radial_segments = 8
+		rose.rings = 1
+		_fitting_part(st, rose, Transform3D(Basis(), Vector3.DOWN * 0.015), metal)
+		var cord := CylinderMesh.new()
+		cord.top_radius = 0.008
+		cord.bottom_radius = 0.008
+		cord.height = PENDANT_DROP - 0.12
+		cord.radial_segments = 4
+		cord.rings = 1
+		_fitting_part(st, cord, Transform3D(Basis(), Vector3.DOWN * cord.height * 0.5), metal)
+		var shade := CylinderMesh.new()
+		shade.top_radius = 0.05
+		shade.bottom_radius = 0.2
+		shade.height = 0.17
+		shade.radial_segments = 10
+		shade.rings = 1
+		shade.cap_bottom = false
+		_fitting_part(st, shade, Transform3D(Basis(), Vector3.DOWN * (PENDANT_DROP - 0.05)), Color(0.36, 0.42, 0.34, 0.0))  # old green enamel
+		var globe := SphereMesh.new()
+		globe.radius = 0.055
+		globe.height = 0.11
+		globe.radial_segments = 8
+		globe.rings = 4
+		_fitting_part(st, globe, Transform3D(Basis(), Vector3.DOWN * PENDANT_DROP), Color(0.85, 0.8, 0.7, 1.0))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/lamp_fitting.gdshader")
+	st.set_material(m)
+	var mesh := st.commit()
+	_fittings[tube] = mesh
+	return mesh
+
+
+static func _fitting_part(st: SurfaceTool, mesh: PrimitiveMesh, xf: Transform3D, color: Color) -> void:
+	var arrays := mesh.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for i in index:
+		st.set_color(color)
+		st.set_normal((xf.basis * normals[i]).normalized())
+		st.add_vertex(xf * verts[i])
 
 
 ## Cold moonlight falling through the window of wall cell `c` into the

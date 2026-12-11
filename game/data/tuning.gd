@@ -12,6 +12,9 @@ const LAYER_INTERACT := 4
 ## go through (between the boards, under a table, past a dress form). What
 ## of a piece of furniture blocks a look is on LAYER_WORLD.
 const LAYER_BOARDS := 8
+## Loose things on the floor (Clutter): they collide with the house and each
+## other only; bodies walk through them, looks pass them.
+const LAYER_PROPS := 16
 
 # Player
 const WALK_SPEED := 2.6

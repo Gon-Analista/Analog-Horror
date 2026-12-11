@@ -91,6 +91,8 @@ func start(p_seed: int, skip_intro := false) -> void:
 	_pick_entity_player()
 	_assign_cameras()
 	_spawn_entity()
+	if level.clutter:
+		level.clutter.entity = entity
 	_spawn_pickups()
 	_spawn_exit()
 	local_player.interact_requested.connect(_on_interact)

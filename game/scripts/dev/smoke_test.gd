@@ -19,6 +19,15 @@ func run_smoke(main: Node) -> void:
 	var entity: Entity = main.entity
 	var run: Run = main.run
 	await get_tree().physics_frame
+	# (Its neck on its own would get in the way of the checks of its other
+	# ways; _check_neck tests it.)
+	entity._neck_cool = 9999.0
+	if OS.get_cmdline_user_args().has("--neck-only"):  # dev: just the neck
+		entity.wake()
+		await _check_neck(run, player, entity)
+		print("SMOKE done, %d failed" % _fails)
+		get_tree().quit(1 if _fails > 0 else 0)
+		return
 	_check_generation()
 
 	# 0. Input reaches the player inside the 3D SubViewport.
@@ -249,6 +258,7 @@ func run_smoke(main: Node) -> void:
 	await _check_doors(main, run, player, entity)
 	await _check_windows(run, player)
 	await _check_corner(run, player, entity)
+	await _check_neck(run, player, entity)
 	# Translations: English loaded and complete for what the menu shows;
 	# Spanish (the source) shows the text itself.
 	var was := TranslationServer.get_locale()
@@ -1007,6 +1017,132 @@ func _check_corner(run: Run, player: Player, entity: Entity) -> void:
 	player.net_god = false
 	player.alive = was_alive
 	run.phase = was_phase
+
+
+## Its neck (Mode.NECK): from where it stands, the head goes along the
+## ceiling at most two rooms away, never through a shut door (only over one,
+## through its broken window) nor under boards; with nobody there it pulls
+## it back and goes on. With someone there, the head finds them: it stays
+## still a moment, screams, comes along its neck far too fast, and chases.
+func _check_neck(run: Run, player: Player, entity: Entity) -> void:
+	var level := run.level
+	var L := level.layout
+	var was_phase := run.phase
+	var was_alive := player.alive
+	var was_processing := entity.is_physics_processing()
+	run.phase = Run.Phase.PLAYING
+	player.alive = true
+	player.net_god = true
+	player.set_physics_process(false)
+	entity.set_physics_process(false)
+	entity.vanishing = false
+	entity.gone = false
+	entity.state = Entity.State.STALKING
+	entity.enraged = false
+	entity.hunt_only = false
+	entity._grace = 0.0
+	entity.cry_pending = false
+	var space := entity.get_world_3d().direct_space_state
+	var away := Vector3(-60.0, -40.0, -60.0)  # (nobody anywhere near)
+	# A spot it can reach out from, whose far end it cannot see from there.
+	var start := Vector3i(-1, -1, -1)
+	var route: Array[Vector3i] = []
+	for c: Vector3i in L.distances(L.nearest_walkable(level.cell_of(run.level.center(Vector3i(1, 0, 1))))).keys():
+		if c.y != 0 or L.char_at(c) == "D":
+			continue
+		entity.global_position = level.center(c)
+		entity._set_mode(Entity.Mode.WANDER, 0.0, "prueba")
+		var r := entity._neck_route()
+		if r.size() < Tuning.NECK_MIN_STEPS:
+			continue
+		var tip := level.center(r[r.size() - 1]) + Vector3.UP * 1.15
+		if entity._clear(space, entity.global_position + Vector3.UP * Entity.EYE, tip):
+			continue
+		start = c
+		route = r
+		break
+	if start.x < 0:
+		_check("neck: (nowhere to reach out from in this house)", true, "")
+	else:
+		# The route itself.
+		var rooms := 0
+		var last := L.room_at(start)
+		var bad := ""
+		for c in route:
+			var r := L.room_at(c)
+			if r >= 0 and r != last:
+				rooms += 1
+				last = r
+			if L.char_at(c) == "U" or c.y != start.y:
+				bad = "under boards / other floor at %s" % c
+			var door := level.door_at(c)
+			if door and not door.is_open and not door.transom:
+				bad = "through a shut door at %s" % c
+		_check("neck: its route goes at most two rooms away, along the house (not through shut doors or boards)",
+				rooms >= 1 and rooms <= Tuning.NECK_ROOMS and bad == "" and route.size() <= Tuning.NECK_MAX_STEPS,
+				"rooms=%d steps=%d %s" % [rooms, route.size(), bad])
+		# Nobody there: out, a look about, back, and on with what it was doing.
+		player.global_position = away
+		entity.global_position = level.center(start)
+		entity.net_pos = entity.global_position
+		entity._set_mode(Entity.Mode.WANDER, 0.0, "prueba")
+		var body_at := entity.global_position
+		var started := entity._start_neck()
+		entity._neck_cool = 9999.0
+		entity.set_physics_process(true)
+		var far := 0.0
+		var t := 0.0
+		while entity.mode == Entity.Mode.NECK and t < 30.0:
+			await _wait(0.1)
+			t += 0.1
+			if entity.head_pos() != Vector3.INF:
+				far = maxf(far, entity.head_pos().distance_to(body_at))
+		var stayed := entity.global_position.distance_to(body_at) < 0.3 or entity.mode != Entity.Mode.NECK
+		_check("neck: with nobody there, it stands still, its head goes rooms away, then it pulls it back",
+				started and far > 4.0 and entity.mode == Entity.Mode.WANDER and entity.neck_path.is_empty() and stayed,
+				"started=%s far=%.1f m t=%.1f mode=%s phase=%s reach=%.1f state=%s events=%s" % [started, far, t, Entity.Mode.keys()[entity.mode],
+				Entity.Neck.keys()[entity.neck_phase], entity.neck_reach, Entity.State.keys()[entity.state], entity.events.slice(0, 4)])
+		# Someone at the far end: found.
+		entity.set_physics_process(false)
+		entity.global_position = level.center(start)
+		entity.net_pos = entity.global_position
+		entity._set_mode(Entity.Mode.WANDER, 0.0, "prueba")
+		entity._start_neck()
+		var end := entity._neck_curve[entity._neck_curve.size() - 1]
+		player.global_position = level.center(level.cell_of(end))
+		player.light_on = true
+		entity.set_physics_process(true)
+		var stared := false
+		var still := true
+		var reeled := false
+		var top_speed := 0.0
+		t = 0.0
+		var prev := entity.global_position
+		while entity.mode == Entity.Mode.NECK and t < 20.0:
+			await _wait(0.1)
+			t += 0.1
+			if entity.neck_phase == Entity.Neck.STARE:
+				stared = true
+				still = still and entity.global_position.distance_to(prev) < 0.01
+			if entity.neck_phase == Entity.Neck.REEL:
+				reeled = true
+				top_speed = maxf(top_speed, _flat_len(entity.global_position - prev) / 0.1)
+			prev = entity.global_position
+		var chasing := entity.mode == Entity.Mode.CHASE and entity.target == player and entity._fury > 0.0
+		_check("neck: its head finds you, it stays still, then comes along its neck far too fast and chases you",
+				stared and still and reeled and chasing and top_speed > Tuning.SPRINT_SPEED and entity.neck_path.is_empty(),
+				"stared=%s still=%s reeled=%s top=%.1f m/s mode=%s fury=%.1f" % [stared, still, reeled, top_speed,
+				Entity.Mode.keys()[entity.mode], entity._fury])
+	entity.resume()
+	entity.set_physics_process(was_processing)
+	player.set_physics_process(true)
+	player.net_god = false
+	player.alive = was_alive
+	run.phase = was_phase
+
+
+func _flat_len(v: Vector3) -> float:
+	return Vector2(v.x, v.z).length()
 
 
 func _check_doors(main: Node, run: Run, player: Player, entity: Entity) -> void:

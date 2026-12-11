@@ -51,6 +51,15 @@ func run_test(main: Node) -> void:
 	if multiplayer.is_server():
 		run._stop_replay.rpc()
 	await _wait(0.3)
+	# Its neck: the host sends it out; the guest must see the same route and head.
+	var ent: Entity = main.entity
+	if multiplayer.is_server():
+		ent._set_mode(Entity.Mode.WANDER, 0.0, "prueba de red")
+		ent._start_neck()
+		ent._neck_cool = 9999.0
+	await _wait(2.0)
+	print("NETNECK role=%s mode=%s path=%d reach=%.1f head=%s" % [Net.test_role, Entity.Mode.keys()[ent.mode], ent.neck_path.size(), ent.neck_reach,
+			str(ent.head_pos().snapped(Vector3.ONE * 0.5))])
 	var other: Player = null
 	for p: Player in run.players.values():
 		if p != me:

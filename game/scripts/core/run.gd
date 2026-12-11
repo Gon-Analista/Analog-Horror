@@ -224,14 +224,21 @@ func _disturb() -> void:
 	var station := level.is_station()
 	var running := station and awake and entity.mode == Entity.Mode.CHASE
 	var reach := Tuning.FLICKER_RANGE * ((0.9 if running else 0.45) if station else 1.0)
+	# (Its head out on its neck, rooms away: the lamps fail round it too.)
+	var head := entity.head_pos()
 	for lamp in level.lamps:
-		lamp.disturbance = clampf(1.0 - lamp.global_position.distance_to(at + Vector3.UP * 2.0) / reach, 0.0, 1.0) * (0.6 if station else 1.0) if awake else 0.0
+		var dl := lamp.global_position.distance_to(at + Vector3.UP * 2.0)
+		if head != Vector3.INF:
+			dl = minf(dl, lamp.global_position.distance_to(head))
+		lamp.disturbance = clampf(1.0 - dl / reach, 0.0, 1.0) * (0.6 if station else 1.0) if awake else 0.0
 	level.update_shadows(viewed_player().global_position)
 	for p: Player in players.values():
 		var d := p.global_position.distance_to(at)
 		if station:
 			p.disturbance = clampf(1.0 - d / 4.0, 0.0, 1.0) * 0.5 if running else 0.0
 		else:
+			if head != Vector3.INF:
+				d = minf(d, p.global_position.distance_to(head))
 			p.disturbance = clampf(1.0 - d / Tuning.FLASHLIGHT_FAIL_RANGE, 0.0, 1.0) if awake else 0.0
 
 

@@ -43,7 +43,11 @@ signal moment(kind: String, who: Player)
 const LAYER_MASK := 2  # visual layer 2
 enum State { DORMANT, STALKING, FROZEN, FEEDING }
 enum Pose { STAND, REACH, TILT, PEEK, CROUCH, LUNGE, CRAWL, WALK, GALLOP, STRETCH, RUN }
-enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK, CORNER }
+enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK, CORNER, NECK }
+## Mode.NECK, step by step: the neck going out, the head looking about at
+## the end, coming back; found someone: the stare, then the body comes
+## along its own neck to the head, far too fast.
+enum Neck { OUT, LINGER, BACK, STARE, REEL }
 
 ## The drawing: the new one (tools/gen_entity_v2.py, the costume from the
 ## show) or the classic ink one (tools/gen_entity.py); Net.entity_style.
@@ -163,6 +167,7 @@ var piloted_here := false
 
 # what it knows (host)
 var _seen: Array[Player] = []
+var _seen_by_head: Array[Player] = []  # (of those, the ones only its head out on its neck sees)
 var _motion := {}  # Player -> [last position, velocity]
 var _dist := {}    # steps from its cell, refreshed with the senses
 var _sense_in := 0.0
@@ -241,6 +246,24 @@ var _turned_t := 0.0
 var _burst := 0.0
 ## CORNER: the doorway of the room they are shut in, how long it has been
 ## leaning in there (<0: still on its way), and when it may do it again.
+## Mode.NECK (host decides, all replicated): the route its neck takes
+## (points, EntityNeck.route), how far along it the head is (metres), the
+## step, and where the head looks when it has found someone.
+var neck_path := PackedVector3Array()
+var neck_reach := 0.0
+var neck_phase := Neck.OUT
+var neck_look := Vector3.ZERO
+var _neck_curve := PackedVector3Array()
+var _neck_src := PackedVector3Array()
+var _neck_len := 0.0
+var _neck_t := 0.0
+var _neck_pause := 0.0
+var _neck_doors: Array[float] = []  # metres along the curve where it stops to look round a doorway
+var _neck_cool := Tuning.NECK_FIRST
+var _neck_lost := 0.0
+var _neck_out: EntityNeck
+## Local: the one it just found with its head (their picture breaks up).
+var neck_glare := 0.0
 var _corner_door := Vector3i(-1, -1, -1)
 var _corner_t := -1.0
 var _corner_cool := 0.0
@@ -319,10 +342,14 @@ func _ready() -> void:
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for prop in ["net_pos", "state", "pose", "tapes", "enraged", "mode", "on_ceiling", "quiet", "peek_low", "vanishing", "gone"]:
+	for prop in ["net_pos", "state", "pose", "tapes", "enraged", "mode", "on_ceiling", "quiet", "peek_low", "vanishing", "gone",
+			"neck_reach", "neck_phase", "neck_look"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+	# (The neck's route only when it changes: once per reach.)
+	cfg.add_property(NodePath(".:neck_path"))
+	cfg.property_set_replication_mode(NodePath(".:neck_path"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	sync.replication_config = cfg
 	sync.replication_interval = 1.0 / 30.0
 	add_child(sync)
@@ -375,8 +402,13 @@ func is_filmed_by(p: Player) -> bool:
 		return false
 	var view := _view_of(p)
 	var space := get_world_3d().direct_space_state
+	var points: Array[Vector3] = []
 	for h: float in [0.6, 1.0, 1.4, 1.95]:  # (low too: seen between the boards, crouched)
-		var point := global_position + Vector3.UP * h
+		points.append(global_position + Vector3.UP * h)
+	var tip := head_pos()
+	if tip != Vector3.INF:
+		points.append(tip)  # its head out on the end of its neck
+	for point in points:
 		if not _in_frame(p, view, point):
 			continue
 		if view.origin.distance_to(point) > Tuning.FILM_RANGE:
@@ -477,7 +509,7 @@ func hint(pos: Vector3) -> void:
 ## Host (Director): go and wait behind a corner of `dest`, where `p` is
 ## going, out of their sight. False if there is no such corner (or it is busy).
 func ambush(p: Player, dest: Vector3i) -> bool:
-	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.PEEK, Mode.CORNER] or _carrying() or enraged or hunt_only or camping():
+	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.PEEK, Mode.CORNER, Mode.NECK] or _carrying() or enraged or hunt_only or camping():
 		return false
 	var look := level.center(dest) + Vector3.UP * 1.4
 	var up := _rng.randf() < 0.5 and _pick_ceiling(level.nearest_walkable(level.cell_of(p.global_position)), dest)
@@ -577,6 +609,10 @@ func flash_hits(p: Player) -> bool:
 	var heights: Array[float] = [EYE, 0.4, 0.9, 1.4, 1.9]
 	if on_ceiling:
 		heights = [EYE, Level.HEIGHT - 0.3, Level.HEIGHT - 0.8, Level.HEIGHT - 1.3, Level.HEIGHT - 1.8]
+	var tip := head_pos()
+	if tip != Vector3.INF and _in_flash(p, view, tip) and view.origin.distance_to(tip) <= Tuning.FLASH_RANGE \
+			and space.intersect_ray(PhysicsRayQueryParameters3D.create(view.origin, tip, Tuning.LAYER_WORLD)).is_empty():
+		return true  # the flash in the face of its head, out on its neck
 	var side := view.basis.x.normalized() * 0.3
 	for h: float in heights:
 		for off: Vector3 in [Vector3.ZERO, side, -side]:
@@ -945,6 +981,7 @@ func _think(delta: float) -> void:
 	_fury = maxf(0.0, _fury - delta)
 	_burst = maxf(0.0, _burst - delta)
 	_corner_cool = maxf(0.0, _corner_cool - delta)
+	_neck_cool = maxf(0.0, _neck_cool - delta)
 	_flash_immune = maxf(0.0, _flash_immune - delta)
 	# Burned by the flash: coming apart, then gone (somewhere else, unseen,
 	# silent), then back from there.
@@ -1045,6 +1082,8 @@ func _think(delta: float) -> void:
 			_peek_hidden()
 		Mode.CORNER:
 			_corner(delta)
+		Mode.NECK:
+			_neck(delta)
 	_camp = clampf(_camp + (delta if mode in [Mode.LURK, Mode.AMBUSH] else -delta * 0.5), 0.0, Tuning.CAMP_MAX * 2.0)
 	if mode != Mode.FOLLOW:
 		_stared = 0.0
@@ -1057,13 +1096,17 @@ func _think(delta: float) -> void:
 
 func _sense(alive: Array[Player]) -> void:
 	_seen.clear()
+	_seen_by_head.clear()
 	_dist = level.layout.distances(level.nearest_walkable(level.cell_of(global_position)))
 	var space := get_world_3d().direct_space_state
 	for p in alive:
 		var m: Array = _motion.get(p, [p.global_position, Vector3.ZERO])
 		var vel: Vector3 = (p.global_position - m[0]) / SENSE_EVERY
 		_motion[p] = [p.global_position, (m[1] as Vector3).lerp(vel, 0.5)]
-		if _can_see(space, p):
+		var by_eye := _can_see(space, p)
+		if by_eye or _head_sees(space, p):
+			if not by_eye:
+				_seen_by_head.append(p)
 			_seen.append(p)
 			_learn(p, true, true)
 			continue
@@ -1079,7 +1122,17 @@ func _sense(alive: Array[Player]) -> void:
 
 
 func _can_see(space: PhysicsDirectSpaceState3D, p: Player) -> bool:
-	var eye := global_position + Vector3.UP * EYE
+	return _can_see_from(space, p, global_position + Vector3.UP * EYE, false)
+
+
+## Its head out on its neck (Mode.NECK) sees as well as it does, all round
+## (it turns about at the end of it).
+func _head_sees(space: PhysicsDirectSpaceState3D, p: Player) -> bool:
+	var tip := head_pos()
+	return tip != Vector3.INF and _can_see_from(space, p, tip, true)
+
+
+func _can_see_from(space: PhysicsDirectSpaceState3D, p: Player, eye: Vector3, all_round: bool) -> bool:
 	var spot := _spot_of(p)
 	if spot:
 		if spot.conceals():
@@ -1100,7 +1153,7 @@ func _can_see(space: PhysicsDirectSpaceState3D, p: Player) -> bool:
 		return false
 	var flat := Vector3(to.x, 0.0, to.z).normalized()
 	# Ahead of it; from any side when very close, or when the light is on nearby.
-	if d > Tuning.SIGHT_FEEL and flat.dot(_facing) < Tuning.SIGHT_CONE and not (p.net_light and d < 8.0):
+	if not all_round and d > Tuning.SIGHT_FEEL and flat.dot(_facing) < Tuning.SIGHT_CONE and not (p.net_light and d < 8.0):
 		return false
 	return _clear(space, eye, chest) or _clear(space, eye, p.global_position + Vector3.UP * (0.8 if crouched else 1.55))
 
@@ -1198,6 +1251,19 @@ func _decide(alive: Array[Player], delta: float) -> void:
 		if _recover <= 0.0:
 			_comeback(alive)
 		return
+	if mode == Mode.NECK:
+		# Its head out looking: what the head finds is _neck's. Someone its
+		# own eyes see, standing there, it goes for as anywhere else.
+		_heard_new = false
+		if neck_phase >= Neck.STARE or _seen.is_empty():
+			return
+		if _head_only_seen():
+			var who := _seen[0]
+			for q in _seen:
+				if _pull(q) < _pull(who):
+					who = q
+			_neck_found(who)
+			return
 	if mode == Mode.PEEK or mode == Mode.CORNER:
 		return  # leaning into a hiding place, or at the door of a room it has them shut in
 	# Someone it knows is shut in a room with one way out, and it is near
@@ -1287,6 +1353,13 @@ func _decide(alive: Array[Player], delta: float) -> void:
 			if _heard_new and _search_far():
 				_set_mode(Mode.INVESTIGATE, 20.0, "oye algo en otro sitio")
 	_heard_new = false
+	# Not knowing where anyone is, it stops where it is and lets its neck
+	# out to look for them, rooms away.
+	if mode in [Mode.WANDER, Mode.SEARCH, Mode.INVESTIGATE] and _neck_cool <= 0.0 and not _carrying() and not _taking_away \
+			and not hunt_only and is_3d() and not on_ceiling and _pause <= 0.0:
+		_neck_cool = _rng.randf_range(Tuning.NECK_COOLDOWN_MIN, Tuning.NECK_COOLDOWN_MAX)
+		if _rng.randf() < Tuning.NECK_CHANCE and _start_neck():
+			return
 	if _mode_left <= 0.0:
 		match mode:
 			Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.INVESTIGATE, Mode.CORNER:
@@ -1379,6 +1452,8 @@ func _set_mode(m: Mode, seconds: float, why := "") -> void:
 		_note(events, "%s > %s  %s" % [Mode.keys()[mode], Mode.keys()[m], why])
 	if on_ceiling and m != Mode.LURK and m != Mode.AMBUSH and is_multiplayer_authority():
 		_drop_fx.rpc()  # it lets go of the ceiling
+	if mode == Mode.NECK and m != Mode.NECK:
+		_neck_clear()
 	mode = m
 	_mode_left = seconds
 	_ceiling = false
@@ -1862,6 +1937,234 @@ func _corner(delta: float) -> void:
 		_start_chase("encerrado: se asoma, sonríe y se lanza")
 
 
+# --- the neck (Mode.NECK) ---------------------------------------------------------
+
+## Where its head is, out on its neck (Vector3.INF: on its body).
+func head_pos() -> Vector3:
+	if mode != Mode.NECK or neck_path.size() < 2 or neck_reach <= 0.05:
+		return Vector3.INF
+	_neck_sync()
+	return EntityNeck.point_at(_neck_curve, neck_reach)
+
+
+func _neck_sync() -> void:
+	if neck_path != _neck_src:
+		_neck_src = neck_path.duplicate()
+		_neck_curve = EntityNeck.curve(neck_path)
+		_neck_len = EntityNeck.length_of(_neck_curve)
+
+
+func _head_only_seen() -> bool:
+	for q in _seen:
+		if not _seen_by_head.has(q):
+			return false
+	return true
+
+
+var _neck_from := Mode.WANDER
+var _neck_from_left := 0.0
+var _neck_last_reach := 0.0
+
+
+## Host: it does not know where anyone is; it stops and lets its neck out
+## to look for them, rooms away. False if there is nowhere to send it.
+func _start_neck() -> bool:
+	var cells := _neck_route()
+	if cells.size() < Tuning.NECK_MIN_STEPS:
+		return false
+	var ahead := _flat(level.center(cells[0]) - global_position)
+	ahead = ahead.normalized() if ahead.length() > 0.01 else _facing
+	_neck_cool = _rng.randf_range(Tuning.NECK_COOLDOWN_MIN, Tuning.NECK_COOLDOWN_MAX)
+	_neck_from = mode
+	_neck_from_left = _mode_left
+	_set_mode(Mode.NECK, 60.0, "estira el cuello para buscar (%d pasos)" % cells.size())
+	neck_path = EntityNeck.route(level, global_position + Vector3.UP * 1.72 + ahead * 0.15, cells)
+	_neck_sync()
+	_neck_doors.clear()
+	for c in cells:
+		if level.char_at(c) == "D":
+			_neck_doors.append(maxf(0.0, EntityNeck.nearest_along(_neck_curve, level.center(c)) - 0.35))
+	neck_phase = Neck.OUT
+	neck_reach = 0.0
+	neck_look = Vector3.ZERO
+	_neck_t = 0.0
+	_neck_pause = 0.6  # a crack of the neck first, the head going back
+	_facing = ahead
+	pose = Pose.STRETCH
+	_neck_fx.rpc("neck_crack", global_position + Vector3.UP * 1.8)
+	return true
+
+
+## The way its neck goes: along the ceiling of the house, through open
+## doorways (and over shut doors through their broken window; never under
+## boards), on this floor, at most Tuning.NECK_ROOMS rooms from its own and
+## Tuning.NECK_MAX_STEPS cells. To the end of the room it least recently
+## looked into, or (searching) towards where it heard something.
+func _neck_route() -> Array[Vector3i]:
+	var none: Array[Vector3i] = []
+	var L := level.layout
+	var start := level.nearest_walkable(level.cell_of(global_position))
+	var prev := {start: start}
+	var rooms := {start: 0}
+	var last := {start: L.room_at(start)}
+	var steps := {start: 0}
+	var queue: Array[Vector3i] = [start]
+	var head := 0
+	var best := NO_CELL
+	var best_score := -INF
+	var clue := mode != Mode.WANDER and _clue_age < Tuning.MEMORY
+	while head < queue.size():
+		var c := queue[head]
+		head += 1
+		if int(steps[c]) >= Tuning.NECK_MAX_STEPS:
+			continue
+		for d in HouseLayout.DIRS:
+			var n := c + Vector3i(d.x, 0, d.y)
+			if prev.has(n) or not L.is_walkable(n):
+				continue
+			var ch := L.char_at(n)
+			if ch == "U":
+				continue
+			if ch == "D":
+				var door := level.door_at(n)
+				if door and not door.is_open and not door.transom:
+					continue
+			var entered: int = rooms[c]
+			var was: int = last[c]
+			var r := L.room_at(n)
+			if r >= 0 and r != was:
+				entered += 1
+				was = r
+			if entered > Tuning.NECK_ROOMS:
+				continue
+			prev[n] = c
+			rooms[n] = entered
+			last[n] = was
+			steps[n] = int(steps[c]) + 1
+			queue.append(n)
+			if int(steps[n]) < Tuning.NECK_MIN_STEPS or entered < 1 or ch == "D":
+				continue
+			var score := float(steps[n]) * 0.25 + entered * 2.0 + _rng.randf() * 3.0
+			if clue:
+				score -= _flat(level.center(n) - _clue_pos).length() * 0.9
+			else:
+				score += minf(60.0, _clock - float(_visited.get(r, -60.0))) * 0.05
+			if score > best_score:
+				best_score = score
+				best = n
+	if best.x < 0:
+		return none
+	var out: Array[Vector3i] = []
+	var back := best
+	while back != start:
+		out.push_front(back)
+		back = prev[back]
+	return out
+
+
+## Host: its head out on its neck, looking for you.
+func _neck(delta: float) -> void:
+	_neck_t += delta
+	match neck_phase:
+		Neck.OUT:
+			if _neck_pause > 0.0:
+				_neck_pause -= delta
+				return
+			var was := neck_reach
+			neck_reach = minf(_neck_len, neck_reach + Tuning.NECK_SPEED * delta)
+			# At each doorway the head stops, and looks round it.
+			for at in _neck_doors:
+				if was < at and neck_reach >= at:
+					neck_reach = at
+					_neck_pause = Tuning.NECK_DOOR_PAUSE
+					_neck_fx.rpc("neck_crack", head_pos())
+					break
+			if neck_reach >= _neck_len - 0.01:
+				neck_phase = Neck.LINGER
+				_neck_t = 0.0
+				if not quiet and _rng.randf() < 0.6:
+					_neck_fx.rpc(_where_line(), head_pos())  # "¿dónde estás?", from the head, rooms away from its body
+		Neck.LINGER:
+			if _neck_t >= Tuning.NECK_LINGER:
+				neck_phase = Neck.BACK
+				_neck_t = 0.0
+		Neck.BACK:
+			neck_reach = maxf(0.0, neck_reach - Tuning.NECK_BACK_SPEED * delta)
+			if neck_reach <= 0.0:
+				_set_mode(_neck_from, _neck_from_left, "recoge el cuello: no ha visto a nadie")
+		Neck.STARE:
+			# Found you: it stays quite still, its head looking at you from
+			# the end of its neck, grinning... then it screams.
+			if target == null or not target.alive:
+				_set_mode(Mode.WANDER, 0.0, "pierde a quien miraba")
+				return
+			neck_look = target.camera.global_position
+			if _neck_t >= Tuning.NECK_STARE:
+				neck_phase = Neck.REEL
+				_neck_t = 0.0
+				_neck_lost = 0.0
+				_shout_in = 8.0
+				_neck_fx.rpc(["chase_scream", "chase_scream2", "chase_scream3"][_rng.randi() % 3], head_pos())
+				_fury = Tuning.FURY_TIME
+				_burst = Tuning.NECK_BURST
+				_where_in = _rng.randf_range(2.0, 4.0)
+		Neck.REEL:
+			# ...and the body comes along its own neck to its head, far too
+			# fast, the head still looking at you.
+			if target == null or not target.alive:
+				_start_chase("su presa ya no está")
+				return
+			var tip := head_pos()
+			neck_look = target.camera.global_position
+			_neck_lost = 0.0 if _seen.has(target) else _neck_lost + delta
+			var pace := maxf(Tuning.CHASE_MIN_SPEED, speed() * Tuning.CHASE_SPEED_MULT)
+			_walk_to(Vector3(tip.x, global_position.y, tip.z), pace * delta, delta)
+			if _flat(tip - global_position).length() < 1.3 or _neck_t > Tuning.NECK_REEL_MAX or _neck_lost > 1.0:
+				_neck_fx.rpc("neck_snap", tip)
+				_start_chase("llega a su cabeza y te persigue")
+
+
+## Host: its head has found someone.
+func _neck_found(p: Player) -> void:
+	target = p
+	neck_phase = Neck.STARE
+	_neck_t = 0.0
+	neck_look = p.camera.global_position
+	_learn(p, true, true)
+	_neck_fx.rpc("neck_found", head_pos())
+	_neck_glare_fx.rpc(String(p.name))
+	_note(events, "su cabeza encuentra a %s a %d m de su cuerpo" % [p.display_name, int(global_position.distance_to(p.global_position))])
+	moment.emit("found", p)
+
+
+func _neck_clear() -> void:
+	neck_path = PackedVector3Array()
+	neck_reach = 0.0
+	neck_phase = Neck.OUT
+	neck_look = Vector3.ZERO
+	if pose == Pose.STRETCH:
+		pose = Pose.STAND
+
+
+## Every machine: a sound of its neck (or its voice) where its head is.
+@rpc("authority", "call_local", "reliable")
+func _neck_fx(id: String, at: Vector3) -> void:
+	if at == Vector3.INF:
+		at = global_position + Vector3.UP * 1.8
+	_note(sounds, id + " (cuello)")
+	var loud := id.begins_with("chase_scream")
+	Sfx.play_3d(get_parent(), at, id, VOICE_DB + (SCREAM_BOOST if loud else 0.0), MAX_DB)
+
+
+## The one its head found: their picture breaks up for a moment, and a
+## blow of sound (only them).
+@rpc("authority", "call_local", "reliable")
+func _neck_glare_fx(who: String) -> void:
+	if viewer and String(viewer.name) == who and not piloted_here:
+		neck_glare = 1.0
+		Sfx.play(self, "neck_glare", -2.0)
+
+
 func _peek_hidden() -> void:
 	if target == null or not target.alive or _peek_spot == null:
 		resume()
@@ -2274,7 +2577,7 @@ func _present(delta: float) -> void:
 	var moving := _gait_speed > 0.25 and state == State.STALKING
 	# On all fours only running from the flash; chasing, it runs upright.
 	var galloping := moving and mode == Mode.FLEE and not on_ceiling
-	var running := moving and mode == Mode.CHASE and not on_ceiling
+	var running := moving and (mode == Mode.CHASE or mode == Mode.NECK) and not on_ceiling
 	if galloping:
 		shown_pose = Pose.GALLOP
 		col = int(_stride / 0.45) % cols
@@ -2453,6 +2756,10 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 	elif eye != Vector3.INF and aware:
 		var to := eye - global_position
 		want = atan2(-to.x, -to.z)
+	# Its neck out: the body faces the way the neck goes.
+	if mode == Mode.NECK and neck_path.size() >= 2 and moved.length() <= 0.004:
+		var to := neck_path[1] - global_position
+		want = atan2(-to.x, -to.z)
 	# (Its face at you at once when it peeks in or lunges: no turning round.)
 	var snap := mode == Mode.PEEK or state == State.FEEDING or _scare > 0.0
 	_model_yaw = want if snap else lerp_angle(_model_yaw, want, minf(1.0, delta * (14.0 if running else 6.0)))
@@ -2465,6 +2772,7 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 	var talking := voice.playing
 	model_args = [pose_now, _stride, _model_yaw, on_ceiling, _sprite.modulate, size, running, aware, talking]
 	_model.drive(delta, pose_now, _stride, _model_yaw, eye, on_ceiling, _sprite.modulate, size, running, aware, talking)
+	_present_neck(delta, size, shown)
 	# Burned by the flash: the puppet comes apart the same way.
 	var apart := _coming_apart(0.0)
 	if apart > 0.0:
@@ -2477,6 +2785,32 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 	elif mode == Mode.PEEK:
 		face_at = PEEK_FACE_HEIGHT * (PEEK_LOW_SCALE if peek_low else 1.0)
 	_model.anchor_face(global_position + Vector3.UP * face_at if face_at > 0.0 else Vector3.INF)
+
+
+## Its long neck (Mode.NECK) and its head on the end of it; or neither.
+func _present_neck(delta: float, size: float, shown: bool) -> void:
+	neck_glare = maxf(0.0, neck_glare - delta * 1.6)
+	var tip := head_pos()
+	if tip == Vector3.INF or not _model.visible:
+		_model.reach_head(Vector3.INF, Vector3.ZERO, Vector3.INF, size)
+		if _neck_out:
+			_neck_out.hide_neck()
+		_neck_last_reach = 0.0
+		return
+	if _neck_out == null:
+		_neck_out = EntityNeck.new()
+		_neck_out.name = "Neck"
+		add_child(_neck_out)
+		_neck_out.set_material(_model.skin_material())
+		_neck_out.set_layers(LAYER_MASK)
+	var from := 0.0
+	if neck_phase == Neck.REEL:
+		from = EntityNeck.nearest_along(_neck_curve, global_position)
+	var moving := absf(neck_reach - _neck_last_reach) > 0.0005 or neck_phase == Neck.REEL
+	_neck_last_reach = neck_reach
+	_neck_out.drive(delta, _neck_curve, from, neck_reach, _model.neck_base(), moving, _sprite.modulate, shown)
+	var look := neck_look if neck_phase >= Neck.STARE else Vector3.INF
+	_model.reach_head(tip, EntityNeck.dir_at(_neck_curve, neck_reach), look, size, neck_phase == Neck.REEL)
 
 
 ## 0 normally; while it comes apart (the flash), how far along (0..1).
@@ -2492,7 +2826,7 @@ func _coming_apart(delta: float) -> float:
 ## be (not lying in wait, not looking into a hiding place, not with a
 ## body), it comes apart and comes back from where it chooses.
 func _watch_stuck(delta: float) -> void:
-	if global_position.distance_to(_still_at) > 0.5 or mode in [Mode.LURK, Mode.AMBUSH, Mode.PEEK, Mode.CORPSE] \
+	if global_position.distance_to(_still_at) > 0.5 or mode in [Mode.LURK, Mode.AMBUSH, Mode.PEEK, Mode.CORPSE, Mode.NECK] \
 			or _found_out or _wander_pause > 0.0 or _pause > 0.0:
 		_still_at = global_position
 		_still_for = 0.0

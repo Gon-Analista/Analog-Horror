@@ -65,7 +65,7 @@ const SOUNDS := ["chase_scream", "chase_scream2", "chase_scream3", "voice_hunger
 		"voice_cry", "voice_cry2", "voice_moan", "voice_moan2", "voice_frustrated", "voice_frustrated2",
 		"voice_giggle2", "voice_hum2", "laugh2", "voice_reverse", "voice_count", "voice_ready", "voice_lost",
 		"voice_found", "voice_hum", "voice_giggle", "laugh", "rage", "entity_step", "jingle", "drone",
-		"filmed_sting", "neck_creak", "neck_crack", "neck_found", "neck_snap", "neck_glare", "break_free", "caught", "death_scream", "intrusion_buzz", "body_thud"]
+		"filmed_sting", "break_free", "caught", "death_scream", "intrusion_buzz", "body_thud"]
 
 var _entity: Entity
 var _player: Player

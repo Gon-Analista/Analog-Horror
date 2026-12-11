@@ -46,6 +46,10 @@ var _neck: Node3D
 var _neck_mesh: MeshInstance3D
 ## The neck's own meshes (hidden while the long neck stands in for it, Mode.NECK).
 var _neck_bits: Array[Node3D] = []
+var _head_out := false
+var _reach_basis := Basis()
+## Charging at you after its head found you: the grin split wide, not the scream.
+var grin := false
 var _head: Node3D
 var _face_mat: StandardMaterial3D
 var _arm: Array[Node3D] = []    # [left, right] shoulders
@@ -402,8 +406,8 @@ static func _pose(p: int, cycle: float) -> Dictionary:
 			return {"hips": 0.78, "lean": 1.25, "neck": Vector3(-0.9, 0, 0),
 					"arm0": -Vector3(-1.4 + s * 0.8, 0, 0.1), "arm1": -Vector3(-1.4 + s * 0.8, 0, -0.1), "fore0": -Vector3(-0.2, 0, 0), "fore1": -Vector3(-0.2, 0, 0),
 					"leg0": -Vector3(-0.9 - s * 0.8, 0, 0), "leg1": -Vector3(-0.9 - s * 0.8, 0, 0), "shin0": -Vector3(1.4, 0, 0), "shin1": -Vector3(1.4, 0, 0)}
-		Entity.Pose.STRETCH:  # stock still; only its neck grows, the head comes at you
-			return {"neck_len": 3.0, "lean": 0.2, "neck": Vector3(-1.2, 0, 0), "head": Vector3(0.25, 0, 0.1), "arm0": -Vector3(0, 0, 0.05), "arm1": -Vector3(0, 0, -0.05)}
+		Entity.Pose.STRETCH:  # stock still, leaning, staring (its neck only grows out in Mode.NECK: user 2026-12-11)
+			return {"lean": 0.2, "neck": Vector3(-1.2, 0, 0), "head": Vector3(0.25, 0, 0.1), "arm0": -Vector3(0, 0, 0.05), "arm1": -Vector3(0, 0, -0.05)}
 		Entity.Pose.RUN:  # upright, arms out at you, the knees high
 			return {"leg0": -Vector3(-1.0 * s, 0, 0), "leg1": -Vector3(1.0 * s, 0, 0), "shin0": -Vector3(maxf(0.0, c) * 1.4, 0, 0), "shin1": -Vector3(maxf(0.0, -c) * 1.4, 0, 0),
 					"arm0": -Vector3(-1.4 + s * 0.3, 0, 0.35), "arm1": -Vector3(-1.4 - s * 0.3, 0, -0.35), "fore0": -Vector3(-0.3, 0, 0), "fore1": -Vector3(-0.3, 0, 0),
@@ -557,6 +561,8 @@ func _face_for(p: int, aware: bool, talking: bool, eye: Vector3) -> String:
 	var face: String = POSE_FACE[clampi(p, 0, POSE_FACE.size() - 1)]
 	if face == "open":
 		return face
+	if grin:
+		return "beam"
 	if talking:
 		return "scream" if int(_t * 7.0) % 2 == 0 else face
 	if aware and eye != Vector3.INF and eye.distance_to(_head.global_position) < 4.0 and face != "scream":
@@ -606,30 +612,38 @@ func skin_material() -> StandardMaterial3D:
 
 ## Mode.NECK: its head is out on the end of the long neck, at `tip`,
 ## looking along `dir` (or at `look` when it has found someone: then its
-## grin splits, and it screams with `scream`). Vector3.INF: back on its
+## grin splits). Vector3.INF: back on its
 ## body. Call after drive() each frame.
-func reach_head(tip: Vector3, dir: Vector3, look: Vector3, size: float, scream := false) -> void:
+func reach_head(tip: Vector3, dir: Vector3, look: Vector3, size: float) -> void:
 	var out := tip != Vector3.INF
-	for b in _neck_bits:
-		b.visible = not out
+	if out != _head_out:
+		_head_out = out
+		for b in _neck_bits:
+			b.visible = not out
+		if not out:
+			# Back on its own neck, where it belongs (drive() only turns it).
+			_head.position = Vector3(0, NECK, 0)
+			_head.rotation = _head_rot
+			_head.scale = Vector3.ONE / Vector3(1.0, _neck.scale.y, 1.0)
+			_reach_basis = Basis()
 	if not out:
 		return
+	# Searching, it looks slowly from side to side, a little down (where
+	# you would be); found you, it turns its face to you and holds it.
 	var face := look - tip if look != Vector3.INF else dir
-	face.y = clampf(face.y, -0.6, 0.6) if look == Vector3.INF else face.y
-	if face.length() < 0.05:
-		face = Vector3.FORWARD
-	var basis := Basis.looking_at(face.normalized(), Vector3.UP) if absf(face.normalized().y) < 0.97 else _head.global_basis.orthonormalized()
-	# Looking about while it searches: the head turns slowly from side to
-	# side, then snaps to an angle (cocked over, far too far) and holds it.
 	if look == Vector3.INF:
-		basis = basis.rotated(Vector3.UP, sin(_t * 0.9) * 0.9)
-	if _snap_left > 0.0:
-		basis = basis * Basis(Vector3.BACK, _snap.z * 1.3)
-	_head.global_transform = Transform3D(basis.scaled(Vector3.ONE * size), tip - basis.y * 0.12 * size)
-	if look != Vector3.INF:
-		_set_face("scream" if scream else "beam", _face_frame)
-	else:
-		_set_face("grin" if int(_t * 0.7) % 3 == 0 else "smile", _face_frame)
+		face = Vector3(face.x, 0.0, face.z)
+		face = (face.normalized() if face.length() > 0.05 else -_head.global_basis.z).rotated(Vector3.UP, sin(_t * 0.55) * 1.1)
+		face.y = -0.35
+	face = face.normalized()
+	if absf(face.y) > 0.95:
+		face = Vector3(face.x + 0.2, face.y, face.z).normalized()
+	var want := Basis.looking_at(face, Vector3.UP)
+	if _reach_basis == Basis():
+		_reach_basis = want
+	_reach_basis = _reach_basis.slerp(want, minf(1.0, get_process_delta_time() * (9.0 if look != Vector3.INF else 3.0))).orthonormalized()
+	_head.global_transform = Transform3D(_reach_basis.scaled(Vector3.ONE * size), tip - _reach_basis.y * 0.12 * size)
+	_set_face("beam" if look != Vector3.INF else "smile", _face_frame)
 	var f := -_head.global_basis.z
 	for i in _hair_cards.size():
 		_hang(_hair_cards[i], atan2(-f.x, -f.z), sin(_t * 1.7 + i * 1.3) * 0.05, size, 1.0, 0.45)

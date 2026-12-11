@@ -1126,7 +1126,14 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 			if entity.head_pos() != Vector3.INF:
 				far = maxf(far, entity.head_pos().distance_to(body_at))
 		var stayed := entity.global_position.distance_to(body_at) < 0.3 or entity.mode != Entity.Mode.NECK
-		_check("neck: with nobody there, it stands still, its head goes rooms away, then it pulls it back",
+		await _wait(0.2)
+		# Its head back on its own neck, as always (it was left hanging where
+		# the long neck had put it).
+		var head_home := entity._model == null or (entity._model._head.position.distance_to(Vector3(0, EntityModel.NECK, 0)) < 0.01 \
+				and entity._model._head.global_position.distance_to(entity.global_position) < 2.6)
+		_check("neck: afterwards its head is back on its own neck (a normal neck)", head_home,
+				"head at %s, body at %s" % [entity._model._head.global_position if entity._model else Vector3.ZERO, entity.global_position])
+		_check("neck: with nobody there, it stands still, its head goes rooms away, silently, then it pulls it back",
 				started and far > 4.0 and entity.mode == Entity.Mode.WANDER and entity.neck_path.is_empty() and stayed,
 				"started=%s far=%.1f m t=%.1f mode=%s phase=%s reach=%.1f state=%s events=%s" % [started, far, t, Entity.Mode.keys()[entity.mode],
 				Entity.Neck.keys()[entity.neck_phase], entity.neck_reach, Entity.State.keys()[entity.state], entity.events.slice(0, 4)])
@@ -1142,8 +1149,7 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 		entity.set_physics_process(true)
 		var stared := false
 		var still := true
-		var reeled := false
-		var top_speed := 0.0
+		var snapped := false
 		t = 0.0
 		var prev := entity.global_position
 		while entity.mode == Entity.Mode.NECK and t < 20.0:
@@ -1151,16 +1157,27 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 			t += 0.1
 			if entity.neck_phase == Entity.Neck.STARE:
 				stared = true
+			if entity.neck_phase == Entity.Neck.SNAP:
+				snapped = true
+			if entity.neck_phase >= Entity.Neck.STARE:
 				still = still and entity.global_position.distance_to(prev) < 0.01
-			if entity.neck_phase == Entity.Neck.REEL:
-				reeled = true
-				top_speed = maxf(top_speed, _flat_len(entity.global_position - prev) / 0.1)
 			prev = entity.global_position
-		var chasing := entity.mode == Entity.Mode.CHASE and entity.target == player and entity._fury > 0.0
-		_check("neck: its head finds you, it stays still, then comes along its neck far too fast and chases you",
-				stared and still and reeled and chasing and top_speed > Tuning.SPRINT_SPEED and entity.neck_path.is_empty(),
-				"stared=%s still=%s reeled=%s top=%.1f m/s mode=%s fury=%.1f" % [stared, still, reeled, top_speed,
-				Entity.Mode.keys()[entity.mode], entity._fury])
+		var charging := entity.mode == Entity.Mode.CHASE and entity.target == player and entity._charge > 0.0 and entity.grinning
+		# It comes from its body, at you, faster than you can run. (You run
+		# away along its way so it has room to show its pace.)
+		var top_speed := 0.0
+		prev = entity.global_position
+		var sounds_before := entity.sounds.size()
+		var first_sound := entity.sounds[0] if not entity.sounds.is_empty() else ""
+		for i in 12:
+			await _wait(0.1)
+			top_speed = maxf(top_speed, _flat_len(entity.global_position - prev) / 0.1)
+			prev = entity.global_position
+		var silent := entity.sounds.is_empty() or entity.sounds[0] == first_sound
+		_check("neck: its head finds you, it stays still, the neck whips back and it charges grinning, silent, faster than you run",
+				stared and still and snapped and charging and top_speed > Tuning.SPRINT_SPEED and entity.neck_path.is_empty() and silent,
+				"stared=%s still=%s snapped=%s charging=%s top=%.1f m/s mode=%s silent=%s (%s)" % [stared, still, snapped, charging, top_speed,
+				Entity.Mode.keys()[entity.mode], silent, entity.sounds.slice(0, 3)])
 	entity.resume()
 	entity.set_physics_process(was_processing)
 	player.set_physics_process(true)

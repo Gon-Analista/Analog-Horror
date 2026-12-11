@@ -139,6 +139,11 @@ func _ready() -> void:
 		var smoke := SmokeTest.new()
 		add_child(smoke)
 		smoke.run_smoke(self)
+	elif args.has("--hunt-test"):
+		run.start(run_seed, true)
+		var ht := HuntTest.new()
+		add_child(ht)
+		ht.run_test(self)
 	elif args.has("--bot-test"):
 		run.start(run_seed, true)
 		var bt := BotTest.new()

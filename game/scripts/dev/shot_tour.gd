@@ -741,7 +741,7 @@ func neck_shots(main: Node, dir: String) -> void:
 	entity.neck_phase = Entity.Neck.LINGER
 	var tip := entity.head_pos()
 	await _look_shot(player, level, spot, tip.lerp(level.center(door) + Vector3.UP * 2.0, 0.5), dir, "neck_02_la_cabeza_busca")
-	# 3. With the naked eye: nothing (only the lamps going, the creak).
+	# 3. With the naked eye: nothing (only the lamps going; no sound).
 	player.camcorder.force_held = false
 	await _wait(0.8)
 	await _shot(dir, "neck_03_a_simple_vista")
@@ -764,13 +764,25 @@ func neck_shots(main: Node, dir: String) -> void:
 	print("NECK near body %s" % near_body)
 	if near_body.x >= 0:
 		await _look_shot(player, level, near_body, level.center(from) + Vector3.UP * 1.5, dir, "neck_05_el_cuerpo_se_queda")
-	# 6. It comes along its neck, far too fast, at you.
-	entity.neck_phase = Entity.Neck.REEL
+	# 6. Found you: the neck gone back into it, it comes from where its body
+	# is, grinning, as fast as it goes.
+	entity._set_mode(Entity.Mode.CHASE, 30.0, "fotos")
+	entity.grinning = true
 	entity.global_position = level.center(door)  # in the doorway, coming
 	entity.net_pos = entity.global_position
 	player.global_position = level.center(spot)
 	entity.pose = Entity.Pose.RUN
-	await _look_shot(player, level, spot, entity.global_position + Vector3.UP * 1.4, dir, "neck_06_viene_por_su_cuello")
+	for i in 20:
+		entity.global_position = entity.global_position.move_toward(level.center(spot), 0.02)
+		await get_tree().process_frame
+	await _look_shot(player, level, spot, entity.global_position + Vector3.UP * 1.5, dir, "neck_06_viene_sonriendo")
+	# 7. After: a neck like always, its head where it belongs.
+	entity.grinning = false
+	entity._set_mode(Entity.Mode.WANDER, 0.0, "fotos")
+	entity.pose = Entity.Pose.STAND
+	if near_body.x >= 0:
+		entity.global_position = level.center(from)
+		await _look_shot(player, level, near_body, level.center(from) + Vector3.UP * 1.5, dir, "neck_07_despues_cuello_normal")
 	player.camcorder.force_held = false
 	print("NECK shots done")
 

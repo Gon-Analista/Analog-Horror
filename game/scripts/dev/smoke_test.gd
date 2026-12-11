@@ -120,6 +120,34 @@ func run_smoke(main: Node) -> void:
 			body_q.hit_from_inside = true
 			bump = bump and not looks.intersect_ray(body_q).is_empty()
 	_check("looks go past dress forms and under tables; bodies bump into them", see_through and bump, "see=%s bump=%s" % [see_through, bump])
+	# The loose things on the floor (Clutter): there are some, they rest on
+	# the floor, never block a look nor a body, and a walk kicks one along.
+	var props: Array[RigidBody3D] = []
+	for n in run.level.clutter.get_children():
+		if n is RigidBody3D:
+			props.append(n)
+	var resting := props.all(func(b: RigidBody3D) -> bool:
+		var c := run.level.cell_of(b.global_position)
+		return run.level.layout.is_walkable(c) and b.global_position.y - run.level.center(c).y < 0.4 and b.global_position.y - run.level.center(c).y > -0.05)
+	var free_pass := props.all(func(b: RigidBody3D) -> bool:
+		return b.collision_layer == Tuning.LAYER_PROPS and (b.collision_layer & (player.collision_mask | Tuning.LAYER_WORLD)) == 0)
+	var kicked := false
+	if not props.is_empty():
+		var thing := props[0]
+		var from := thing.global_position
+		var back := player.global_position
+		var foot := Vector3(from.x, run.level.center(run.level.cell_of(from)).y, from.z)
+		player.global_position = foot - Vector3(0.6, 0, 0)
+		await get_tree().physics_frame
+		for i in 12:
+			player.global_position = foot + Vector3(-0.6 + i * 0.1, 0, 0)
+			await get_tree().physics_frame
+		for i in 30:
+			await get_tree().physics_frame
+		kicked = thing.global_position.distance_to(from) > 0.1
+		player.global_position = back
+	_check("loose things: on the floor, looks and bodies pass, a step kicks one", props.size() >= 4 and resting and free_pass and kicked,
+			"things=%d resting=%s pass=%s kicked=%s" % [props.size(), resting, free_pass, kicked])
 	await _check_batteries(run, player)
 
 	# 1. The camera no longer stops it: filmed, it comes on; the flash

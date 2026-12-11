@@ -38,6 +38,10 @@ func run_tour(main: Node, dir: String) -> void:
 		await neck_shots(main, dir)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--physics-only"):  # dev: the loose things, the lamps
+		await physics_shots(main, dir)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--soot-only"):  # dev: just the soot
 		await soot_shots(main, dir)
 		get_tree().quit()
@@ -769,3 +773,88 @@ func neck_shots(main: Node, dir: String) -> void:
 	await _look_shot(player, level, spot, entity.global_position + Vector3.UP * 1.4, dir, "neck_06_viene_por_su_cuello")
 	player.camcorder.force_held = false
 	print("NECK shots done")
+
+
+## The loose things on the floor and the hanging lamps (2026-12-11): a
+## thing the entity knocks over as it goes by, unseen (frames phys_k_NN),
+## and a pendant set swinging (frames phys_l_NN).
+##   godot --path game -- --shots <dir> --physics-only
+func physics_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	var entity: Entity = main.entity
+	var level: Level = main.run.level
+	await _wait(1.0)
+	# A thing by a lamp that works, seen from a couple of metres.
+	var best: RigidBody3D = null
+	var view := Vector3i(-1, -1, -1)
+	for body in level.clutter.get_children():
+		var b := body as RigidBody3D
+		if b == null or str(b.get_meta("sound")) == "prop_wood":
+			continue  # (something that rolls)
+		var bc := level.cell_of(b.global_position)
+		var lit := level.lamps.any(func(l: FlickerLight) -> bool: return not l.dead and l.global_position.distance_to(b.global_position) < 3.2)
+		if not lit:
+			continue
+		for dz in range(-3, 4):
+			for dx in range(-3, 4):
+				var c := bc + Vector3i(dx, 0, dz)
+				var d := Vector2(dx, dz).length()
+				if d < 1.4 or d > 2.3 or not level.is_walkable(c) or level.layout.room_at(c) != level.layout.room_at(bc):
+					continue
+				best = b
+				view = c
+				break
+			if best:
+				break
+		if best:
+			break
+	if best == null:
+		print("PHYS no prop in a lit room")
+		return
+	var at := best.global_position
+	print("PHYS prop %s at %s from %s" % [best.name, at, view])
+	await _look_shot(player, level, view, at + Vector3.UP * 0.6, dir, "phys_k_00")
+	# It walks right through it (you do not see it: it is not on camera).
+	entity.state = Entity.State.STALKING
+	entity.mode = Entity.Mode.WANDER
+	# ...towards you: what it kicks rolls at your feet.
+	var toward := level.center(view) - at
+	toward.y = 0.0
+	var a := at - toward.normalized() * 1.0
+	var b2 := at + toward * 0.55
+	a.y = level.center(view).y
+	b2.y = a.y
+	entity.global_position = a
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var frame := 1
+	for i in 30:
+		entity.global_position = a.lerp(b2, minf(1.0, i / 28.0))  # (2.4 m in ~1 s)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		await _shot(dir, "phys_k_%02d" % frame)
+		frame += 1
+	var cam := player.camera
+	print("PHYS prop ended at %s, moved %.2f m, in view %s" % [best.global_position, best.global_position.distance_to(at), cam.is_position_in_frustum(best.global_position)])
+	entity.global_position = level.center(level.nearest_walkable(Vector3i(0, 0, 0)))
+	entity.state = Entity.State.DORMANT
+	# A pendant swinging, from below and to one side.
+	for lamp: FlickerLight in level.lamps:
+		if lamp.dead or lamp.pendant == null:
+			continue
+		var lc := level.cell_of(lamp.global_position)
+		var from := Vector3i(-1, -1, -1)
+		for c in [lc + Vector3i(2, 0, 0), lc + Vector3i(-2, 0, 0), lc + Vector3i(0, 0, 2), lc + Vector3i(0, 0, -2)]:
+			if level.is_walkable(c) and level.layout.room_at(c) == level.layout.room_at(lc):
+				from = c
+				break
+		if from.x < 0:
+			continue
+		var look := lamp.global_position + Vector3.DOWN * 1.0
+		await _look_shot(player, level, from, look, dir, "phys_l_00")
+		lamp.nudge(1.6)
+		for i in 24:
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			await _shot(dir, "phys_l_%02d" % (i + 1))
+		return

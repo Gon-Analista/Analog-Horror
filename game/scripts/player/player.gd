@@ -94,6 +94,16 @@ var crouch_amount := 0.0
 
 var _pitch := 0.0
 var _bob := 0.0
+## 0 still .. 1 walking (more running): the bob fades in and out with it.
+var _bob_amount := 0.0
+var _roll := 0.0
+var _land := 0.0
+var _fall_speed := 0.0
+var _was_grounded := true
+## How fast the view turns (rad/s, smoothed): the head leans into it.
+var _turn_rate := 0.0
+var _turned := 0.0
+var _level: Level
 var _look_delta := Vector2.ZERO
 var _light_energy := 0.0
 var _remote_speed := 0.0
@@ -102,6 +112,11 @@ var _step_phase := 0.0
 var _rng := RandomNumberGenerator.new()
 var _nameplate: Label3D
 var _steps3d: AudioStreamPlayer3D
+## Where the beam lands, a faint light bounces back into the room (no
+## shadow): the walls round the spot, the ceiling over it, the floor under
+## it come out of the dark a little, as with a real torch.
+var _bounce: OmniLight3D
+var _bounce_ray := PhysicsRayQueryParameters3D.new()
 
 
 ## Before adding it to the tree.
@@ -134,6 +149,17 @@ func _ready() -> void:
 	spill.light_volumetric_fog_energy = 0.25
 	spill.shadow_enabled = false
 	flashlight.add_child(spill)
+	_bounce = OmniLight3D.new()
+	_bounce.light_color = flashlight.light_color.lerp(Color(1.0, 0.86, 0.7), 0.4)
+	_bounce.omni_range = BOUNCE_RANGE
+	_bounce.omni_attenuation = 1.6
+	_bounce.light_volumetric_fog_energy = 0.0
+	_bounce.light_specular = 0.0
+	_bounce.shadow_enabled = false
+	_bounce.top_level = true
+	_bounce.visible = false
+	add_child(_bounce)
+	_bounce_ray.collision_mask = Tuning.LAYER_WORLD
 	# Each body changes its own capsule height when crouching.
 	$Collision.shape = ($Collision.shape as CapsuleShape3D).duplicate()
 	flashlight.top_level = true
@@ -198,6 +224,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			rotation.y = clampf(wrapf(rotation.y - m.x - _seat_yaw, -PI, PI), -0.5, 0.5) + _seat_yaw
 		else:
 			rotate_y(-m.x)
+			_turned += m.x
 		_pitch = clampf(_pitch - m.y, -1.4, 1.4) if hiding == null and not seated else clampf(_pitch - m.y, -0.35, 0.3)
 		head.rotation.x = _pitch
 		_look_delta += m
@@ -260,6 +287,8 @@ func _move_local(delta: float) -> void:
 	elif input_enabled and alive and not crouching and Input.is_action_just_pressed("jump"):
 		velocity.y = Tuning.JUMP_VELOCITY
 	move_and_slide()
+	_turn_rate = lerpf(_turn_rate, _turned / maxf(delta, 0.001), minf(1.0, delta * 10.0))
+	_turned = 0.0
 	_head_bob(delta)
 	_update_focus()
 	net_pos = global_position
@@ -291,6 +320,9 @@ func _follow_remote(delta: float) -> void:
 		_step_phase += delta * _remote_speed * 2.6
 		if int(_step_phase / PI) != phase:
 			_steps3d.pitch_scale = _rng.randf_range(0.9, 1.1)
+			var id := _step_id()
+			if _steps3d.stream != Sfx.get_stream(id):
+				_steps3d.stream = Sfx.get_stream(id)
 			_steps3d.play()
 
 
@@ -342,8 +374,36 @@ func _process(delta: float) -> void:
 	if disturbance > 0.0 and _rng.randf() < disturbance * 0.35:
 		e *= _rng.randf_range(0.0, 0.5)
 	flashlight.light_energy = e
+	_bounce_light(delta, e)
 	if _nameplate:
 		_update_nameplate()
+
+
+const BOUNCE_RANGE := 2.2   # (short: a wall is a cell thick, it should not light the next room)
+const BOUNCE_REACH := 9.0
+const BOUNCE_ENERGY := 0.4
+
+
+func _bounce_light(delta: float, energy: float) -> void:
+	_bounce.visible = flashlight.visible and flashlight.is_inside_tree()
+	if not _bounce.visible:
+		return
+	var from := flashlight.global_position
+	var dir := -flashlight.global_basis.z
+	_bounce_ray.from = from
+	_bounce_ray.to = from + dir * BOUNCE_REACH
+	_bounce_ray.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(_bounce_ray)
+	var d := BOUNCE_REACH
+	var at := _bounce_ray.to
+	if not hit.is_empty():
+		at = hit.position
+		d = from.distance_to(at)
+	# Pulled back off the surface, towards the torch.
+	var spot := at - dir * minf(0.45, d * 0.5)
+	var k := pow(clampf(1.0 - d / BOUNCE_REACH, 0.0, 1.0), 1.5) if not hit.is_empty() else 0.0
+	_bounce.global_position = _bounce.global_position.lerp(spot, minf(1.0, delta * 20.0))
+	_bounce.light_energy = lerpf(_bounce.light_energy, BOUNCE_ENERGY * k * energy / maxf(_light_energy, 0.01), minf(1.0, delta * 12.0))
 
 
 func _snap_flashlight() -> void:
@@ -351,19 +411,57 @@ func _snap_flashlight() -> void:
 		flashlight.global_transform = camera.global_transform * Transform3D(Basis(), Vector3(-0.2, -0.2, -0.3))
 
 
+## The way the body carries the eye: each step dips it and sways it a
+## little (more running, less crouched), the head nods with the heel and
+## leans a touch into a sidestep or a quick turn, and a drop (off a step,
+## the end of a hop) sinks it for a moment. Small on purpose: the control
+## stays immediate (dev_guidelines §6) and nothing turns the view for you.
 func _head_bob(delta: float) -> void:
 	var horizontal := Vector2(velocity.x, velocity.z).length()
 	var eye := lerpf(EYE_HEIGHT, Tuning.CROUCH_EYE, smoothstep(0.0, 1.0, crouch_amount)) - (viewmodel.dip() if viewmodel else 0.0)
-	if horizontal > 0.3 and is_on_floor():
+	var grounded := is_on_floor()
+	# Landing: how fast we were falling sinks the eye, then it recovers.
+	if grounded and not _was_grounded and _fall_speed > 1.2:
+		_land = minf(0.09, _fall_speed * 0.018)
+		Sfx.play(self, _step_id(), -10.0, _rng.randf_range(0.8, 0.9))
+	_was_grounded = grounded
+	_fall_speed = maxf(0.0, -velocity.y) if not grounded else 0.0
+	_land = move_toward(_land, 0.0, delta * 0.35)
+	var moving := horizontal > 0.3 and grounded
+	_bob_amount = move_toward(_bob_amount, clampf(horizontal / Tuning.WALK_SPEED, 0.0, 1.6) if moving else 0.0, delta * 4.0)
+	if moving:
 		var phase := int(_bob / PI)
 		_bob += delta * horizontal * 2.6
 		if int(_bob / PI) != phase:
-			Sfx.play(self, "step", -16.0 + horizontal - (6.0 if crouching else 0.0), _rng.randf_range(0.9, 1.1))
-		head.position.y = eye - absf(sin(_bob)) * 0.035
-		head.position.x = sin(_bob) * 0.012
-	else:
-		head.position.y = move_toward(head.position.y, eye, delta * 2.5)
-		head.position.x = move_toward(head.position.x, 0.0, delta * 0.1)
+			Sfx.play(self, _step_id(), -16.0 + horizontal - (6.0 if crouching else 0.0), _rng.randf_range(0.9, 1.1))
+	var crouched := 1.0 - 0.5 * crouch_amount
+	head.position.y = move_toward(head.position.y, eye - absf(sin(_bob)) * 0.035 * _bob_amount * crouched, delta * 2.5) if not moving \
+			else eye - absf(sin(_bob)) * 0.035 * _bob_amount * crouched
+	head.position.y -= _land * sin(PI * clampf(_land / 0.09, 0.0, 1.0))
+	head.position.x = sin(_bob) * 0.014 * _bob_amount
+	# Lean into a sidestep and a fast turn; nod with each heel strike.
+	var side := (velocity * transform.basis).x
+	var turn := clampf(_turn_rate, -6.0, 6.0)
+	var lean := -side * 0.006 - turn * 0.004
+	_roll = lerpf(_roll, lean, minf(1.0, delta * 6.0))
+	var nod := -absf(cos(_bob)) * 0.006 * _bob_amount
+	camera.rotation = Vector3(nod, 0.0, _roll)
+
+
+## The sound of a step on the floor under us (the boards, now and then
+## one that gives; the tiles; a rug).
+func _step_id() -> String:
+	if _level == null or not is_instance_valid(_level):
+		var scene := get_tree().current_scene
+		var run := scene.get_node_or_null("Run") as Run if scene else null
+		_level = run.level if run else null
+	var level := _level
+	if level == null:
+		return "step"
+	var id := level.step_sound(global_position)
+	if id == "step" and _rng.randf() < 0.3:
+		return "step_wood2"
+	return id
 
 
 ## Crawls into a hiding place: the body lies inside the furniture (no
@@ -386,6 +484,7 @@ func hide_in(spot: HideSpot) -> void:
 	rotation.y = atan2(-spot.facing.x, -spot.facing.z)
 	_pitch = 0.0
 	head.rotation.x = 0.0
+	camera.rotation = Vector3.ZERO
 	head.position = Vector3(0.0, spot.eye(), 0.0)
 	Sfx.play(self, "step", -8.0, 0.7)
 
@@ -395,6 +494,7 @@ func sit(at: Vector3, yaw: float, fov := Tuning.SEAT_FOV, pitch := -0.05) -> voi
 	if seated or hiding:
 		return
 	seated = true
+	camera.rotation = Vector3.ZERO
 	_stand_at = global_position
 	$Collision.disabled = true
 	global_position = at

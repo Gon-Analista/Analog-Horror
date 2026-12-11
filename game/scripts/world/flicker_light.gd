@@ -11,6 +11,8 @@ var dead := false
 var disturbance := 0.0
 ## Emissive material of the fixture; dims with the light.
 var bulb: StandardMaterial3D
+## Or the house's one-mesh fitting (shaders/lamp_fitting): its `glow`.
+var fitting: GeometryInstance3D
 ## How bright this lamp is (rooms differ), and its cone onto the floor.
 var base_energy := 1.0
 var spot: SpotLight3D
@@ -20,14 +22,50 @@ var _stutter := 0.0
 var _t := 0.0
 var _dip := 0.0
 var _rng := RandomNumberGenerator.new()
+## A pendant lamp hangs from this (its cord's top, at the ceiling): it
+## swings when something it cannot see goes by under it (the entity's
+## disturbance, also its head out on its neck), and when a door slams or
+## the power goes. The bulb, the shade and this light go with it, so the
+## pool on the floor and every shadow in the room swing too. Presentation
+## only: every machine derives it from what is replicated (the entity's
+## position); null for fixed fittings (tubes, the studios).
+var pendant: Node3D
+## The swing: angle about x and z (radians) and its rate.
+var _swing := Vector2.ZERO
+var _swing_v := Vector2.ZERO
+
+const SWING_OMEGA := 3.3     # rad/s: a cord of about 0.9 m with the shade's weight
+const SWING_DAMP := 0.22     # 1/s: it keeps swinging a good while
+const SWING_MAX := 0.45      # rad
 
 
 func _ready() -> void:
 	_rng.seed = hash(position)
 	_t = _rng.randf() * 10.0
+	_swing_v = Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 0.01
+
+
+## A push to the pendant (rad/s), e.g. a door slamming in the room.
+func nudge(strength: float) -> void:
+	if pendant:
+		var a := _rng.randf() * TAU
+		_swing_v += Vector2(cos(a), sin(a)) * strength
+
+
+func _swing_step(delta: float) -> void:
+	# Something going by underneath brushes it, harder the closer it is.
+	if disturbance > 0.05 and _rng.randf() < delta * 3.0:
+		nudge(disturbance * _rng.randf_range(0.1, 0.28))
+	# The draught of the house: never quite still.
+	_swing_v += Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * delta * 0.012
+	_swing_v += (-_swing * SWING_OMEGA * SWING_OMEGA - _swing_v * SWING_DAMP) * delta
+	_swing = (_swing + _swing_v * delta).limit_length(SWING_MAX)
+	pendant.rotation = Vector3(_swing.x, 0.0, _swing.y)
 
 
 func _process(delta: float) -> void:
+	if pendant:
+		_swing_step(delta)
 	var e := 0.0
 	if not dead:
 		_t += delta
@@ -53,3 +91,5 @@ func _process(delta: float) -> void:
 		spot.light_energy = e * 1.9  # ...and the pool under the lamp
 	if bulb:
 		bulb.emission_energy_multiplier = e * BULB_GLOW
+	if fitting:
+		fitting.set_instance_shader_parameter("glow", e * BULB_GLOW)

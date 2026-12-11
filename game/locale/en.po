@@ -7,139 +7,139 @@ msgstr ""
 "Language: en\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: scripts/core/run.gd:302
+#: scripts/core/run.gd:309
 msgid "No llevas cámara: quédate cerca de quien la lleva"
 msgstr "You have no camcorder: stay close to whoever has one"
 
-#: scripts/core/run.gd:374
+#: scripts/core/run.gd:381
 msgid "%s se ha desconectado"
 msgstr "%s has disconnected"
 
-#: scripts/core/run.gd:399
+#: scripts/core/run.gd:406
 msgid "No te caben más baterías"
 msgstr "You can't carry more batteries"
 
-#: scripts/core/run.gd:453
+#: scripts/core/run.gd:460
 msgid "Algo la sujeta desde el otro lado"
 msgstr "Something is holding it from the other side"
 
-#: scripts/core/run.gd:529
+#: scripts/core/run.gd:536
 msgid "Ya llevas una cámara"
 msgstr "You already have a camcorder"
 
-#: scripts/core/run.gd:540
+#: scripts/core/run.gd:547
 msgid "No llevas baterías"
 msgstr "You have no batteries"
 
-#: scripts/core/run.gd:542
+#: scripts/core/run.gd:549
 msgid "No llevas cámara"
 msgstr "You have no camera"
 
-#: scripts/core/run.gd:544
+#: scripts/core/run.gd:551
 msgid "La cámara ya está cargada"
 msgstr "The camera is fully charged"
 
-#: scripts/core/run.gd:551
+#: scripts/core/run.gd:558
 msgid "Batería cargada"
 msgstr "Battery charged"
 
-#: scripts/core/run.gd:617
+#: scripts/core/run.gd:624
 msgid "Has soltado la cámara"
 msgstr "You dropped the camcorder"
 
-#: scripts/core/run.gd:617
+#: scripts/core/run.gd:624
 msgid "%s ha soltado la cámara"
 msgstr "%s dropped the camcorder"
 
-#: scripts/core/run.gd:668
+#: scripts/core/run.gd:675
 msgid "Se oyen cintas rebobinándose por toda la casa"
 msgstr "Tapes are rewinding all over the house"
 
-#: scripts/core/run.gd:688
+#: scripts/core/run.gd:695
 msgid "Llevas la cámara (%d%%)"
 msgstr "You have the camcorder (%d%%)"
 
-#: scripts/core/run.gd:690
+#: scripts/core/run.gd:697
 msgid "%s lleva la cámara"
 msgstr "%s has the camcorder"
 
-#: scripts/core/run.gd:694
+#: scripts/core/run.gd:701
 msgid "Batería guardada"
 msgstr "Battery stored"
 
-#: scripts/core/run.gd:704
+#: scripts/core/run.gd:711
 msgid "¡Tienen todas las cintas! Van a la puerta de entrada"
 msgstr "They have all the tapes! They're heading for the front door"
 
-#: scripts/core/run.gd:707
+#: scripts/core/run.gd:714
 msgid "¡TENÉIS TODAS LAS CINTAS!"
 msgstr "YOU HAVE ALL THE TAPES!"
 
-#: scripts/core/run.gd:707
+#: scripts/core/run.gd:714
 msgid "¡TIENES TODAS LAS CINTAS!"
 msgstr "YOU HAVE ALL THE TAPES!"
 
-#: scripts/core/run.gd:708
+#: scripts/core/run.gd:715
 msgid "Salid por la puerta por la que entrasteis"
 msgstr "Get out through the door you came in by"
 
-#: scripts/core/run.gd:708
+#: scripts/core/run.gd:715
 msgid "Sal por la puerta por la que entraste"
 msgstr "Get out through the door you came in by"
 
-#: scripts/core/run.gd:709
+#: scripts/core/run.gd:716
 msgid "▶ Volved a la puerta de entrada"
 msgstr "▶ Back to the front door"
 
-#: scripts/core/run.gd:709
+#: scripts/core/run.gd:716
 msgid "▶ Vuelve a la puerta de entrada"
 msgstr "▶ Back to the front door"
 
-#: scripts/core/run.gd:711
+#: scripts/core/run.gd:718
 msgid "¡Corred a la furgoneta!"
 msgstr "Everyone, run to the van!"
 
-#: scripts/core/run.gd:711
+#: scripts/core/run.gd:718
 msgid "¡Corre a la furgoneta!"
 msgstr "Run to the van!"
 
-#: scripts/core/run.gd:713
+#: scripts/core/run.gd:720
 msgid "%s encontró una cinta (%d de %d)"
 msgstr "%s found a tape (%d of %d)"
 
-#: scripts/core/run.gd:715
+#: scripts/core/run.gd:722
 msgid "Cinta %d de %d"
 msgstr "Tape %d of %d"
 
-#: scripts/core/run.gd:748
+#: scripts/core/run.gd:755
 msgid "Se ha ido la luz"
 msgstr "The power is out"
 
-#: scripts/core/run.gd:781
+#: scripts/core/run.gd:788
 msgid "Clic: cambiar de cámara"
 msgstr "Click: switch camera"
 
-#: scripts/core/run.gd:784
+#: scripts/core/run.gd:791
 msgid "%s ha desaparecido"
 msgstr "%s is gone"
 
-#: scripts/core/run.gd:793
+#: scripts/core/run.gd:800
 msgid "Solo el anfitrión puede crear bots"
 msgstr "Only the host can add bots"
 
-#: scripts/core/run.gd:798 scripts/main.gd:223 scripts/ui/menu.gd:289
+#: scripts/core/run.gd:805 scripts/main.gd:223 scripts/ui/menu.gd:289
 msgid "Bot %d"
 msgstr "Bot %d"
 
-#: scripts/core/run.gd:817
+#: scripts/core/run.gd:824
 msgid "%s se une a la noche"
 msgstr "%s joins the night"
 
-#: scripts/core/run.gd:1022
+#: scripts/core/run.gd:1029
 msgid "La Visita era %s"
 msgstr "The Visitor was %s"
 
-#: scripts/core/run.gd:1094
+#: scripts/core/run.gd:1101
 msgid "La Visita se ha desconectado: ahora la controla la casa"
 msgstr "The Visitor disconnected: the house controls it now"
 
@@ -283,127 +283,131 @@ msgstr "This game has flickering lights, flashes and intermittent picture noise 
 msgid "(pulsa una tecla para seguir)"
 msgstr "(press any key to continue)"
 
-#: scripts/ui/entity_monitor.gd:55
+#: scripts/ui/entity_monitor.gd:58
 msgid "MERODEA"
 msgstr "ROAMING"
 
-#: scripts/ui/entity_monitor.gd:55
+#: scripts/ui/entity_monitor.gd:58
 msgid "INVESTIGA"
 msgstr "INVESTIGATING"
 
-#: scripts/ui/entity_monitor.gd:55
+#: scripts/ui/entity_monitor.gd:58
 msgid "BUSCA"
 msgstr "SEARCHING"
 
-#: scripts/ui/entity_monitor.gd:56
+#: scripts/ui/entity_monitor.gd:59
 msgid "PERSIGUE"
 msgstr "CHASING"
 
-#: scripts/ui/entity_monitor.gd:56
+#: scripts/ui/entity_monitor.gd:59
 msgid "SIGUE"
 msgstr "FOLLOWING"
 
-#: scripts/ui/entity_monitor.gd:56
+#: scripts/ui/entity_monitor.gd:59
 msgid "ACECHA"
 msgstr "LURKING"
 
-#: scripts/ui/entity_monitor.gd:57
+#: scripts/ui/entity_monitor.gd:60
 msgid "EMBOSCADA"
 msgstr "AMBUSH"
 
-#: scripts/ui/entity_monitor.gd:57
+#: scripts/ui/entity_monitor.gd:60
 msgid "CADÁVER"
 msgstr "BODY"
 
-#: scripts/ui/entity_monitor.gd:57
+#: scripts/ui/entity_monitor.gd:60
 msgid "HUYE"
 msgstr "FLEEING"
 
-#: scripts/ui/entity_monitor.gd:57
+#: scripts/ui/entity_monitor.gd:60
 msgid "SIGILO"
 msgstr "STALKING"
 
-#: scripts/ui/entity_monitor.gd:58
+#: scripts/ui/entity_monitor.gd:61
 msgid "SE ASOMA"
 msgstr "PEEKING"
 
-#: scripts/ui/entity_monitor.gd:58
+#: scripts/ui/entity_monitor.gd:61
 msgid "ENCERRADO"
 msgstr "CORNERED"
 
-#: scripts/ui/entity_monitor.gd:101
+#: scripts/ui/entity_monitor.gd:61
+msgid "CUELLO"
+msgstr "NECK"
+
+#: scripts/ui/entity_monitor.gd:104
 msgid "Empezar otra noche siendo la Visita"
 msgstr "Start another night as the Visitor"
 
-#: scripts/ui/entity_monitor.gd:101
+#: scripts/ui/entity_monitor.gd:104
 msgid "Empezar otra noche como jugador"
 msgstr "Start another night as a player"
 
-#: scripts/ui/entity_monitor.gd:180
+#: scripts/ui/entity_monitor.gd:183
 msgid "ESTADO %s   POSE %s%s"
 msgstr "STATE %s   POSE %s%s"
 
-#: scripts/ui/entity_monitor.gd:180
+#: scripts/ui/entity_monitor.gd:183
 msgid "   ENFURECIDA"
 msgstr "   ENRAGED"
 
-#: scripts/ui/entity_monitor.gd:181
+#: scripts/ui/entity_monitor.gd:184
 msgid "MODO %s  (%.0f s)"
 msgstr "MODE %s  (%.0f s)"
 
-#: scripts/ui/entity_monitor.gd:183
+#: scripts/ui/entity_monitor.gd:186
 msgid "OBJETIVO %s"
 msgstr "TARGET %s"
 
-#: scripts/ui/entity_monitor.gd:184
+#: scripts/ui/entity_monitor.gd:187
 msgid "VE A %s"
 msgstr "SEES %s"
 
-#: scripts/ui/entity_monitor.gd:184
+#: scripts/ui/entity_monitor.gd:187
 msgid "nadie"
 msgstr "nobody"
 
-#: scripts/ui/entity_monitor.gd:187
+#: scripts/ui/entity_monitor.gd:190
 msgid "SABE nada de vosotros"
 msgstr "KNOWS nothing about you"
 
-#: scripts/ui/entity_monitor.gd:189
+#: scripts/ui/entity_monitor.gd:192
 msgid "PISTA hace %.1f s · %s%s"
 msgstr "CLUE %.1f s ago · %s%s"
 
-#: scripts/ui/entity_monitor.gd:189
+#: scripts/ui/entity_monitor.gd:192
 msgid "vista"
 msgstr "seen"
 
-#: scripts/ui/entity_monitor.gd:189
+#: scripts/ui/entity_monitor.gd:192
 msgid "oída"
 msgstr "heard"
 
-#: scripts/ui/entity_monitor.gd:189
+#: scripts/ui/entity_monitor.gd:192
 msgid " · exacta"
 msgstr " · exact"
 
-#: scripts/ui/entity_monitor.gd:191
+#: scripts/ui/entity_monitor.gd:194
 msgid "TE VIO ESCONDERTE EN %s"
 msgstr "SAW YOU HIDE IN %s"
 
-#: scripts/ui/entity_monitor.gd:192
+#: scripts/ui/entity_monitor.gd:195
 msgid "DIRECTOR calma %.0f / %.0f s"
 msgstr "DIRECTOR calm %.0f / %.0f s"
 
-#: scripts/ui/entity_monitor.gd:194
+#: scripts/ui/entity_monitor.gd:197
 msgid "(su mente corre en el anfitrión)"
 msgstr "(its mind runs on the host)"
 
-#: scripts/ui/entity_monitor.gd:196
+#: scripts/ui/entity_monitor.gd:199
 msgid "A TI %.1f m"
 msgstr "TO YOU %.1f m"
 
-#: scripts/ui/entity_monitor.gd:198
+#: scripts/ui/entity_monitor.gd:201
 msgid "DECISIONES"
 msgstr "DECISIONS"
 
-#: scripts/ui/entity_monitor.gd:199
+#: scripts/ui/entity_monitor.gd:202
 msgid "HA DICHO"
 msgstr "HAS SAID"
 

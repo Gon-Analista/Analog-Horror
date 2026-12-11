@@ -34,6 +34,10 @@ func run_tour(main: Node, dir: String) -> void:
 		await house_shots(main, dir)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--neck-only"):  # dev: just the neck (Mode.NECK)
+		await neck_shots(main, dir)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--soot-only"):  # dev: just the soot
 		await soot_shots(main, dir)
 		get_tree().quit()
@@ -660,3 +664,108 @@ func _clean_shot(main: Node, dir: String, shot_name: String) -> void:
 	await get_tree().process_frame
 	await _shot(dir, shot_name)
 	post.visible = true
+
+
+## La Visita hunting with its neck (Mode.NECK): its neck coming in through
+## a doorway, its head looking about at the end of it, rooms from its body,
+## finding you; the body left standing; the body coming along its neck.
+##   godot --path game -- --shots <dir> --neck-only
+func neck_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	var entity: Entity = main.entity
+	var run: Run = main.run
+	var level: Level = run.level
+	var L := level.layout
+	entity.set_physics_process(false)
+	player.set_physics_process(true)
+	entity.state = Entity.State.STALKING
+	entity.quiet = false
+	var space := entity.get_world_3d().direct_space_state
+	# Somewhere its neck can go two rooms away, with a view of the doorway it
+	# comes in by from inside the far room.
+	var cells: Array[Vector3i] = []
+	var from := Vector3i(-1, -1, -1)
+	var spot := Vector3i(-1, -1, -1)
+	var door := Vector3i(-1, -1, -1)
+	for c: Vector3i in L.distances(L.nearest_walkable(Vector3i(1, 0, 1))).keys():
+		if c.y != 0 or L.char_at(c) == "D":
+			continue
+		entity.global_position = level.center(c)
+		entity._set_mode(Entity.Mode.WANDER, 0.0, "fotos")
+		var r := entity._neck_route()
+		if r.size() < 10:
+			continue
+		var last_door := -1
+		for i in r.size():
+			if L.char_at(r[i]) == "D":
+				last_door = i
+		if last_door < 0 or last_door > r.size() - 3:
+			continue
+		var room := L.room_at(r[r.size() - 1])
+		var look := level.center(r[last_door]) + Vector3.UP * 1.9
+		for z in range(-5, 6):
+			for x in range(-5, 6):
+				var q := r[r.size() - 1] + Vector3i(x, 0, z)
+				if not L.is_walkable(q) or L.room_at(q) != room or r.has(q):
+					continue
+				var dq := level.center(q).distance_to(level.center(r[last_door]))
+				if dq < 2.5 or dq > 5.5:
+					continue
+				if entity._clear(space, level.center(q) + Vector3.UP * 1.5, look):
+					spot = q
+		if spot.x >= 0:
+			from = c
+			cells = r
+			door = r[last_door]
+			break
+	if from.x < 0:
+		print("NECK shots: no route in this house")
+		return
+	print("NECK from %s to %s through %s, me at %s" % [from, cells[cells.size() - 1], door, spot])
+	print("NECK route %s" % [cells])
+	entity.global_position = level.center(from)
+	entity.net_pos = entity.global_position
+	entity._set_mode(Entity.Mode.WANDER, 0.0, "fotos")
+	entity._start_neck()
+	var door_at := EntityNeck.nearest_along(entity._neck_curve, level.center(door))
+	player.camcorder.force_held = true
+	# 1. Coming in through the doorway, along the ceiling.
+	entity.neck_reach = door_at + 1.2
+	await _look_shot(player, level, spot, level.center(door) + Vector3.UP * 1.7, dir, "neck_01_entra_por_la_puerta")
+	# 2. Its head at the end of it, looking about.
+	entity.neck_reach = entity._neck_len
+	entity.neck_phase = Entity.Neck.LINGER
+	var tip := entity.head_pos()
+	await _look_shot(player, level, spot, tip.lerp(level.center(door) + Vector3.UP * 2.0, 0.5), dir, "neck_02_la_cabeza_busca")
+	# 3. With the naked eye: nothing (only the lamps going, the creak).
+	player.camcorder.force_held = false
+	await _wait(0.8)
+	await _shot(dir, "neck_03_a_simple_vista")
+	# 4. It has found you: still, the head looking at you, grinning.
+	player.camcorder.force_held = true
+	entity.neck_phase = Entity.Neck.STARE
+	entity.neck_look = player.camera.global_position
+	await _wait(0.9)
+	await _shot(dir, "neck_04_te_encuentra")
+	# 5. The body, left standing rooms away, its neck going off through the house.
+	var near_body := Vector3i(-1, -1, -1)
+	for z in range(-4, 5):
+		for x in range(-4, 5):
+			var q := from + Vector3i(x, 0, z)
+			if L.is_walkable(q) and not cells.has(q) and q != from and level.center(q).distance_to(level.center(from)) > 2.2 \
+					and entity._clear(space, level.center(q) + Vector3.UP * 1.5, level.center(from) + Vector3.UP * 1.5):
+				if near_body.x < 0 or level.center(q).distance_to(level.center(from)) > level.center(near_body).distance_to(level.center(from)):
+					near_body = q
+	entity.neck_phase = Entity.Neck.LINGER
+	print("NECK near body %s" % near_body)
+	if near_body.x >= 0:
+		await _look_shot(player, level, near_body, level.center(from) + Vector3.UP * 1.5, dir, "neck_05_el_cuerpo_se_queda")
+	# 6. It comes along its neck, far too fast, at you.
+	entity.neck_phase = Entity.Neck.REEL
+	entity.global_position = level.center(door)  # in the doorway, coming
+	entity.net_pos = entity.global_position
+	player.global_position = level.center(spot)
+	entity.pose = Entity.Pose.RUN
+	await _look_shot(player, level, spot, entity.global_position + Vector3.UP * 1.4, dir, "neck_06_viene_por_su_cuello")
+	player.camcorder.force_held = false
+	print("NECK shots done")

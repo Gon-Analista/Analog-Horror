@@ -44,6 +44,8 @@ var _root: Node3D     # the whole body (hips height, lean)
 var _spine: Node3D
 var _neck: Node3D
 var _neck_mesh: MeshInstance3D
+## The neck's own meshes (hidden while the long neck stands in for it, Mode.NECK).
+var _neck_bits: Array[Node3D] = []
 var _head: Node3D
 var _face_mat: StandardMaterial3D
 var _arm: Array[Node3D] = []    # [left, right] shoulders
@@ -155,6 +157,8 @@ func _build() -> void:
 	_neck = _pivot(_spine, Vector3(0, TORSO, 0))
 	_neck_mesh = _limb(_neck, 0.032, 0.02, NECK, true)
 	_filaments(_neck, 5, NECK, 0.03)
+	for child in _neck.get_children():
+		_neck_bits.append(child as Node3D)
 	_head = _pivot(_neck, Vector3(0, NECK, 0))
 	# The back of its skull (under the hair) and the mask in front of it.
 	_part(_head, SphereMesh.new(), Vector3(0.25, 0.34, 0.22), Vector3(0, 0.12, 0.04), _skin_mat)
@@ -589,6 +593,46 @@ func soot_points(into: PackedVector3Array) -> void:
 
 
 const SOOT_POINTS := 19
+
+
+## Where its neck leaves the body (the long neck starts here, Mode.NECK).
+func neck_base() -> Vector3:
+	return _neck.global_position
+
+
+func skin_material() -> StandardMaterial3D:
+	return _skin_mat
+
+
+## Mode.NECK: its head is out on the end of the long neck, at `tip`,
+## looking along `dir` (or at `look` when it has found someone: then its
+## grin splits, and it screams with `scream`). Vector3.INF: back on its
+## body. Call after drive() each frame.
+func reach_head(tip: Vector3, dir: Vector3, look: Vector3, size: float, scream := false) -> void:
+	var out := tip != Vector3.INF
+	for b in _neck_bits:
+		b.visible = not out
+	if not out:
+		return
+	var face := look - tip if look != Vector3.INF else dir
+	face.y = clampf(face.y, -0.6, 0.6) if look == Vector3.INF else face.y
+	if face.length() < 0.05:
+		face = Vector3.FORWARD
+	var basis := Basis.looking_at(face.normalized(), Vector3.UP) if absf(face.normalized().y) < 0.97 else _head.global_basis.orthonormalized()
+	# Looking about while it searches: the head turns slowly from side to
+	# side, then snaps to an angle (cocked over, far too far) and holds it.
+	if look == Vector3.INF:
+		basis = basis.rotated(Vector3.UP, sin(_t * 0.9) * 0.9)
+	if _snap_left > 0.0:
+		basis = basis * Basis(Vector3.BACK, _snap.z * 1.3)
+	_head.global_transform = Transform3D(basis.scaled(Vector3.ONE * size), tip - basis.y * 0.12 * size)
+	if look != Vector3.INF:
+		_set_face("scream" if scream else "beam", _face_frame)
+	else:
+		_set_face("grin" if int(_t * 0.7) % 3 == 0 else "smile", _face_frame)
+	var f := -_head.global_basis.z
+	for i in _hair_cards.size():
+		_hang(_hair_cards[i], atan2(-f.x, -f.z), sin(_t * 1.7 + i * 1.3) * 0.05, size, 1.0, 0.45)
 
 
 func anchor_face(at: Vector3) -> void:

@@ -394,13 +394,10 @@ func speed() -> float:
 	return s * Tuning.RAGE_SPEED_MULT if enraged else s
 
 
-## Running after someone: never slower than a brisk walk, and never so
-## fast it seems to appear on top of them (with tapes taken, fury and the
-## burst its speed multiplied up to 15-25 m/s: it crossed a room between
-## two frames; user 2026-12-13).
+## Running after someone: never slower than a brisk walk. (No top speed:
+## the user wants it as fast as it gets, 2026-12-13.)
 func _chase_pace() -> float:
-	var top := Tuning.BURST_TOP_SPEED if _burst > 0.0 else Tuning.CHASE_TOP_SPEED
-	return clampf(speed() * Tuning.CHASE_SPEED_MULT, Tuning.CHASE_MIN_SPEED, top)
+	return maxf(Tuning.CHASE_MIN_SPEED, speed() * Tuning.CHASE_SPEED_MULT)
 
 
 ## 0 with no tapes taken, 1 with all of them: it gets bolder.
@@ -577,7 +574,7 @@ func _stalk(delta: float) -> void:
 		spot = target.global_position + back * 0.6
 	if _behind_t < 0.0:
 		# Closing in, silent, fast.
-		_walk_to(spot, minf(Tuning.STALK_TOP_SPEED, speed() * Tuning.STALK_SPEED_MULT) * delta, delta)
+		_walk_to(spot, speed() * Tuning.STALK_SPEED_MULT * delta, delta)
 		if _flat(spot - global_position).length() < 0.5:
 			_behind_t = 0.0
 			_behind_dir = back  # it stays on that side: turning round finds it
@@ -1562,7 +1559,6 @@ func _chase(delta: float) -> void:
 	# Running upright after you: fast, filmed or not (faster still unseen).
 	# (Never slower than a brisk walk: it was crawling after you at first.)
 	var pace := _chase_pace() * (1.2 if not looked_at else 1.0)
-	pace = minf(pace, Tuning.BURST_TOP_SPEED if _burst > 0.0 else Tuning.CHASE_TOP_SPEED)
 	if _charge > 0.0:
 		pace = maxf(pace, Tuning.NECK_CHARGE_SPEED)  # as fast as it goes
 	_walk_to(_chase_goal, pace * delta, delta)

@@ -29,6 +29,7 @@ func run_test(main: Node) -> void:
 	var necks := 0
 	var founds := 0
 	var charges := 0
+	var jumps := 0
 	var chase_t := 0.0
 	var slow_t := 0.0
 	var speeds: Array[float] = []
@@ -58,6 +59,15 @@ func run_test(main: Node) -> void:
 		last_mode = m
 		last_phase = entity.neck_phase
 		var v := Vector2(entity.global_position.x - prev.x, entity.global_position.z - prev.z).length() / step
+		# Put somewhere at once (not walked there): how near anyone?
+		if entity.global_position.distance_to(prev) > 1.2:
+			var near := INF
+			for p: Player in run.players.values():
+				if p.alive and p != me:
+					near = minf(near, p.global_position.distance_to(entity.global_position))
+			print("HUNT %5.1fs JUMP %.1f m -> %.1f m from the nearest (%s, %s gone=%s ceiling=%s)" % [t, entity.global_position.distance_to(prev), near,
+					Entity.Mode.keys()[m], entity.events[0] if not entity.events.is_empty() else "", entity.gone, entity.on_ceiling])
+			jumps += 1
 		prev = entity.global_position
 		# A chase where it can see who it is after, and they are not on top
 		# of it: how fast does it go?
@@ -81,7 +91,7 @@ func run_test(main: Node) -> void:
 	for s in speeds:
 		avg += s
 	avg /= maxf(1.0, speeds.size())
-	print("HUNT done t=%.0f necks=%d founds=%d charges=%d chase_seen=%.1fs avg=%.2f m/s slow=%.1fs modes=%s alive=%d" % [t, necks, founds, charges,
+	print("HUNT done jumps=%d t=%.0f necks=%d founds=%d charges=%d chase_seen=%.1fs avg=%.2f m/s slow=%.1fs modes=%s alive=%d" % [jumps, t, necks, founds, charges,
 			chase_t, avg, slow_t, modes, run.players.values().filter(func(p: Player) -> bool: return p.alive).size()])
 	get_tree().quit()
 

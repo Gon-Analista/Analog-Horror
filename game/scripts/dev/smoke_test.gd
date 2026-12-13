@@ -1150,6 +1150,7 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 		var stared := false
 		var still := true
 		var snapped := false
+		var face_gap := INF
 		t = 0.0
 		var prev := entity.global_position
 		while entity.mode == Entity.Mode.NECK and t < 20.0:
@@ -1157,6 +1158,8 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 			t += 0.1
 			if entity.neck_phase == Entity.Neck.STARE:
 				stared = true
+				if entity.head_pos() != Vector3.INF:
+					face_gap = minf(face_gap, entity.head_pos().distance_to(player.camera.global_position))
 			if entity.neck_phase == Entity.Neck.SNAP:
 				snapped = true
 			if entity.neck_phase >= Entity.Neck.STARE:
@@ -1174,9 +1177,9 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 			top_speed = maxf(top_speed, _flat_len(entity.global_position - prev) / 0.1)
 			prev = entity.global_position
 		var silent := entity.sounds.is_empty() or entity.sounds[0] == first_sound
-		_check("neck: its head finds you, it stays still, the neck whips back and it charges grinning, silent, faster than you run",
-				stared and still and snapped and charging and top_speed > Tuning.SPRINT_SPEED and entity.neck_path.is_empty() and silent,
-				"stared=%s still=%s snapped=%s charging=%s top=%.1f m/s mode=%s silent=%s (%s)" % [stared, still, snapped, charging, top_speed,
+		_check("neck: its head finds you, comes down to your face, it stays still, the neck whips back and it charges grinning, silent, faster than you run",
+				stared and face_gap < 1.3 and still and snapped and charging and top_speed > Tuning.SPRINT_SPEED and entity.neck_path.is_empty() and silent,
+				"stared=%s face_gap=%.2f still=%s snapped=%s charging=%s top=%.1f m/s mode=%s silent=%s (%s)" % [stared, face_gap, still, snapped, charging, top_speed,
 				Entity.Mode.keys()[entity.mode], silent, entity.sounds.slice(0, 3)])
 	entity.resume()
 	entity.set_physics_process(was_processing)

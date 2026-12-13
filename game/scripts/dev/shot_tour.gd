@@ -746,11 +746,15 @@ func neck_shots(main: Node, dir: String) -> void:
 	await _wait(0.8)
 	await _shot(dir, "neck_03_a_simple_vista")
 	# 4. It has found you: still, the head looking at you, grinning.
+	# (It saw you as it came in at the door: down it comes, at your face.)
 	player.camcorder.force_held = true
+	entity.neck_reach = door_at + 1.2
+	entity._neck_to_face(player)
+	entity.neck_reach = entity._neck_len
 	entity.neck_phase = Entity.Neck.STARE
 	entity.neck_look = player.camera.global_position
 	await _wait(0.9)
-	await _shot(dir, "neck_04_te_encuentra")
+	await _look_shot(player, level, spot, entity.head_pos(), dir, "neck_04_te_encuentra")
 	# 5. The body, left standing rooms away, its neck going off through the house.
 	var near_body := Vector3i(-1, -1, -1)
 	for z in range(-4, 5):

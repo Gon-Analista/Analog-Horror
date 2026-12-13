@@ -30,6 +30,9 @@ func run_test(main: Node) -> void:
 	var founds := 0
 	var charges := 0
 	var jumps := 0
+	var was_gone := false
+	var flashed_at := 0.0
+	var watch_back := false
 	var chase_t := 0.0
 	var slow_t := 0.0
 	var speeds: Array[float] = []
@@ -56,6 +59,18 @@ func run_test(main: Node) -> void:
 		if false and m == Entity.Mode.NECK and fmod(t, 2.0) < step * 0.5:
 			print("HUNT %5.1fs   neck %s reach=%.1f/%.1f pause=%.1f t=%.1f state=%s recover=%.1f" % [t, Entity.Neck.keys()[entity.neck_phase], entity.neck_reach,
 					entity._neck_len, entity._neck_pause, entity._neck_t, Entity.State.keys()[entity.state], entity._recover])
+		# After a flash: how far away it comes back, and how soon it is on someone.
+		if entity.gone and not was_gone:
+			flashed_at = t
+		if was_gone and not entity.gone:
+			print("HUNT %5.1fs BACK after %.1f s gone, %.1f m from the nearest (%s)" % [t, t - flashed_at, _nearest(run, me, entity), entity.events[0] if not entity.events.is_empty() else ""])
+			watch_back = true
+		if watch_back and _nearest(run, me, entity) < 4.0:
+			print("HUNT %5.1fs NEAR %.1f m, %.1f s after the flash (%s)" % [t, _nearest(run, me, entity), t - flashed_at, Entity.Mode.keys()[m]])
+			watch_back = false
+		if watch_back and t - flashed_at > 40.0:
+			watch_back = false
+		was_gone = entity.gone
 		last_mode = m
 		last_phase = entity.neck_phase
 		var v := Vector2(entity.global_position.x - prev.x, entity.global_position.z - prev.z).length() / step
@@ -101,3 +116,11 @@ func _blocked(entity: Entity) -> bool:
 		return false
 	var d := entity.level.door_at(entity._path[0])
 	return d != null and d.blocks()
+
+
+func _nearest(run: Run, me: Player, entity: Entity) -> float:
+	var near := INF
+	for p: Player in run.players.values():
+		if p.alive and p != me:
+			near = minf(near, p.global_position.distance_to(entity.global_position))
+	return near

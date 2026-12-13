@@ -167,6 +167,7 @@ var piloted_here := false
 
 # what it knows (host)
 var _seen: Array[Player] = []
+var _neck_still := 0.0  # (found: how long its head has been still in front of them)
 var _seen_by_head: Array[Player] = []  # (of those, the ones only its head out on its neck sees)
 var _motion := {}  # Player -> [last position, velocity]
 var _dist := {}    # steps from its cell, refreshed with the senses
@@ -393,6 +394,15 @@ func speed() -> float:
 	return s * Tuning.RAGE_SPEED_MULT if enraged else s
 
 
+## Running after someone: never slower than a brisk walk, and never so
+## fast it seems to appear on top of them (with tapes taken, fury and the
+## burst its speed multiplied up to 15-25 m/s: it crossed a room between
+## two frames; user 2026-12-13).
+func _chase_pace() -> float:
+	var top := Tuning.BURST_TOP_SPEED if _burst > 0.0 else Tuning.CHASE_TOP_SPEED
+	return clampf(speed() * Tuning.CHASE_SPEED_MULT, Tuning.CHASE_MIN_SPEED, top)
+
+
 ## 0 with no tapes taken, 1 with all of them: it gets bolder.
 func aggression() -> float:
 	return clampf(float(tapes) / maxf(1.0, Net.tape_count), 0.0, 1.0)
@@ -567,7 +577,7 @@ func _stalk(delta: float) -> void:
 		spot = target.global_position + back * 0.6
 	if _behind_t < 0.0:
 		# Closing in, silent, fast.
-		_walk_to(spot, speed() * Tuning.STALK_SPEED_MULT * delta, delta)
+		_walk_to(spot, minf(Tuning.STALK_TOP_SPEED, speed() * Tuning.STALK_SPEED_MULT) * delta, delta)
 		if _flat(spot - global_position).length() < 0.5:
 			_behind_t = 0.0
 			_behind_dir = back  # it stays on that side: turning round finds it
@@ -829,6 +839,11 @@ func _flank(p: Player) -> bool:
 	_hide = found
 	_hide_dir = found_dir
 	return true
+
+
+## At the corner (or the spot on the ceiling) it was going to wait at.
+func _in_place() -> bool:
+	return _hide.x >= 0 and _flat(level.center(_hide) - global_position).length() <= 0.5
 
 
 ## A hiding place must not be right next to anyone (it would seem to
@@ -1153,6 +1168,8 @@ func _can_see_from(space: PhysicsDirectSpaceState3D, p: Player, eye: Vector3, al
 	var to := chest - eye
 	var d := to.length()
 	var reach := Tuning.SIGHT_LIGHT if p.net_light else Tuning.SIGHT_DARK
+	if all_round:
+		reach *= Tuning.NECK_SIGHT_MULT  # (its head out on its neck: a near thing, never across the house)
 	if crouched:
 		reach *= Tuning.SIGHT_CROUCH_MULT
 	if d > reach:
@@ -1325,8 +1342,9 @@ func _decide(alive: Array[Player], delta: float) -> void:
 				if mode == Mode.CHASE:
 					target = p
 			Mode.LURK, Mode.AMBUSH:
-				# Close enough to jump out.
-				if global_position.distance_to(p.global_position) < 3.2:
+				# Close enough to jump out (from where it waits: on its way
+				# there, it was seen, and it simply comes, from the floor).
+				if global_position.distance_to(p.global_position) < 3.2 and (_in_place() or not on_ceiling):
 					target = p
 					_start_chase("sale de la esquina")
 			Mode.CORPSE:
@@ -1543,7 +1561,8 @@ func _chase(delta: float) -> void:
 	# It hunts on all fours, faster than it walks.
 	# Running upright after you: fast, filmed or not (faster still unseen).
 	# (Never slower than a brisk walk: it was crawling after you at first.)
-	var pace := maxf(Tuning.CHASE_MIN_SPEED, speed() * Tuning.CHASE_SPEED_MULT) * (1.2 if not looked_at else 1.0)
+	var pace := _chase_pace() * (1.2 if not looked_at else 1.0)
+	pace = minf(pace, Tuning.BURST_TOP_SPEED if _burst > 0.0 else Tuning.CHASE_TOP_SPEED)
 	if _charge > 0.0:
 		pace = maxf(pace, Tuning.NECK_CHARGE_SPEED)  # as fast as it goes
 	_walk_to(_chase_goal, pace * delta, delta)
@@ -1598,7 +1617,10 @@ func _wait_at_corner(delta: float, alive: Array[Player]) -> void:
 		return
 	var spot := level.center(_hide)
 	if _flat(spot - global_position).length() > 0.45 and _peek <= 0.0:
-		on_ceiling = _ceiling and level.stair_end_near(global_position).x < 0
+		# (On its feet on the way, up the wall only for the last few metres:
+		# crawling all the way along the ceilings it came out right over
+		# people on its way to the spot.)
+		on_ceiling = _ceiling and _flat(spot - global_position).length() < Tuning.CEILING_CLIMB and level.stair_end_near(global_position).x < 0
 		_walk_to(spot, speed() * 1.3 * delta, delta)
 		return
 	if _ceiling:
@@ -1937,7 +1959,7 @@ func _corner(delta: float) -> void:
 			_start_chase("sale de la habitación")
 			return
 		var at := level.center(_corner_door)
-		_walk_to(at, maxf(Tuning.CHASE_MIN_SPEED, speed() * Tuning.CHASE_SPEED_MULT) * delta, delta)
+		_walk_to(at, _chase_pace() * delta, delta)
 		if _flat(at - global_position).length() < 0.3:
 			_corner_t = 0.0
 			pose = Pose.PEEK
@@ -2120,7 +2142,13 @@ func _neck(delta: float) -> void:
 				_set_mode(Mode.WANDER, 0.0, "pierde a quien miraba")
 				return
 			neck_look = target.camera.global_position
-			if _neck_t >= Tuning.NECK_STARE:
+			# First down at their face (where it can be seen), then still.
+			if neck_reach < _neck_len - 0.01 and _neck_t < Tuning.NECK_LUNGE_MAX:
+				neck_reach = minf(_neck_len, neck_reach + Tuning.NECK_LUNGE_SPEED * delta)
+				_neck_still = 0.0
+				return
+			_neck_still += delta
+			if _neck_still >= Tuning.NECK_STARE:
 				neck_phase = Neck.SNAP
 				_neck_t = 0.0
 		Neck.SNAP:
@@ -2145,10 +2173,48 @@ func _neck_found(p: Player) -> void:
 	neck_phase = Neck.STARE
 	_neck_t = 0.0
 	neck_look = p.camera.global_position
+	_neck_still = 0.0
+	_neck_to_face(p)
 	_learn(p, true, true)
 	_neck_glare_fx.rpc(String(p.name))
 	_note(events, "su cabeza encuentra a %s a %d m de su cuerpo" % [p.display_name, int(global_position.distance_to(p.global_position))])
 	moment.emit("found", p)
+
+
+## Host: the head goes on from where it is now, down at `p`'s face: the
+## neck is cut where the head is and goes on to a point just in front of
+## them, at the height of their eyes (if nothing is in the way; else as
+## far as it can, and down).
+func _neck_to_face(p: Player) -> void:
+	_neck_sync()
+	var eye := p.camera.global_position
+	var tip := EntityNeck.point_at(_neck_curve, neck_reach)
+	var pts := PackedVector3Array()
+	# The way so far, every half metre or so (the same curve, near enough).
+	var along := 0.0
+	var step := 0.5
+	while along < neck_reach - step * 0.5:
+		pts.append(EntityNeck.point_at(_neck_curve, along))
+		along += step
+	pts.append(tip)
+	var tip_at := pts.size() - 1
+	var to := eye - tip
+	var gap := minf(Tuning.NECK_LUNGE_GAP, to.length())
+	var want := eye - to.normalized() * gap
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(tip, want, Tuning.LAYER_WORLD)
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty():
+		want = tip.lerp(hit.position, 0.8)
+	# Down first, a little, then at them (it does not slide along the ceiling).
+	var mid := Vector3(tip.x, lerpf(tip.y, want.y, 0.6), tip.z).lerp(want, 0.3)
+	if tip.distance_to(want) > 0.4:
+		pts.append(mid)
+		pts.append(want)
+	neck_path = pts
+	_neck_sync()
+	# (The curve goes through each point, EntityNeck.SUBDIV samples apart.)
+	neck_reach = EntityNeck.length_of(_neck_curve.slice(0, tip_at * EntityNeck.SUBDIV + 1))
 
 
 func _neck_clear() -> void:

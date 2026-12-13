@@ -51,6 +51,7 @@ func _ready() -> void:
 		var carry := Node3D.new()  # what the hand brings up from the floor
 		carry.scale = Vector3.ONE * 0.75
 		carry.position = Vector3(0.0, -0.03, -0.04)
+		carry.visible = false  # only during a gesture; else it sits under the held item
 		node.add_child(carry)
 		carry.add_child(GearModels.battery())
 		carry.add_child(GearModels.tape())

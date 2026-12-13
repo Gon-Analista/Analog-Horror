@@ -181,7 +181,7 @@ func run_smoke(main: Node) -> void:
 	_check("the flash burns it: it comes apart, and is gone, somewhere out of sight and away", hit and apart and entity.gone
 			and not entity._sprite.visible and away > 6.0 and unseen and not entity.flash_hits(player),
 			"hit=%s apart=%s gone=%s %.1f m away unseen=%s" % [hit, apart, entity.gone, away, unseen])
-	await _wait(Tuning.RECOVER_MAX + 0.5)
+	await _wait(Tuning.COMEBACK_GONE_MAX + 0.5)
 	_check("then it comes back (from where it chose)", not entity.gone and not entity.vanishing,
 			"gone=%s mode=%s" % [entity.gone, Entity.Mode.keys()[entity.mode]])
 	entity.enraged = true

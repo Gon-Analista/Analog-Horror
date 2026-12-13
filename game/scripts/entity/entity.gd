@@ -534,14 +534,14 @@ func ambush(p: Player, dest: Vector3i) -> bool:
 
 ## A cell on the way from `from` to `to`, 2-4 steps short of `to` (a
 ## doorway if there is one): it will wait on the ceiling above it.
-func _pick_ceiling(from: Vector3i, to: Vector3i) -> bool:
+func _pick_ceiling(from: Vector3i, to: Vector3i, keep_off := 0.0) -> bool:
 	var route := level.path(from, to)
 	if route.size() < 4:
 		return false
 	var best := NO_CELL
 	for i in range(maxi(0, route.size() - 5), route.size() - 2):
 		var c := route[i]
-		if level.char_at(c) == "S" or _too_close(c):
+		if level.char_at(c) == "S" or _too_close(c) or _near_anyone(c, keep_off):
 			continue
 		if best.x < 0 or level.char_at(c) == "D":
 			best = c
@@ -671,9 +671,22 @@ func flashed(p: Player) -> void:
 
 
 ## Host: gone, it is put where it will come back from: out of everyone's
-## sight, at a fair distance (8-15 steps from the nearest of them), as near
-## as it can to where the one who burned it is going.
+## sight, far away (Tuning.COMEBACK_STEPS from the nearest of them, and
+## COMEBACK_STRAIGHT in a straight line; in a small house, 8-15 steps and
+## 7 m), as near as it can to where the one who burned it is going.
+## (User 2026-12-13: flashed, it came back far too close, far too soon.)
 func _strategic_cell() -> Vector3i:
+	var far := _strategic_cell_in(Tuning.COMEBACK_STEPS_MIN, Tuning.COMEBACK_STEPS_MAX, Tuning.COMEBACK_STRAIGHT)
+	if far.x >= 0:
+		return far
+	var fair := _strategic_cell_in(8, 15, 7.0)
+	if fair.x >= 0:
+		return fair
+	_far_from_everyone()
+	return level.cell_of(global_position)
+
+
+func _strategic_cell_in(lo: int, hi: int, straight: float) -> Vector3i:
 	var alive := _alive()
 	var maps: Array[Dictionary] = []
 	for q in alive:
@@ -689,14 +702,14 @@ func _strategic_cell() -> Vector3i:
 		var d := 9999
 		for m in maps:
 			d = mini(d, int(m.get(c, 9999)))
-		if d < 8 or d > 15:
+		if d < lo or d > hi:
 			continue
 		# Far in a straight line too (8 steps round can be just the other
 		# side of a wall, or right overhead on the floor above).
 		var close := false
 		for q in alive:
 			var off := level.center(c) - q.global_position
-			if off.length() < 7.0 or Vector2(off.x, off.z).length() < 5.0:
+			if off.length() < straight or Vector2(off.x, off.z).length() < straight - 2.0:
 				close = true
 				break
 		if close:
@@ -708,15 +721,12 @@ func _strategic_cell() -> Vector3i:
 				break
 		if seen:
 			continue
-		var score := -absf(d - 11.0) + _rng.randf() * 1.5
+		var score := -absf(d - (lo + hi) * 0.5) + _rng.randf() * 1.5
 		if to_dest.has(c):
 			score += maxf(0.0, 7.0 - float(to_dest[c])) * 0.8  # waiting where they are going
 		if score > best_score:
 			best_score = score
 			best = c
-	if best.x < 0:
-		_far_from_everyone()
-		return level.cell_of(global_position)
 	return best
 
 
@@ -797,7 +807,7 @@ func _comeback(alive: Array[Player]) -> void:
 		_set_mode(Mode.LURK, _rng.randf_range(7.0, 11.0), "vuelve por el otro lado")
 		return
 	var dest := director.predict(who) if director else NO_CELL
-	if r < 0.8 and dest.x >= 0 and not camping() and _pick_ceiling(level.nearest_walkable(level.cell_of(who.global_position)), dest):
+	if r < 0.8 and dest.x >= 0 and not camping() and _pick_ceiling(level.nearest_walkable(level.cell_of(who.global_position)), dest, Tuning.COMEBACK_NEAR):
 		_set_mode(Mode.AMBUSH, Tuning.AMBUSH_TIME, "vuelve por el techo")
 		_ceiling = true
 		return
@@ -815,8 +825,8 @@ func _flank(p: Player) -> bool:
 	var found_dir := Vector3.ZERO
 	for c: Vector3i in dist.keys():
 		var n := int(dist[c])
-		if n < 3 or n > 8 or c.y != at.y:
-			continue
+		if n < 5 or n > 10 or c.y != at.y or _flat(level.center(c) - p.global_position).length() < Tuning.COMEBACK_NEAR:
+			continue  # (not round the corner from them: 3-8 steps put it right by them after a flash)
 		var side := _flat(level.center(c) - p.global_position).normalized()
 		if side.dot(_last_attack_dir) > -0.2 or _too_close(c):
 			continue  # not from the same side again, never right beside them
@@ -838,9 +848,12 @@ func _flank(p: Player) -> bool:
 	return true
 
 
-## At the corner (or the spot on the ceiling) it was going to wait at.
-func _in_place() -> bool:
-	return _hide.x >= 0 and _flat(level.center(_hide) - global_position).length() <= 0.5
+## Anyone within `reach` (straight line) of cell `c`.
+func _near_anyone(c: Vector3i, reach: float) -> bool:
+	for p in _alive():
+		if level.center(c).distance_to(p.global_position) < reach:
+			return true
+	return false
 
 
 ## A hiding place must not be right next to anyone (it would seem to
@@ -1015,11 +1028,16 @@ func _think(delta: float) -> void:
 			global_position = level.center(_strategic_cell())
 			net_pos = global_position
 			var crowd := clampf((alive.size() - 1) / 3.0, 0.0, 1.0)
-			_gone_left = _rng.randf_range(Tuning.RECOVER_MIN, Tuning.RECOVER_MAX) * lerpf(1.0, 0.45, crowd)
+			_gone_left = _rng.randf_range(Tuning.COMEBACK_GONE_MIN, Tuning.COMEBACK_GONE_MAX) * lerpf(1.0, Tuning.COMEBACK_CROWD_MULT, crowd)
 		return
 	if gone:
 		_gone_left -= delta
 		if _gone_left <= 0.0:
+			# Someone wandered near where it lay low: it comes back from
+			# somewhere else (unseen, it can).
+			if _near_anyone(level.cell_of(global_position), Tuning.COMEBACK_STRAIGHT * 0.7):
+				global_position = level.center(_strategic_cell())
+				net_pos = global_position
 			gone = false
 			_comeback(alive)
 		return
@@ -1339,9 +1357,8 @@ func _decide(alive: Array[Player], delta: float) -> void:
 				if mode == Mode.CHASE:
 					target = p
 			Mode.LURK, Mode.AMBUSH:
-				# Close enough to jump out (from where it waits: on its way
-				# there, it was seen, and it simply comes, from the floor).
-				if global_position.distance_to(p.global_position) < 3.2 and (_in_place() or not on_ceiling):
+				# Close enough to jump out.
+				if global_position.distance_to(p.global_position) < 3.2:
 					target = p
 					_start_chase("sale de la esquina")
 			Mode.CORPSE:
@@ -1613,10 +1630,7 @@ func _wait_at_corner(delta: float, alive: Array[Player]) -> void:
 		return
 	var spot := level.center(_hide)
 	if _flat(spot - global_position).length() > 0.45 and _peek <= 0.0:
-		# (On its feet on the way, up the wall only for the last few metres:
-		# crawling all the way along the ceilings it came out right over
-		# people on its way to the spot.)
-		on_ceiling = _ceiling and _flat(spot - global_position).length() < Tuning.CEILING_CLIMB and level.stair_end_near(global_position).x < 0
+		on_ceiling = _ceiling and level.stair_end_near(global_position).x < 0
 		_walk_to(spot, speed() * 1.3 * delta, delta)
 		return
 	if _ceiling:

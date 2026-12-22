@@ -1,4 +1,4 @@
-"""What the crew carries and picks up, and the hands that hold it, modelled
+"""What the crew carries and picks up, and the sleeve of their jacket, modelled
 in Blender -> game/assets/models/gear.glb, with one shared texture for all
 of it: game/assets/textures/gear.png (its alpha is the roughness), gear_n.png
 (relief; its blue is how metallic it is, the engine only reads red and green)
@@ -8,9 +8,8 @@ inventory icons (items.png), which are pictures of the same models.
     python tools/gen_gear_3d.py [--blend <file>] [--preview <dir>]
 
 One mesh per piece, named as GearModels asks for it. Real sizes in metres,
-in the game's axes: y up, forward is -z. The hands are right hands (the left
-is their mirror image) in the space of what they hold; hands and sleeve are
-painted pale, to be tinted with the skin and the jacket of each one. --preview
+in the game's axes: y up, forward is -z. The sleeve is painted pale, to be
+tinted with each one's jacket. The hands are gen_hands_3d.py's. --preview
 renders the pieces without writing the game's files.
 
 Needs Blender as a Python module: pip install bpy pillow scipy
@@ -19,7 +18,6 @@ import argparse
 import logging
 import math
 import tempfile
-from contextlib import contextmanager
 from pathlib import Path
 
 import bpy
@@ -48,7 +46,6 @@ SHELL = (38, 38, 41)
 UMATIC = (92, 94, 92)
 CREAM = (204, 194, 162)
 RED = (178, 38, 30)
-SKIN = (238, 228, 222)
 CLOTH = (206, 206, 202)
 METAL = 0.7
 
@@ -133,8 +130,8 @@ def draw_vents(s, rgb):
 
 class GearSwatch(Swatch):
     """The kit's materials and a few more. Sizes here are BIG times real."""
-    WEAR = dict(Swatch.WEAR, rubber=0.55, skin=0.0, cloth=0.12, foam=0.0, picture=0.12)
-    DIRT = dict(Swatch.DIRT, plastic=0.3, rubber=0.4, skin=0.1, cloth=0.35, picture=0.3)
+    WEAR = dict(Swatch.WEAR, rubber=0.55, cloth=0.12, foam=0.0, picture=0.12)
+    DIRT = dict(Swatch.DIRT, plastic=0.3, rubber=0.4, cloth=0.35, picture=0.3)
 
     def k_rubber(self, rgb, z, rough):
         """A moulded grip: `grip` "dots", "rings" (across) or nothing."""
@@ -153,18 +150,6 @@ class GearSwatch(Swatch):
         m = self.rng.random((self.h, self.w))
         return rgb * (0.7 + 0.6 * m)[..., None], z + 0.004 * m, rough * 0 + 1.0
 
-    def k_skin(self, rgb, z, rough):
-        """`joints`: where along the finger it folds (0..1 of its length)."""
-        rgb = rgb * (1 + 0.025 * self.noise(0.05))[..., None]
-        v = (self.h - self.y - 0.5) / self.h
-        for j in self.c.get("joints", ()):
-            k = np.exp(-((v - j) * self.h / 0.8) ** 2)
-            rgb = rgb * (1 - k[..., None] * [0.14, 0.17, 0.18])
-            red = np.exp(-((v - j) * self.h / 3.0) ** 2)
-            rgb = rgb * (1 - red[..., None] * [0.0, 0.03, 0.035])
-            z = z - 0.004 * k
-        return rgb, z, rough * 0 + 0.68
-
     def k_cloth(self, rgb, z, rough):
         """Work jacket; `rib`: a knitted cuff."""
         if self.c.get("rib"):
@@ -180,19 +165,6 @@ class GearSwatch(Swatch):
 FORWARD = (-90, 0, 0)  # turns a lathe's y to the front (-z), its z up
 
 
-@contextmanager
-def frame(p, pos, up, out):
-    """Local axes: y along `up`, z along `out` (a nail on a fingertip)."""
-    out = unit(out)
-    up = np.asarray(up, float)
-    up = unit(up - out * (up @ out))
-    m, t = p._m[-1]
-    r = np.stack([np.cross(up, out), up, out], 1)
-    p._m.append((m @ r, m @ np.asarray(pos, float) + t))
-    yield
-    p._m.pop()
-
-
 def smooth(pts, n):
     """`n` points along a smooth curve through `pts` (Catmull-Rom)."""
     pts = np.asarray(pts, float)
@@ -204,29 +176,6 @@ def smooth(pts, n):
         a, b, c, d = q[i:i + 4]
         out.append(0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3))
     return np.array(out)
-
-
-def finger(p, pts, r, nail, joints=(0.42, 0.7), n=8, seg=7):
-    """A finger along `pts`, from the knuckle to the tip; `r`: its radius,
-    `nail`: which way its nail looks."""
-    c = smooth(pts, n)
-    end = unit(c[-1] - c[-2])
-    f = np.linspace(0, 1, n)
-    rad = r * (1.08 - 0.2 * f)
-    for j in joints:
-        rad = rad * (1 + 0.07 * np.exp(-((f - j) / 0.08) ** 2))
-    c = np.concatenate([c, [c[-1] + end * r * 0.45, c[-1] + end * r * 0.78]])
-    rad = np.concatenate([rad, [rad[-1] * 0.78, rad[-1] * 0.3]])
-    p.tube(c, rad, "skin", SKIN, seg=seg, caps=True, joints=joints, soft=0.5)
-    nail = np.asarray(nail, float)
-    nail = unit(nail - end * (nail @ end))
-    with frame(p, c[n - 1] + end * r * 0.05 + nail * r * 0.56, end, nail):
-        p.box((0, 0, 0), (r * 1.15, r * 1.3, r * 0.55), "plastic", (246, 214, 200), b=r * 0.22, skip="z", rough=0.35, wear=0, dirt=0.1, soft=0.5)
-
-
-def palm(p, c, s, up, out, puff=0.003):
-    with frame(p, c, up, out):
-        p.cushion((0, 0, 0), s, "skin", SKIN, round_=min(s) * 0.48, puff=puff, seg=(4, 4, 2), soft=0.6)
 
 
 def screw(p, x, y, z, r=0.0022):
@@ -413,51 +362,6 @@ def umatic(p):
     p.box((-0.09, 0.0322, 0.017), (0.026, 0.0004, 0.018), "picture", CREAM, b=0, skip="yXxZz", draw=draw_property, rough=0.8, glow=0.6)
 
 
-# --- the hands --------------------------------------------------------------------------
-
-@piece
-def hand_flashlight(p):
-    """A fist round the grip: the forearm comes from behind and below, the
-    fingers go under and come up on the left, the thumb lies along the top."""
-    R = 0.0165
-    around = lambda deg, z, r: (math.cos(math.radians(deg)) * (R + r), -math.sin(math.radians(deg)) * (R + r), z)
-    for i, (z, r, end) in enumerate(((-0.012, 0.0092, 226), (0.0075, 0.0096, 232), (0.0265, 0.0092, 226), (0.0445, 0.008, 214))):
-        a = [around(d, z + 0.016 - 0.02 * k / 4, r * (1.25 if k == 0 else 1.0)) for k, d in enumerate(np.linspace(6, end, 5))]
-        finger(p, a, r, np.array(around(end, 0, 1.0)) * [1, 1, 0], n=9)
-    palm(p, (0.0315, -0.007, 0.036), (0.03, 0.082, 0.05), (0, 0.08, -1), (0.42, 1, 0))
-    # The ball of the thumb and the thumb.
-    palm(p, (0.0235, 0.012, 0.046), (0.027, 0.054, 0.027), (-0.12, 0.1, -1), (0.4, 1, 0))
-    finger(p, [(0.0225, 0.0165, 0.036), (0.0155, 0.0235, 0.013), (0.0085, 0.0262, -0.007), (0.0045, 0.0262, -0.021)], 0.0104, (0.1, 1, 0), joints=(0.55,), n=7)
-    p.tube(smooth([(0.031, -0.004, 0.06), (0.0365, -0.012, 0.084), (0.044, -0.026, 0.115), (0.052, -0.041, 0.142)], 5), [0.0235, 0.0245, 0.0235, 0.0245, 0.0255], "skin", SKIN, seg=9, soft=0.6)
-
-
-@piece
-def hand_camcorder(p):
-    """The hand between the camcorder and its strap: the palm on the grip,
-    the fingers up and over the top edge, the thumb at the back."""
-    for i, (z, r, over) in enumerate(((0.031, 0.0092, 0.022), (0.0115, 0.0096, 0.019), (-0.008, 0.0092, 0.021), (-0.0265, 0.008, 0.026))):
-        a = [(0.0605, 0.016, z + 0.004), (0.0625, 0.036, z), (0.0565, 0.0525 - i * 0.0005, z - 0.004), (0.041, 0.0575, z - 0.007), (over, 0.0545, z - 0.009)]
-        finger(p, a, r, (0, 1, 0), n=9)
-    palm(p, (0.0635, -0.008, 0.006), (0.086, 0.074, 0.026), (0, 1, -0.05), (1, 0, 0))
-    palm(p, (0.0595, -0.006, 0.039), (0.026, 0.056, 0.026), (0, 1, 0.3), (1, 0, 0.3))
-    finger(p, [(0.058, 0.002, 0.046), (0.0565, 0.019, 0.068), (0.052, 0.03, 0.087), (0.047, 0.035, 0.1)], 0.0102, (1, 0.5, 0.1), joints=(0.55,), n=7)
-    p.tube(smooth([(0.064, -0.034, 0.014), (0.068, -0.06, 0.026), (0.0745, -0.086, 0.044), (0.082, -0.108, 0.064)], 5), [0.0225, 0.0235, 0.0225, 0.0235, 0.0245], "skin", SKIN, seg=9, soft=0.6)
-
-
-@piece
-def hand_open(p):
-    """Reaching: palm down over something flat held in front (its top at
-    y = -0.008), the fingers on it and the thumb under its left side."""
-    for i, (x, r, l) in enumerate(((-0.026, 0.0092, 0.94), (-0.007, 0.0096, 1.03), (0.012, 0.0092, 0.97), (0.0295, 0.008, 0.78))):
-        f = (i - 1.2) * 0.12
-        a = [(x * 0.92, 0.0165, 0.028), (x + f * 0.012, 0.0215, 0.004), (x + f * 0.035, 0.018, -0.026 * l), (x + f * 0.05, 0.007, -0.046 * l), (x + f * 0.055, -0.0005, -0.054 * l)]
-        finger(p, a, r, (0, 0.5, -1), n=9)
-    palm(p, (0.001, 0.0125, 0.058), (0.08, 0.084, 0.027), (0, 0.1, -1), (0, 1, 0.1))
-    palm(p, (-0.026, 0.004, 0.066), (0.028, 0.058, 0.027), (-0.35, -0.1, -1), (0, 1, 0))
-    finger(p, [(-0.031, 0.002, 0.05), (-0.045, -0.011, 0.026), (-0.048, -0.024, 0.004), (-0.043, -0.034, -0.012)], 0.0102, (-1, -0.2, 0), joints=(0.55,), n=7)
-    p.tube(smooth([(0.001, 0.012, 0.086), (0.004, 0.009, 0.112), (0.008, 0.002, 0.14), (0.012, -0.006, 0.165)], 5), [0.0235, 0.0245, 0.0235, 0.0245, 0.0255], "skin", SKIN, seg=9, soft=0.6)
-
-
 @piece
 def sleeve(p):
     """The jacket's: the knitted cuff at the origin, back along +z."""
@@ -472,7 +376,7 @@ def sleeve(p):
 # --- output -----------------------------------------------------------------------------
 
 def channel(pieces, key, size, colour=None):
-    """A texture layer of a number each chart carries (metal, glow, soft)."""
+    """A texture layer of a number each chart carries (metal, glow)."""
     out = np.zeros((size, size) if colour is None else (size, size, 3), np.float32)
     for p in pieces:
         for c in p.charts:
@@ -550,10 +454,6 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     logging.disable(logging.INFO)  # (the exporter's chatter)
     ao = F.bake_ao(pieces, SIZE, a.samples)
-    # Fingers, nails and palms run into each other: without this their seams
-    # come out black.
-    soft = channel(pieces, "soft", SIZE)
-    ao = soft + (1 - soft) * ao
     for p in pieces:
         p.v = [v / BIG for v in p.v]
     made = [(p, F.add_mesh(p.name, np.array(p.v), p.faces, uvs(p, SIZE), np.array(p.n))) for p in pieces]
@@ -585,7 +485,7 @@ def main():
         ob.data.materials.append(m)
     icons(made, m).save(tex / "items.png")
     if a.preview:
-        F.preview(made, a.preview, 420, cols=4, rows=3)
+        F.preview(made, a.preview, 420, cols=3, rows=3)
     if a.blend:
         x = 0.0
         for p, ob in made:  # laid out in a row to look at

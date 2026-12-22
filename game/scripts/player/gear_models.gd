@@ -8,6 +8,8 @@ extends RefCounted
 ## plus one for the part that lights up (a child, by name).
 
 const MODELS := "res://assets/models/gear.glb"
+## The hands have their own (tools/gen_hands_3d.py), with their own texture.
+const HANDS := "res://assets/models/hands.glb"
 
 static var _pieces := {}  # name -> ArrayMesh
 static var _mats := {}
@@ -30,17 +32,18 @@ static func flat(color: Color, emission := 0.0) -> StandardMaterial3D:
 
 static func _piece(name: String) -> ArrayMesh:
 	if _pieces.is_empty():
-		var root := (load(MODELS) as PackedScene).instantiate()
-		for n in root.find_children("*", "MeshInstance3D", true, false):
-			_pieces[String(n.name)] = (n as MeshInstance3D).mesh
-		root.free()
+		for file: String in [MODELS, HANDS]:
+			var root := (load(file) as PackedScene).instantiate()
+			for n in root.find_children("*", "MeshInstance3D", true, false):
+				_pieces[String(n.name)] = (n as MeshInstance3D).mesh
+			root.free()
 	if not _pieces.has(name):
-		push_error("GearModels: no piece '%s' (run tools/gen_gear_3d.py and import)" % name)
+		push_error("GearModels: no piece '%s' (run tools/gen_gear_3d.py or gen_hands_3d.py and import)" % name)
 	return _pieces.get(name)
 
 
-## The one material of all the gear. `tint`: for the hands and the sleeve,
-## painted pale (skin and jacket of each one).
+## The one material of all the gear. `tint`: for the sleeve, painted
+## pale (the jacket of each one).
 static func gear_material(tint := Color.WHITE) -> StandardMaterial3D:
 	var cache := "gear@%s" % tint.to_html()
 	if _mats.has(cache):
@@ -64,6 +67,24 @@ static func gear_material(tint := Color.WHITE) -> StandardMaterial3D:
 		m.emission_enabled = true  # a faint glow: something there, in the dark
 		m.emission_texture = load("res://assets/textures/gear_e.png")
 		m.emission_energy_multiplier = 0.12
+	_mats[cache] = m
+	return m
+
+
+## The hands', painted pale to take the skin of each one.
+static func hand_material(skin: Color) -> StandardMaterial3D:
+	var cache := "hand@%s" % skin.to_html()
+	if _mats.has(cache):
+		return _mats[cache]
+	var m := StandardMaterial3D.new()
+	var tex := load("res://assets/textures/hands.png") as Texture2D
+	m.albedo_texture = tex
+	m.albedo_color = skin
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/textures/hands_n.png")
+	m.roughness_texture = tex
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
 	_mats[cache] = m
 	return m
 

@@ -1,7 +1,8 @@
 extends Node3D
 ## Dev: what the crew carries, lit evenly and without the tape look:
 ##   godot --path game res://scenes/dev/gear_shots.tscn -- --out <dir> [--skin 0..3]
-## gear_*.png: each thing from two sides. hands_*.png: the first-person view
+## gear_*.png: each thing from two sides. grip_*.png: each hand on what it
+## holds, close, from the player's side and round it. hands_*.png: the first-person view
 ## with the hands as they start, swapped, one empty, raising the camcorder,
 ## and the gestures (reaching for a battery and a tape, putting it in).
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 	_camera.near = 0.02
 	add_child(_camera)
 	await _pieces()
+	await _grips(who)
 	await _hands(who)
 	get_tree().quit()
 
@@ -52,6 +54,32 @@ func _pieces() -> void:
 			_camera.look_at(box.get_center())
 			await _shot("gear_%s_%d" % [key, view])
 		model.free()
+
+
+func _grips(who: int) -> void:
+	_camera.fov = 26.0
+	for item: String in ["flashlight", "camcorder", ""]:
+		var root := Node3D.new()
+		add_child(root)
+		var held := GearModels.flashlight() if item == "flashlight" else GearModels.camcorder() if item == "camcorder" else GearModels.battery()
+		root.add_child(held)
+		if item == "":
+			held.scale = Vector3.ONE * 0.75
+			held.position = ViewModel.CARRY
+		var vm := ViewModel.new()
+		vm.tint = Net.COLORS[who]
+		root.add_child(vm)
+		vm.set_hands("", item)
+		var arm: Node3D = vm._hands["right"].arm
+		arm.reparent(root, false)
+		arm.visible = true
+		vm.visible = false
+		var views := [Vector3(-0.5, 0.8, 0.75), Vector3(-1, 0.25, -0.2), Vector3(1, 0.5, 0.1), Vector3(0.2, -0.9, -0.6)]
+		for i in views.size():
+			_camera.position = Vector3(0.02, 0.0, 0.03) + (views[i] as Vector3).normalized() * 0.55
+			_camera.look_at(Vector3(0.02, 0.0, 0.03))
+			await _shot("grip_%s_%d" % [item if item != "" else "open", i])
+		root.free()
 
 
 func _hands(who: int) -> void:

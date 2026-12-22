@@ -17,12 +17,12 @@ const SKINS := [Color8(222, 168, 138), Color8(178, 124, 92), Color8(236, 184, 15
 
 ## Poses in the RIGHT hand (the left one is the mirror image): position,
 ## rotation, and where the sleeve starts and which way the forearm goes from
-## there (in the item's space, as the hands of gear.glb). Held low and close to the body,
+## there (in the item's space, as the hands of hands.glb: gen_hands_3d.py prints them). Held low and close to the body,
 ## out to the sides: they frame the view instead of covering it.
 const POSES := {
-	"camcorder": [Vector3(0.27, -0.235, -0.31), Vector3(0.18, 0.6, -0.15), Vector3(0.0735, -0.083, 0.042), Vector3(0.24, -0.62, 0.75)],
-	"flashlight": [Vector3(0.25, -0.205, -0.33), Vector3(0.06, 0.14, -0.05), Vector3(0.0445, -0.027, 0.117), Vector3(0.26, -0.46, 0.85)],
-	"": [Vector3(0.24, -0.23, -0.3), Vector3(0.1, 0.3, 0.0), Vector3(0.0085, 0.001, 0.143), Vector3(0.14, -0.24, 0.96)],
+	"camcorder": [Vector3(0.27, -0.235, -0.31), Vector3(0.18, 0.6, -0.15), Vector3(0.0713, -0.0804, 0.0803), Vector3(0.245, -0.735, 0.633)],
+	"flashlight": [Vector3(0.25, -0.205, -0.33), Vector3(0.06, 0.14, -0.05), Vector3(0.0745, -0.0156, 0.1042), Vector3(0.441, -0.401, 0.803)],
+	"": [Vector3(0.24, -0.23, -0.3), Vector3(0.1, 0.3, 0.0), Vector3(0.0041, 0.0036, 0.125), Vector3(0.121, -0.202, 0.972)],
 }
 ## What the hand brings up from the floor, in an empty hand and in a full one.
 const CARRY := Vector3(0.0, -0.034, -0.04)
@@ -87,7 +87,7 @@ func _arm() -> Node3D:
 	var arm := Node3D.new()
 	var hand := MeshInstance3D.new()
 	hand.name = "Hand"
-	hand.material_override = GearModels.gear_material(_skin())
+	hand.material_override = GearModels.hand_material(_skin())
 	arm.add_child(hand)
 	var sleeve := MeshInstance3D.new()
 	sleeve.name = "Sleeve"

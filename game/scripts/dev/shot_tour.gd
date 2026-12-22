@@ -42,6 +42,10 @@ func run_tour(main: Node, dir: String) -> void:
 		await physics_shots(main, dir)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--crew-only"):  # dev: your teammates up close
+		await crew_shots(main, dir)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--soot-only"):  # dev: just the soot
 		await soot_shots(main, dir)
 		get_tree().quit()
@@ -874,3 +878,77 @@ func physics_shots(main: Node, dir: String) -> void:
 			await get_tree().physics_frame
 			await _shot(dir, "phys_l_%02d" % (i + 1))
 		return
+
+
+## Your teammates in the corridor by torchlight: near, close, through the
+## camcorder, frightened, and what they cost (draw calls, frame time).
+##   godot --path game -- --shots <dir> --crew-only
+func crew_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	var entity: Entity = main.entity
+	var level: Level = main.run.level
+	entity.set_physics_process(false)
+	entity.visible = false
+	var line := level.find_line(6)
+	var start: Vector3i = line[0]
+	var d := Vector3(line[1].x, 0, line[1].y)
+	var side := Vector3(-d.z, 0, d.x)
+	var at := level.center(start) + d * 2.0
+	player.global_position = level.center(start)
+	player.set_view(atan2(-d.x, -d.z), 0.0)
+	await _wait(1.0)
+	var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	var crew: Array[Player] = []
+	for i in 3:
+		var p := (load("res://scenes/player.tscn") as PackedScene).instantiate() as Player
+		p.setup(20 + i, ["Marta", "Paco", "Nico"][i], Net.COLORS[i + 1], false)
+		main.world.add_child(p)
+		p.global_position = at + side * [-0.75, -0.25, 0.18][i] + d * [0.35, 0.8, 0.0][i]
+		p.net_pos = p.global_position
+		p.net_yaw = atan2(d.x, d.z)
+		p.rotation.y = p.net_yaw
+		p.net_left = "flashlight"
+		p.net_light = false
+		crew.append(p)
+	await _wait(1.0)
+	print("CREW draws without=%d with three=%d" % [draws, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+	await _shot(dir, "crew_01_near")
+	for p in crew:
+		p.disturbance = 1.0
+		p.set_process(false)
+		p.avatar.set_fear(1.0)
+	await _wait(1.0)
+	await _shot(dir, "crew_02_fear")
+	player.camcorder.force_held = true
+	await _wait(1.2)
+	await _shot(dir, "crew_03_camcorder")
+	player.camcorder.force_held = false
+	for p in crew:
+		p.set_process(true)
+	for i in 3:
+		player.global_position = crew[i].global_position - d * 1.0
+		player.set_view(atan2(-d.x, -d.z), -0.02)
+		await _wait(0.6)
+		await _shot(dir, "crew_04_close_%d" % i)
+	# Taken by something that is not there, and what is left; then your own
+	# feet, looking down.
+	player.global_position = level.center(start)
+	crew[0].visible = false
+	crew[2].visible = false
+	player.set_view(atan2(-d.x, -d.z), 0.0)
+	crew[1].alive = false
+	crew[1].avatar.play_death(at + d * 2.0)
+	await _wait(1.0)
+	await _shot(dir, "crew_05_taken")
+	await _wait(2.0)
+	var body := Corpse.new()
+	body.setup(21, Net.COLORS[2])
+	level.add_child(body)
+	body.global_position = at + Vector3.UP * 0.14
+	player.set_view(atan2(-d.x, -d.z), -0.6)
+	await _wait(0.6)
+	await _shot(dir, "crew_06_body")
+	player.set_view(atan2(-d.x, -d.z), -1.35)
+	await _wait(0.6)
+	await _shot(dir, "crew_07_own_feet")
+	print("CREW shots done")

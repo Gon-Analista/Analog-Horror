@@ -148,7 +148,7 @@ Fusión de las tres direcciones propuestas: **«Solo la cámara la ve»** + **la
   - **Menú y sala** (`scenes/menu.tscn`): nombre, jugar solo, crear sala online (código de 5 letras), unirse con el código (o con una IP para la red local), lista de jugadores con su color y «empezar» (solo el anfitrión). De fondo, el programa en una cinta gastada que a veces se estropea un instante.
   - **El anfitrión decide**: cintas, pilas, avance de la tele, despertar, capturas y final; los demás piden por RPC. La Visita persigue al jugador vivo más cercano y se congela si **cualquiera** la graba; cada uno la ve solo por su propia cámara.
   - **Captura en cooperativo**: la Visita se lanza a por ese jugador (solo él ve la cara), su cámara queda en el suelo grabando con la luz roja encendida y él pasa a ver por las cámaras de los demás (clic para cambiar). La noche acaba si escapan o si caen todos. El anfitrión reinicia con R; M vuelve al menú.
-  - **Jugadores**: cada uno tiene un cuerpo (`PlayerAvatar`) con chaqueta de trabajo de su color, vaqueros y gorro, con la linterna en la mano izquierda y la cámara en la derecha. Tiene animación procedural: camina, la cabeza sigue la mirada, sube la cámara a la cara al grabar (la luz roja parpadea) y apunta la linterna. Se ven las linternas de los demás y su nombre al estar cerca.
+  - **Jugadores**: cada uno tiene un cuerpo (`PlayerAvatar`, ver «El equipo, rehecho en Blender») con chaqueta de trabajo de su color, con la linterna en la mano izquierda y la cámara en la derecha. Tiene animación procedural: camina, la cabeza sigue la mirada, sube la cámara a la cara al grabar (la luz roja parpadea) y apunta la linterna. Se ven las linternas de los demás y su nombre al estar cerca.
   - **Primera persona** (`ViewModel`): manos con la linterna (de donde sale el haz) y la cámara; al grabar, la cámara sube hasta el ojo y la vista pasa al visor. Se balancea con los pasos y con el ratón.
 - **Pasada del 2026-10-25 (tarde):**
   - **Música** (`tools/gen_music.py`; referencias: muzak y música de cierre de emisión de Local 58, ambient triste de Gemini, sintonías infantiles de los 80, todo desde un VHS gastado). Incluye:
@@ -343,15 +343,17 @@ Fusión de las tres direcciones propuestas: **«Solo la cámara la ve»** + **la
     - **Valle inquietante:** iris humanos reales y húmedos dentro de los ojos de dibujo.
     - **Cuerpo deforme:** un hombro caído, un segundo codo doblado al revés en cada brazo, costillas de más bajo el pelo y un bracito extra plegado contra el pecho con una manita pálida.
 - **Bots de prueba (2026-10-26):** en el monitor Alt+F1, manteniendo Alt, el botón **+ BOT** añade un compañero controlado por el anfitrión (`scripts/dev/bot.gd`, `Run.spawn_bot`). Recorre la casa: la mitad de las veces va cerca de ti y la otra mitad por su cuenta, así que la Visita puede seguirlo, atraparlo o jugar con su cuerpo. Solo existe en la máquina del anfitrión (sin replicar) y no tiene cámara.
-- **El equipo, rehecho (2026-10-26):** los jugadores ya no son cubos. Son las cuatro personas que mandó Canal 9 (`tools/gen_crew.py` → `crew_heads.png`, `crew_patch.png`; `PlayerAvatar.person()` según el color):
-  - **Operador** (naranja, gorro de lana, barba de días, ojeras).
-  - **Técnica de sonido** (verde azulado, coleta, gafas redondas, cascos al cuello).
-  - **Reportero** (rojo, raya al lado, bigote, pecas).
-  - **Becario** (amarillo, gorra hacia atrás, pelo rizado, ojos grandes y nerviosos).
-  - **Cuerpo:** piezas redondeadas de pocos polígonos, chaqueta del equipo con franja reflectante, parche CANAL 9 a la espalda, batería con piloto naranja, vaqueros y botas con suela.
-  - **Cabeza:** una esfera con la cara pintada.
-  - **Expresiones:** preocupada; aterrorizada (boca abierta, sudor) si la Visita está cerca o al morir; parpadea cada pocos segundos; y mueve la boca mientras hablan por el micro (`Player.talking`, lo marca `VoiceChat`). Los cadáveres conservan la cara de terror.
-- **El equipo, más bajo y natural:** cuerpo al 90 % (`PlayerAvatar.SIZE`), ojo de la cámara a 1,5 m y colisión de 1,62 m. Torso más fino con hombros, cuello hundido en el cuello alto y la cabeza (más redonda) apoyada en él. Codos doblados en los dos brazos: la linterna se lleva delante con el codo flexionado, no con el brazo estirado.
+- **El equipo, rehecho en Blender (2026-12-22, pedido del usuario: «proporciones más humanas» y «graciosos»):** sustituye a los muñecos de esferas y cápsulas de octubre. `tools/gen_crew_3d.py` (Blender como módulo: `pip install bpy pillow scipy`) modela, hornea y pinta a los cuatro → `game/assets/models/crew_<n>.glb` y `crew_*.png`; nada está hecho a mano, se cambia en el script y se regenera. Unas 6 cabezas de alto, texturas de píxel, `PlayerAvatar.person()` según el color:
+  - **Operador** (naranja): bajo y ancho, la barriga se sale de la chaqueta, gorro minúsculo con pompón, orejas de soplillo, narizota, barba de días, medio dormido.
+  - **Técnica de sonido** (verde azulado): larguirucha, gafas enormes, cascos al cuello, coleta que bota.
+  - **Reportero** (rojo): pecho fuera y piernas de palillo, mentón, bigote, corbata, sonrisa de la tele que no sabe apagar y un **peluquín que salta y se levanta cuando se asusta**.
+  - **Becario** (amarillo): chaqueta cuatro tallas grande que le tapa las manos, aparato en los dientes, gorra hacia atrás, un calcetín rojo y otro verde, acreditación que se balancea.
+  - **Regla de tono:** la gracia está en cómo son, nunca en lo que les pasa. Con la Visita cerca los cuatro están aterrorizados de verdad (tiemblan, ojos como platos).
+  - **Caras:** formas (`talk`, `fear`, `blink`, `quirk`) sobre la malla; ojos aparte, que miran. Cada uno tiene su manía cuando está tranquilo (bostezo, ceja escéptica, sonrisa a cámara, enseñar todos los dientes). Solo presentación local.
+  - **Movimiento:** cada uno anda a su manera (`PlayerAvatar.GAIT`); al grabar la cámara va al ojo. El esqueleto tiene las articulaciones en rotación cero: se animan pivotes y se copian (`_pose_skeleton`).
+  - **Coste:** tres compañeros a la vista pasan de unas 160 llamadas de dibujo a unas 67.
+  - **Ver:** `res://scenes/dev/crew_shots.tscn -- --out <dir>` (poses y caras; `--reel` para movimiento) y `--shots <dir> --crew-only` (en la casa).
+- **Altura del equipo:** ojo de la cámara a 1,45 m (`Player.EYE_HEIGHT`) y colisión de 1,55 m; los ojos de cada personaje están entre 1,35 y 1,63 m. (2026-12-22: la cápsula de `player.tscn` estaba 10 cm alta y el jugador empezaba hundido en el suelo hasta que se agachaba.) Codos doblados: la linterna se lleva delante.
 - **Pausa centrada** en la pantalla, con las opciones debajo.
 - **Tele y red, retoques (2026-10-26):**
   - **Guantes del osito de verdad:** apuntan hacia donde va el antebrazo, el puño se traga el final de la manga y los dedos se abren hacia delante, con el pulgar hacia la cara. Al taparse los ojos, cada guante cubre un ojo, con los codos bajos y hacia fuera.
@@ -379,10 +381,6 @@ Fusión de las tres direcciones propuestas: **«Solo la cámara la ve»** + **la
 - **Animación de la Visita nueva:** caminar en 4 pasos (zancada rígida, brazos que se balancean mal) y **correr a cuatro patas** en 4 zancadas (baja, codos y rodillas abiertos, la máscara entre los hombros, sonriendo). Persigue a cuatro patas (`GALLOP_SPEED_MULT`) y huye del flash igual. Los fotogramas avanzan según la distancia recorrida. La hoja tiene 4 columnas y 9 filas; la clásica usa sus poses de siempre.
 - **Regla de la tele cambiada:** «2. El flash de la cámara la ahuyenta».
 - **Voces de la Visita** un 22 % más largas (no los gritos) y +7 dB.
-- **Jugadores cabezones:** cuerpo al 84 % y cabeza de 0,18 m de radio. Los ojos, iris, párpados, cejas, boca y gafas son piezas separadas sobre la cabeza (`PlayerAvatar._build_face`):
-  - Las cejas se arquean con el miedo, los ojos se agrandan y las pupilas se encogen.
-  - Miran a un lado y a otro y parpadean.
-  - **La boca se abre según el volumen con que hablan por el micro** (`Player.voice_level`, que calcula `VoiceChat`).
 - **Dedos del osito** más finos, con nudillo y punta.
 - **Iluminación:**
   - Cada tipo de habitación tiene su luz: ámbar en el salón, fluorescente frío que tartamudea en la cocina y el baño, rojiza tenue en los dormitorios, amarilla enfermiza en el pasillo y bombilla desnuda en el trastero.

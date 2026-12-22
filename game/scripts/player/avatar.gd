@@ -1,24 +1,32 @@
 class_name PlayerAvatar
 extends Node3D
 ## The body the other players see: one of the four people Canal 9 sent in
-## (by player colour): the camera operator (knit cap, stubble), the sound
-## technician (ponytail, glasses, headphones round the neck), the reporter
-## (side parting, moustache) and the intern (cap on backwards). A crew
-## jacket in their colour with a reflective stripe and the CANAL 9 patch, a
-## battery pack on the back, jeans, boots; flashlight in the left hand, the
-## camcorder in the right. Rounded low-poly parts with pixel textures.
-## The face (tools/gen_crew.py) is worried, terrified when the entity is
-## near, blinks, and moves its mouth while they talk on the mic.
-## Procedural animation: walk cycle, the head follows where they look, the
-## right arm lifts the camcorder to the face when they film (its red light
-## blinks), the left arm aims the light. The rig is plain pivots.
+## (by player colour), modelled in Blender (tools/gen_crew_3d.py). Grown-up
+## proportions, each one a caricature: the camera operator (a belly, a tiny
+## cap, a big nose), the sound technician (a beanpole with huge glasses),
+## the reporter (a chin, a TV smile that will not go away, a toupee) and
+## the intern (a jacket four sizes too big, braces).
+## The joke is how they are, never what happens to them: near the entity
+## the four of them are plainly terrified.
+## The body is skinned to a skeleton whose joints rest at zero rotation;
+## the animation turns plain pivots (one per bone, the gear hangs from
+## them) and copies them over. The face is shape keys (talk, fear, blink
+## and a quirk of each one's own); the eyes are apart, so they look about.
 
 ## Your own body's layer (left out of your camera).
 const SELF_LAYER := 16  # visual layer 5
 ## The local body sits this far behind the eye (metres).
 const SELF_BACK := 0.0
-## The crew are small, with big heads (Player.EYE_HEIGHT matches).
-const SIZE := 0.84
+const HAND_GRIP := 0.085  # from the wrist to what the hand holds
+
+## How each one moves. stride: leg swing; pace: steps per metre; sway: hips
+## side to side; lean: chest (+ back); neck: the head pokes forward.
+const GAIT := [
+	{"stride": 0.5, "pace": 1.05, "sway": 0.085, "lean": 0.07, "neck": 0.0, "arms": 0.7},
+	{"stride": 0.62, "pace": 0.85, "sway": 0.02, "lean": -0.1, "neck": 0.16, "arms": 0.5},
+	{"stride": 0.6, "pace": 0.95, "sway": 0.03, "lean": 0.09, "neck": 0.0, "arms": 1.15},
+	{"stride": 0.52, "pace": 1.3, "sway": 0.035, "lean": -0.05, "neck": 0.05, "arms": 0.9},
+]
 
 var tint := Color(0.85, 0.45, 0.15)
 ## Hidden while someone watches through this player's eyes (spectating).
@@ -29,27 +37,31 @@ var _self := false
 var lying := false
 ## ...its feet this far back from the body's position (into the furniture).
 var lie_back := 0.7
-## Feet to the top of the head, lying (metres).
-const LYING_LENGTH := 1.45
 ## Being taken: the death animation is playing (see play_death).
 var dying := false
 var _death_t := 0.0
 var _death_from := Vector3.ZERO
 var _death_to := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
+var _who := 0
+var _skeleton: Skeleton3D
+var _joints: Array[Node3D] = []  # one per bone, in the skeleton's order
+var _meshes := {}  # name -> MeshInstance3D (Body, Arms, Shins, Face, EyeL, EyeR, Loose)
 var _hips: Node3D
 var _chest: Node3D
 var _head: Node3D
-var _face: MeshInstance3D
-var _face_mat: StandardMaterial3D
 var _arm_r: Node3D
 var _arm_l: Node3D
 var _fore_r: Node3D
 var _fore_l: Node3D
+var _hand_r: Node3D
+var _hand_l: Node3D
 var _leg_r: Node3D
 var _leg_l: Node3D
 var _shin_r: Node3D
 var _shin_l: Node3D
+var _hip_height := 0.9
+var _neck_height := 1.3
 var _tally: MeshInstance3D
 var _cam: Node3D
 var _light: Node3D
@@ -58,98 +70,60 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	scale = Vector3.ONE * SIZE
-	var who := person()
-	var jacket := GearModels.material("jacket", tint)
-	var jeans := GearModels.material("jeans")
-	var skin := GearModels.material("skin")
-	var boots := GearModels.flat(Color(0.12, 0.09, 0.07))
-	var sole := GearModels.flat(Color(0.05, 0.04, 0.04))
-	var gloves := GearModels.flat(Color(0.18, 0.13, 0.1))
-	var stripe := GearModels.flat(Color(0.78, 0.8, 0.76), 0.15)
-	var gear := GearModels.flat(Color(0.16, 0.16, 0.17))
+	_who = person()
+	var model := (load("res://assets/models/crew_%d.glb" % _who) as PackedScene).instantiate() as Node3D
+	add_child(model)
+	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
+	for i in _skeleton.get_bone_count():
+		var up := _skeleton.get_bone_parent(i)
+		_joints.append(_pivot(self if up < 0 else _joints[up], _skeleton.get_bone_rest(i).origin))
+	_hips = _joint("Hips")
+	_chest = _joint("Chest")
+	_head = _joint("Head")
+	_arm_l = _joint("ArmL")
+	_arm_r = _joint("ArmR")
+	_fore_l = _joint("ForeL")
+	_fore_r = _joint("ForeR")
+	_hand_l = _joint("HandL")
+	_hand_r = _joint("HandR")
+	_leg_l = _joint("LegL")
+	_leg_r = _joint("LegR")
+	_shin_l = _joint("ShinL")
+	_shin_r = _joint("ShinR")
+	_hip_height = _hips.position.y
+	_neck_height = _hip_height + _chest.position.y + _head.position.y
 
-	_hips = _pivot(self, Vector3(0, 0.92, 0))
-	_leg_l = _pivot(_hips, Vector3(-0.1, 0, 0))
-	_leg_r = _pivot(_hips, Vector3(0.1, 0, 0))
-	var shins: Array[Node3D] = []
-	for leg in [_leg_l, _leg_r]:
-		_cap(leg, 0.072, 0.48, jeans, Vector3(0, -0.22, 0))
-		var shin := _pivot(leg, Vector3(0, -0.42, 0))
-		_cap(shin, 0.064, 0.44, jeans, Vector3(0, -0.2, 0))
-		_part(shin, Vector3(0.14, 0.1, 0.23), boots, Vector3(0, -0.43, -0.04))
-		_part(shin, Vector3(0.15, 0.03, 0.25), sole, Vector3(0, -0.485, -0.04))
-		shins.append(shin)
-	_shin_l = shins[0]
-	_shin_r = shins[1]
-	_cap(_hips, 0.13, 0.4, jeans, Vector3(0, 0.03, 0), Vector3(0, 0, PI / 2), Vector3(1, 1, 0.72))
-	_chest = _pivot(_hips, Vector3(0, 0.08, 0))
-	_cap(_chest, 0.175, 0.6, jacket, Vector3(0, 0.29, 0), Vector3.ZERO, Vector3(1, 1, 0.66))
-	for x: float in [-0.17, 0.17]:  # shoulders, so the arms grow out of the body
-		_ball(_chest, 0.075, jacket, Vector3(x, 0.5, 0), Vector3(1, 0.9, 1))
-	# The reflective stripe round the chest, the collar, the battery pack
-	# and the CANAL 9 patch on the back.
-	_cyl(_chest, 0.178, 0.035, stripe, Vector3(0, 0.34, 0), Vector3(1, 1, 0.67))
-	_cyl(_chest, 0.1, 0.09, GearModels.material("jacket", tint.darkened(0.25)), Vector3(0, 0.6, 0), Vector3(1, 1, 0.9))
-	_part(_chest, Vector3(0.2, 0.22, 0.08), gear, Vector3(0, 0.26, 0.15))
-	_part(_chest, Vector3(0.06, 0.04, 0.02), GearModels.flat(Color(0.9, 0.6, 0.1), 0.6), Vector3(0.06, 0.33, 0.195))
-	var patch := MeshInstance3D.new()
-	var pq := QuadMesh.new()
-	pq.size = Vector2(0.17, 0.085)
-	patch.mesh = pq
-	var pm := StandardMaterial3D.new()
-	pm.albedo_texture = load("res://assets/textures/crew_patch.png")
-	pm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	patch.material_override = pm
-	patch.position = Vector3(0, 0.47, 0.132)
-	_chest.add_child(patch)
-	_cyl(_chest, 0.042, 0.06, skin, Vector3(0, 0.64, 0))  # neck, mostly in the collar
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var part := String(mi.name)
+		_meshes[part] = mi
+		mi.material_override = _material(_who, "eyes" if part.begins_with("Eye") else "body" if part in ["Body", "Arms", "Shins"] else "head")
+		# Only the big parts cast shadows: every caster is re-drawn in each
+		# shadow pass (flashlights, nearby lamps).
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part in ["Body", "Arms", "Shins", "Face"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The head and what is on it follow the neck; the intern's card, the chest.
+	for part: String in ["Face", "EyeL", "EyeR", "Loose"]:
+		if _meshes.has(part):
+			_hang(_meshes[part], _chest if part == "Loose" and _who == 3 else _head)
+	if _meshes.has("Loose"):
+		_loose = _meshes["Loose"]
+		_loose_rest = _loose.position
+	_add_patch(model)
 
-	_head = _pivot(_chest, Vector3(0, 0.64, 0))
-	_face = MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = HEAD_R
-	ball.height = HEAD_R * 2.08
-	ball.radial_segments = 16
-	ball.rings = 8
-	_face.mesh = ball
-	_face.position = Vector3(0, HEAD_Y, 0)
-	_face_mat = StandardMaterial3D.new()
-	_face_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_face_mat.roughness = 0.9
-	_face_mat.albedo_texture = _head_texture(who, BLANK)
-	_face.material_override = _face_mat
-	_head.add_child(_face)
-	_build_face(who)
-	_headwear(who)
-
-	_arm_r = _pivot(_chest, Vector3(0.21, 0.5, 0))
-	_cap(_arm_r, 0.052, 0.34, jacket, Vector3(0, -0.15, 0))
-	_fore_r = _pivot(_arm_r, Vector3(0, -0.3, 0))
-	_cap(_fore_r, 0.047, 0.3, jacket, Vector3(0, -0.13, 0))
-	_ball(_fore_r, 0.048, gloves, Vector3(0, -0.29, 0), Vector3(1, 1.2, 1))
 	_cam = GearModels.camcorder()
-	_cam.position = Vector3(0, -0.34, -0.06)
-	_fore_r.add_child(_cam)
+	_hand_r.add_child(_cam)
 	_tally = _cam.get_node("Tally")
-
-	_arm_l = _pivot(_chest, Vector3(-0.21, 0.5, 0))
-	_cap(_arm_l, 0.052, 0.34, jacket, Vector3(0, -0.15, 0))
-	_fore_l = _pivot(_arm_l, Vector3(0, -0.3, 0))
-	_cap(_fore_l, 0.047, 0.3, jacket, Vector3(0, -0.13, 0))
-	_ball(_fore_l, 0.048, gloves, Vector3(0, -0.29, 0), Vector3(1, 1.2, 1))
 	_light = GearModels.flashlight()
-	_light.position = Vector3(0, -0.32, -0.02)
-	_fore_l.add_child(_light)
-	# Only the big parts cast shadows: every caster is re-drawn in each
-	# shadow pass (flashlights, nearby lamps), small ones are not worth it.
-	for m in GearModels.meshes(self):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if m.has_meta("big") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hand_l.add_child(_light)
+	for m in GearModels.meshes(_cam) + GearModels.meshes(_light):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_quirk_in = _rng.randf_range(4.0, 14.0)
+	_pose_arms(0.0, 0.0, 0.0, 0.0)
+	_pose_skeleton()
 
 
-## The head's centre above the neck pivot: low, sat on the collar.
-const HEAD_Y := 0.16
-const HEAD_R := 0.18
+## Feet to the top of the head, lying down with the chin up (metres).
+func lying_length() -> float:
+	return _neck_height + 0.07
 
 
 ## Which of the four this is (by the player's colour).
@@ -165,37 +139,72 @@ func person() -> int:
 	return best
 
 
-## Caps, hair and headphones by person.
-func _headwear(who: int) -> void:
-	match who:
-		0:  # knit cap, rolled up at the edge
-			var knit := GearModels.material("knit", tint.darkened(0.45))
-			var top := _ball(_head, HEAD_R * 1.05, knit, Vector3(0, HEAD_Y + HEAD_R * 0.4, 0.004), Vector3(1, 0.85, 1))
-			(top.mesh as SphereMesh).is_hemisphere = true
-			_cyl(_head, HEAD_R * 1.06, 0.05, knit, Vector3(0, HEAD_Y + HEAD_R * 0.44, 0.004))
-		1:  # ponytail, headphones round the neck
-			var hair := GearModels.flat(Color(0.07, 0.055, 0.05))
-			_cap(_head, 0.038, 0.19, hair, Vector3(0, HEAD_Y - 0.03, HEAD_R * 1.02), Vector3(0.5, 0, 0))
-			var phones := GearModels.flat(Color(0.1, 0.1, 0.11))
-			var band := MeshInstance3D.new()
-			var torus := TorusMesh.new()
-			torus.inner_radius = 0.1
-			torus.outer_radius = 0.118
-			band.mesh = torus
-			band.material_override = phones
-			band.position = Vector3(0, -0.02, 0.0)
-			_head.add_child(band)
-			for x: float in [-0.095, 0.095]:
-				_cyl(_head, 0.042, 0.032, phones, Vector3(x * 1.05, -0.02, -0.02), Vector3.ONE, Vector3(0, 0, PI / 2))
-		2:  # the side parting, a little volume of hair on top
-			var hair := GearModels.flat(Color(0.5, 0.34, 0.2))
-			var top := _ball(_head, HEAD_R * 1.03, hair, Vector3(0.006, HEAD_Y + HEAD_R * 0.44, 0.008), Vector3(1, 0.62, 1))
-			(top.mesh as SphereMesh).is_hemisphere = true
-		3:  # a cap on backwards
-			var cap := GearModels.flat(tint.darkened(0.15))
-			var top := _ball(_head, HEAD_R * 1.05, cap, Vector3(0, HEAD_Y + HEAD_R * 0.4, 0), Vector3(1, 0.78, 1))
-			(top.mesh as SphereMesh).is_hemisphere = true
-			_part(_head, Vector3(0.18, 0.014, 0.1), cap, Vector3(0, HEAD_Y + HEAD_R * 0.44, HEAD_R * 1.2))
+func _joint(bone: String) -> Node3D:
+	return _joints[_skeleton.find_bone(bone)]
+
+
+func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	parent.add_child(n)
+	return n
+
+
+## Moves a piece of the model onto a joint, staying where it is.
+func _hang(mi: Node3D, joint: Node3D) -> void:
+	var at := mi.position
+	var node := joint
+	while node != self:
+		at -= node.position
+		node = node.get_parent() as Node3D
+	mi.owner = null
+	mi.get_parent().remove_child(mi)
+	joint.add_child(mi)
+	mi.position = at
+
+
+## The CANAL 9 patch, on the battery pack.
+func _add_patch(model: Node3D) -> void:
+	var patch := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.15, 0.075)
+	patch.mesh = quad
+	patch.material_override = _material(0, "patch")
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.add_child(patch)
+	patch.position = (model.find_child("Patch", true, false) as Node3D).position
+	_hang(patch, _chest)
+	_meshes["Patch"] = patch
+
+
+static var _mats := {}
+
+
+static func _material(who: int, kind: String) -> StandardMaterial3D:
+	var key := kind if kind in ["eyes", "patch"] else "%d_%s" % [who, kind]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/textures/crew_%s.png" % key) as Texture2D
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.roughness = 0.9
+	if kind == "eyes":
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.roughness = 0.25  # wet: they catch the light
+	elif kind != "patch":
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED  # (collars and hair are single sheets)
+	if kind == "body":
+		m.normal_enabled = true
+		m.normal_texture = load("res://assets/textures/crew_%s_n.png" % key) as Texture2D
+	_mats[key] = m
+	return m
+
+
+## The skeleton takes the pose of the joints.
+func _pose_skeleton() -> void:
+	for i in _joints.size():
+		_skeleton.set_bone_pose_rotation(i, _joints[i].quaternion)
+	_skeleton.set_bone_pose_position(0, _hips.position)
 
 
 func set_has_light(on: bool) -> void:
@@ -226,6 +235,7 @@ func play_death(toward: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_update_face(delta)
+	_update_loose(delta)
 	if not dying:
 		return
 	_death_t += delta
@@ -249,6 +259,7 @@ func _process(delta: float) -> void:
 		leg.rotation.x = _rng.randf_range(-0.6, 0.9) * shake
 	_shin_l.rotation.x = -_rng.randf_range(0.0, 1.4) * shake
 	_shin_r.rotation.x = -_rng.randf_range(0.0, 1.4) * shake
+	_pose_skeleton()
 	if t > 2.6:
 		dying = false
 		visible = false
@@ -257,7 +268,8 @@ func _process(delta: float) -> void:
 ## Limp, for a body on the floor: limbs at odd angles, the head turned.
 func pose_dead(rng: RandomNumberGenerator) -> void:
 	_fear = 1.0
-	_hips.position.y = 0.92
+	_dead = true
+	_hips.position.y = _hip_height
 	_chest.rotation = Vector3(rng.randf_range(-0.2, 0.3), 0.0, rng.randf_range(-0.2, 0.2))
 	_head.rotation = Vector3(rng.randf_range(-0.6, 0.4), rng.randf_range(-1.1, 1.1), rng.randf_range(-0.5, 0.5))
 	_arm_r.rotation = Vector3(rng.randf_range(-0.5, 2.8), 0.0, rng.randf_range(-1.5, 0.3))
@@ -268,6 +280,7 @@ func pose_dead(rng: RandomNumberGenerator) -> void:
 	_leg_r.rotation.x = rng.randf_range(-0.3, 0.9)
 	_shin_l.rotation.x = -rng.randf_range(0.0, 1.2)
 	_shin_r.rotation.x = -rng.randf_range(0.0, 1.2)
+	_pose_skeleton()
 
 
 func show_body(on: bool) -> void:
@@ -285,16 +298,15 @@ func set_self_view() -> void:
 		for m in GearModels.meshes(part):
 			m.layers = SELF_LAYER
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The chest too (the eye sits right over it: from up here it would only
-	# be a big shape in the way of your legs), but its shadow stays.
-	for m in GearModels.meshes(_chest):
-		if m.layers != SELF_LAYER:
-			m.layers = SELF_LAYER
-	# And the hips and thighs: from above they were blobs over your feet.
-	for node: Node3D in [_hips, _leg_l, _leg_r]:
-		for child in node.get_children():
-			if child is GeometryInstance3D:
-				(child as GeometryInstance3D).layers = SELF_LAYER
+	var arms: MeshInstance3D = _meshes["Arms"]
+	arms.layers = SELF_LAYER
+	arms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The rest down to the knees too (the eye sits right over it: from up
+	# here it would only be a big shape over your feet), but its shadow stays.
+	for part: String in ["Body", "Patch"]:
+		(_meshes[part] as MeshInstance3D).layers = SELF_LAYER
+	if _who == 3:
+		_loose.layers = SELF_LAYER
 	position.z = SELF_BACK
 	_self = true
 
@@ -316,52 +328,100 @@ func animate(delta: float, speed: float, pitch: float, raise: float, filming: bo
 	elif rotation.x != 0.0 and not dying:
 		rotation.x = 0.0
 		position = Vector3.ZERO
+	var gait: Dictionary = GAIT[_who]
 	var walk := clampf(speed / 3.0, 0.0, 1.0)
-	_phase += delta * (4.0 + speed * 2.2) * (1.0 if walk > 0.05 else 0.0)
-	var swing := sin(_phase) * 0.55 * walk
+	var run := clampf((speed - 2.6) / 1.4, 0.0, 1.0)
+	var f := smoothstep(0.0, 1.0, _fear_shown)
+	_phase += delta * (4.0 + speed * 2.2) * float(gait.pace) * (1.0 if walk > 0.05 else 0.0)
+	var swing := sin(_phase) * float(gait.stride) * walk * (1.0 + 0.25 * run)
 	var c := smoothstep(0.0, 1.0, crouch)
 	_leg_l.rotation.x = swing * (1.0 - c * 0.5) + 1.25 * c
 	_leg_r.rotation.x = -swing * (1.0 - c * 0.5) + 1.25 * c
-	_shin_l.rotation.x = -1.85 * c - maxf(0.0, -swing) * 0.5
-	_shin_r.rotation.x = -1.85 * c - maxf(0.0, swing) * 0.5
-	_hips.position.y = lerpf(0.92, 0.48, c) - absf(cos(_phase)) * 0.03 * walk
-	_chest.rotation.x = -0.08 * walk - 0.15 * raise - 0.35 * c
-	_head.rotation.x = clampf(pitch, -0.9, 0.9) * 0.7
+	# The foot lifts as the leg comes forward.
+	_shin_l.rotation.x = -1.85 * c - maxf(0.0, cos(_phase)) * (0.55 + 0.35 * run) * walk
+	_shin_r.rotation.x = -1.85 * c - maxf(0.0, -cos(_phase)) * (0.55 + 0.35 * run) * walk
+	# Frightened, the knees knock (the intern's most of all).
+	var knock := f * (1.0 - walk) * (1.0 - c) * (0.09 if _who == 3 else 0.03)
+	var shiver := sin(_t * 31.0) * 0.35
+	_leg_l.rotation.z = knock * (1.0 + shiver)
+	_leg_r.rotation.z = -knock * (1.0 - shiver)
+	_hips.position.y = _hip_height * lerpf(1.0, 0.52, c) - absf(cos(_phase)) * 0.03 * walk
+	_hips.rotation.z = sin(_phase) * float(gait.sway) * walk
+	_hips.rotation.y = swing * 0.12
+	var breath := sin(_t * lerpf(1.6, 5.0, f)) * lerpf(0.012, 0.022, f)
+	_chest.rotation = Vector3(float(gait.lean) * (1.0 - f) - 0.08 * walk - 0.12 * run - 0.15 * raise - 0.35 * c - 0.08 * f + breath,
+			-swing * 0.2, -_hips.rotation.z * 0.8)
 	var k := smoothstep(0.0, 1.0, raise)
-	# (A positive X rotation swings an arm forward.)
-	# Right arm: swings, or lifts the camcorder up in front of the face.
-	_arm_r.rotation.x = lerpf(-swing * 0.8 + 0.1, 1.15 + pitch * 0.6, k)
-	_arm_r.rotation.z = lerpf(-0.06, -0.45, k)
-	_fore_r.rotation.x = lerpf(0.45, 1.2, k)
-	# Left arm: elbow bent, the flashlight held in front, aimed roughly
-	# where they look; it sways with the walk.
-	_arm_l.rotation.x = 0.35 + pitch * 0.45 + swing * 0.25
-	_arm_l.rotation.z = 0.12
-	_fore_l.rotation.x = 0.95 + pitch * 0.35
-	# The gear stays level, pointing where the head points.
-	_cam.rotation.x = -(_arm_r.rotation.x + _fore_r.rotation.x) + pitch * 0.7 * k
-	_light.rotation.x = -(_arm_l.rotation.x + _fore_l.rotation.x) + pitch
+	# The head looks where they look; it shakes with fear, and the sound
+	# technician's goes back and forth like a hen's.
+	var peck := sin(_phase * 2.0) * 0.07 * walk if _who == 1 else 0.0
+	_head.rotation = Vector3(clampf(pitch, -0.9, 0.9) * 0.7 - float(gait.neck) * 0.4 + peck + _nod, sin(_t * 37.0) * 0.022 * f, _tilt + sin(_t * 29.0) * 0.016 * f)
+	_pose_arms(swing * float(gait.arms), pitch, k, f)
 	_tally.visible = filming and fmod(_t, 1.0) < 0.6
 	if lying:
 		# The face up to look out, the arms stretched out in front, the
 		# chest flat.
-		_chest.rotation.x = 0.0
+		_hips.rotation = Vector3.ZERO
+		_chest.rotation = Vector3.ZERO
+		_leg_l.rotation.z = 0.0
+		_leg_r.rotation.z = 0.0
 		_head.rotation.x = 1.2 + clampf(pitch, -0.4, 0.4) * 0.5
-		for arm: Node3D in [_arm_l, _arm_r]:
-			arm.rotation.x = 1.9  # elbows by the head, hands under the chin
-		_arm_l.rotation.z = 0.35
-		_arm_r.rotation.z = -0.35
-		_fore_l.rotation.x = 1.6
-		_fore_r.rotation.x = 1.6
-		_cam.rotation.x = -(_arm_r.rotation.x + _fore_r.rotation.x) + PI / 2
-		_light.rotation.x = -(_arm_l.rotation.x + _fore_l.rotation.x) + PI / 2
+		# Elbows out to the sides on the floor, hands under the chin.
+		_reach(_arm_l, _fore_l, _hand_l, _head.position + Vector3(-0.1, 0.1, -0.07), Vector3(-1.0, 0.2, 0.0))
+		_reach(_arm_r, _fore_r, _hand_r, _head.position + Vector3(0.12, 0.1, -0.07), Vector3(1.0, 0.2, 0.0))
+		_hold(_cam, _arm_r, _fore_r, _hand_r, Basis(Vector3.RIGHT, PI / 2), Vector3(-0.07, 0.0, 0.0))
+		_hold(_light, _arm_l, _fore_l, _hand_l, Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO)
+	_pose_skeleton()
 
 
-func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
-	var n := Node3D.new()
-	n.position = pos
-	parent.add_child(n)
-	return n
+## The arms. Right: swings, or lifts the camcorder to the eye (k = 1).
+## Left: the elbow bent, the flashlight held in front, aimed roughly where
+## they look; it sways with the walk. The gear always points where the head
+## points, whatever the arm does.
+func _pose_arms(swing: float, pitch: float, k: float, f: float) -> void:
+	var level := _chest.basis.inverse()
+	var shake := Vector3(sin(_t * 33.0), sin(_t * 41.0 + 1.0), sin(_t * 27.0 + 2.0)) * 0.03 * f
+	_arm_r.rotation = Vector3(-swing * 0.8 + 0.1, 0.0, 0.06)
+	_fore_r.rotation = Vector3(0.45 + absf(swing) * 0.4, 0.0, 0.0)
+	if k > 0.0:
+		var rest := _arm_r.quaternion
+		var bent := _fore_r.rotation.x
+		# The viewfinder at the right eye, the hand on the side of the camcorder.
+		var eye := (_meshes["EyeR"] as MeshInstance3D).position
+		var grip := _head.position + _head.basis * (eye + Vector3(0.1, 0.015, -0.115))
+		_reach(_arm_r, _fore_r, _hand_r, grip, Vector3(0.75, -1.0, 0.1))
+		_arm_r.quaternion = rest.slerp(_arm_r.quaternion, k)
+		_fore_r.rotation.x = lerpf(bent, _fore_r.rotation.x, k)
+	_hold(_cam, _arm_r, _fore_r, _hand_r, level * Basis(Vector3.RIGHT, pitch * 0.7 * k), Vector3(-0.07, 0.0, 0.0))
+	_arm_l.rotation = Vector3(0.35 + pitch * 0.45 + swing * 0.25 + shake.x, 0.0, -0.1 + shake.z)
+	_fore_l.rotation = Vector3(0.95 + pitch * 0.35 + shake.y, 0.0, 0.0)
+	_hold(_light, _arm_l, _fore_l, _hand_l, level * Basis(Vector3.RIGHT, pitch), Vector3.ZERO)
+
+
+## Two-bone reach: the hand's grip to `target` (from the chest joint), the
+## elbow towards `pole`.
+func _reach(arm: Node3D, fore: Node3D, hand: Node3D, target: Vector3, pole: Vector3) -> void:
+	var to := target - arm.position
+	var a := fore.position.length()
+	var b := hand.position.length() + HAND_GRIP
+	var d := clampf(to.length(), absf(a - b) + 0.01, a + b - 0.005)
+	var dir := to.normalized()
+	var out := (pole - dir * pole.dot(dir)).normalized()
+	var angle := acos(clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0))
+	var upper := dir * cos(angle) + out * sin(angle)
+	var lower := (dir * d - upper * a).normalized()
+	var z := -(lower - upper * lower.dot(upper)).normalized()
+	arm.basis = Basis((-upper).cross(z), -upper, z)
+	fore.rotation = Vector3(upper.angle_to(lower), 0.0, 0.0)
+
+
+## The gear in the fist: turned to `aim` (in the chest's space), the wrist
+## giving half way. `side`: the gear's middle from the hand.
+func _hold(gear: Node3D, arm: Node3D, fore: Node3D, hand: Node3D, aim: Basis, side: Vector3) -> void:
+	var turn := (arm.basis * fore.basis).inverse() * aim
+	hand.quaternion = Quaternion.IDENTITY.slerp(turn.get_rotation_quaternion(), 0.45)
+	gear.basis = hand.basis.inverse() * turn
+	gear.position = Vector3(0.0, -HAND_GRIP, 0.0) + gear.basis * side
 
 
 ## 0 calm-ish (worried) .. 1 terrified.
@@ -374,24 +434,18 @@ func set_voice(level: float) -> void:
 	_voice_level = level
 
 
-# --- the face, in parts --------------------------------------------------------
-# Eyes (white, iris, closed lid), brows and mouth are separate little cards
-# on the head, so they move: the brows rise and knit with fear, the eyes
-# widen and the pupils shrink, they glance about and blink, and the mouth
-# opens with how loud they speak into the mic.
+# --- the face -------------------------------------------------------------------
+# Shape keys: "fear" (brows up, eyes like plates, the pupils small), "talk"
+# follows how loud they speak into the mic, "blink", and now and then, when
+# nothing is wrong, a "quirk": the operator yawns, the technician is not
+# convinced, the reporter smiles at a camera that is not there and the
+# intern shows every tooth he has. Only looks, made up on each machine.
 
-const BLANK := 4
-## Per person: iris, brow and lip colours (crew_heads.png has the rest).
-const LOOKS := [
-	[Color(0.27, 0.35, 0.43), Color(0.2, 0.13, 0.09), Color(0.62, 0.42, 0.36)],
-	[Color(0.24, 0.16, 0.1), Color(0.08, 0.05, 0.05), Color(0.5, 0.3, 0.24)],
-	[Color(0.33, 0.43, 0.27), Color(0.47, 0.31, 0.19), Color(0.66, 0.46, 0.4)],
-	[Color(0.19, 0.12, 0.08), Color(0.11, 0.08, 0.06), Color(0.38, 0.22, 0.18)],
-]
-const SKINS := [Color(0.84, 0.67, 0.55), Color(0.69, 0.49, 0.36), Color(0.89, 0.73, 0.63), Color(0.5, 0.35, 0.25)]
+const QUIRK_TIME := [2.6, 2.2, 1.7, 1.9]
 
 var _fear := 0.0
 var _fear_shown := 0.0
+var _dead := false
 var _voice_level := 0.0
 var _mouth_open := 0.0
 var _blink_in := 3.0
@@ -399,62 +453,17 @@ var _blink_left := 0.0
 var _look := Vector2.ZERO
 var _look_to := Vector2.ZERO
 var _look_in := 1.0
-var _eyes: Array[MeshInstance3D] = []
-var _irises: Array[MeshInstance3D] = []
-var _lids: Array[MeshInstance3D] = []
-var _brows: Array[MeshInstance3D] = []
-var _mouth: MeshInstance3D
-var _mouth_line: MeshInstance3D
-
-
-func _build_face(who: int) -> void:
-	var look: Array = LOOKS[who]
-	var big := 1.2 if who == 3 else 1.0
-	for side: float in [-1.0, 1.0]:
-		_eyes.append(_feature(_tex_eye(), 0.27 * big, 0.31 * big))
-		_irises.append(_feature(_tex_iris(look[0]), 0.16 * big, 0.16 * big))
-		_lids.append(_feature(_tex_lid(SKINS[who]), 0.29 * big, 0.33 * big))
-		_brows.append(_feature(_tex_brow(look[1]), 0.3, 0.09 if who != 1 else 0.07))
-	_mouth = _feature(_tex_mouth(look[2]), 0.34, 0.24)
-	_mouth_line = _feature(_tex_mouth_line(look[2]), 0.32, 0.1)
-	if who == 1:  # the sound technician's round glasses, over the eyes
-		var glasses := _feature(_tex_glasses(), 0.9, 0.36)
-		_place(glasses, 0.0, 0.03, 0.0, 1.035)
-	_update_face(0.0)
-
-
-## A little textured card on the head's surface, facing out.
-func _feature(tex: Texture2D, w: float, h: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(w, h) * HEAD_R
-	mi.mesh = q
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = tex
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.roughness = 0.9
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_head.add_child(mi)
-	return mi
-
-
-## Put a card at (x, y) on the face (in head radii, from its centre; +x the
-## viewer's right), turned `angle` about its own normal, at `lift` radii out.
-func _place(mi: MeshInstance3D, x: float, y: float, angle: float, lift := 1.01, scl := Vector2.ONE) -> void:
-	var dir := Vector3(-x, y, -sqrt(maxf(0.05, 1.0 - x * x - y * y))).normalized()
-	var z := dir
-	var xa := Vector3.UP.cross(z).normalized()
-	var ya := z.cross(xa)
-	var b := Basis(xa, ya, z).rotated(z, angle)
-	mi.transform = Transform3D(b.scaled_local(Vector3(scl.x, scl.y, 1.0)), Vector3(0, HEAD_Y, 0) + dir * HEAD_R * lift)
+var _quirk_in := 8.0
+var _quirk_t := -1.0
+var _tilt := 0.0
+var _nod := 0.0
 
 
 func _update_face(delta: float) -> void:
-	if _mouth == null:
-		return
+	var before := _fear_shown
 	_fear_shown = move_toward(_fear_shown, _fear, delta * 3.0)
+	if _who == 2 and before < 0.35 and _fear_shown >= 0.35:
+		_hop_speed = 1.1  # the toupee leaves without him
 	var f := smoothstep(0.0, 1.0, _fear_shown)
 	# Glances: now and then the eyes dart somewhere (quicker when afraid).
 	_look_in -= delta
@@ -465,192 +474,84 @@ func _update_face(delta: float) -> void:
 	_blink_in -= delta
 	if _blink_in <= 0.0:
 		_blink_in = _rng.randf_range(2.0, 5.5)
-		_blink_left = 0.12
+		_blink_left = 0.12 if _who != 0 else 0.3  # (the operator could fall asleep)
 	_blink_left -= delta
-	var closed := _blink_left > 0.0 and f < 0.8
-	# The mouth: what they say into the mic opens it; terror leaves it open.
-	var want := clampf(_voice_level * 2.2, 0.0, 1.0)
-	want = maxf(want, 0.55 * smoothstep(0.6, 1.0, _fear_shown))
-	_mouth_open = move_toward(_mouth_open, want, delta * 12.0)
-	var wide := 1.0 + 0.25 * f
-	for i in 2:
-		var side := -1.0 if i == 0 else 1.0
-		var ex := side * 0.33
-		_place(_eyes[i], ex, 0.04, 0.0, 1.0, Vector2(wide, wide))
-		var iris_scale := (1.0 - 0.45 * f)
-		_place(_irises[i], ex + _look.x * 0.05, 0.04 + _look.y * 0.04, 0.0, 1.012, Vector2(iris_scale, iris_scale))
-		_lids[i].visible = closed
-		_eyes[i].visible = not closed
-		_irises[i].visible = not closed
-		_place(_lids[i], ex, 0.04, 0.0, 1.016, Vector2(wide, wide))
-		# Brows: knitted up in the middle (worry), higher with fear.
-		var lift := 0.27 + 0.1 * f
-		_place(_brows[i], side * 0.32, lift, side * (0.25 + 0.2 * f), 1.02)
-	var open := _mouth_open
-	_mouth.visible = open > 0.12
-	_mouth_line.visible = not _mouth.visible
-	_place(_mouth, 0.0, -0.46 - open * 0.05, 0.0, 1.01, Vector2(0.8 + 0.25 * f + 0.15 * open, maxf(0.15, open)))
-	_place(_mouth_line, 0.0, -0.45, 0.0, 1.01)
+	# The mouth: what they say into the mic opens it.
+	_mouth_open = move_toward(_mouth_open, clampf(_voice_level * 2.2, 0.0, 1.0), delta * 12.0)
+	# The quirk: only calm and quiet.
+	var quirk := 0.0
+	if _quirk_t >= 0.0:
+		_quirk_t += delta
+		var length: float = QUIRK_TIME[_who]
+		quirk = smoothstep(0.0, 0.3, _quirk_t) * (1.0 - smoothstep(length - 0.35, length, _quirk_t))
+		if _quirk_t >= length or f > 0.3:
+			_quirk_t = -1.0
+			_quirk_in = _rng.randf_range(9.0, 24.0)
+	elif not _dead and f < 0.1:
+		_quirk_in -= delta
+		if _quirk_in <= 0.0:
+			_quirk_t = 0.0
+	quirk *= (1.0 - f) * (1.0 - _mouth_open)
+	_tilt = quirk * [0.0, 0.2, -0.12, 0.0][_who]
+	_nod = quirk * [0.28, -0.06, 0.05, 0.0][_who]
+	var closed := _blink_left > 0.0 and f < 0.8 and quirk < 0.2
+	var head: MeshInstance3D = _meshes["Face"]
+	_shape(head, "fear", f)
+	_shape(head, "talk", _mouth_open * (1.0 - 0.6 * f))
+	_shape(head, "blink", (1.0 if closed else 0.0) * (1.0 - f))
+	_shape(head, "quirk", quirk)
+	for part: String in ["EyeL", "EyeR"]:
+		var eye: MeshInstance3D = _meshes[part]
+		_shape(eye, "fear", f)
+		eye.rotation = Vector3(_look.y * 0.2, -_look.x * 0.36, 0.0) * (1.0 if not _dead else 0.0)
 
 
-static var _heads := {}
-static var _head_sheet: Image
-static var _tex := {}
+static func _shape(mi: MeshInstance3D, shape: String, value: float) -> void:
+	mi.set_blend_shape_value(mi.find_blend_shape_by_name(shape), value)
 
 
-## A person's head without the moving parts (a 128x64 cell of crew_heads.png).
-static func _head_texture(who: int, e: int) -> ImageTexture:
-	var key := who * 10 + e
-	if _heads.has(key):
-		return _heads[key]
-	if _head_sheet == null:
-		_head_sheet = (load("res://assets/textures/crew_heads.png") as Texture2D).get_image()
-	var tex := ImageTexture.create_from_image(_head_sheet.get_region(Rect2i(e * 128, who * 64, 128, 64)))
-	_heads[key] = tex
-	return tex
+# --- the piece that goes its own way ----------------------------------------------
+# The technician's ponytail and the intern's card swing behind the movement
+# (a damped spring); the reporter's toupee jumps when he is scared, stays
+# up while it lasts and comes down more or less where it was.
+
+var _loose: MeshInstance3D
+var _loose_rest := Vector3.ZERO
+var _loose_was := Vector3.ZERO
+var _loose_speed := Vector3.ZERO
+var _swing := Vector2.ZERO        # about x and z
+var _swing_speed := Vector2.ZERO
+var _hop := 0.0
+var _hop_speed := 0.0
 
 
-## Small pixel textures for the face parts, drawn once.
-static func _draw_tex(key: String, w: int, h: int, fn: Callable) -> ImageTexture:
-	if _tex.has(key):
-		return _tex[key]
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in h:
-		for x in w:
-			var c: Color = fn.call((x + 0.5) / w * 2.0 - 1.0, (y + 0.5) / h * 2.0 - 1.0)
-			if c.a > 0.0:
-				img.set_pixel(x, y, c)
-	var t := ImageTexture.create_from_image(img)
-	_tex[key] = t
-	return t
-
-
-static func _tex_eye() -> ImageTexture:
-	return _draw_tex("eye", 12, 14, func(x: float, y: float) -> Color:
-		var r := x * x + y * y
-		if r > 1.0:
-			return Color(0, 0, 0, 0)
-		if r > 0.7 or y < -0.75:
-			return Color(0.16, 0.1, 0.08)
-		return Color(0.95, 0.93, 0.88))
-
-
-static func _tex_iris(col: Color) -> ImageTexture:
-	return _draw_tex("iris%s" % col.to_html(), 8, 8, func(x: float, y: float) -> Color:
-		var r := x * x + y * y
-		if r > 1.0:
-			return Color(0, 0, 0, 0)
-		if x > -0.55 and x < -0.1 and y > -0.6 and y < -0.15:
-			return Color(1, 1, 1)
-		if r < 0.25:
-			return Color(0.03, 0.03, 0.03)
-		return col if r < 0.75 else col.darkened(0.5))
-
-
-static func _tex_lid(skin: Color) -> ImageTexture:
-	return _draw_tex("lid%s" % skin.to_html(), 12, 14, func(x: float, y: float) -> Color:
-		var r := x * x + y * y
-		if r > 1.0:
-			return Color(0, 0, 0, 0)
-		if absf(y - 0.15 - x * x * 0.3) < 0.14:
-			return Color(0.16, 0.1, 0.08)  # the closed lashes
-		return skin.darkened(0.08))
-
-
-static func _tex_brow(col: Color) -> ImageTexture:
-	return _draw_tex("brow%s" % col.to_html(), 12, 4, func(x: float, y: float) -> Color:
-		return col if absf(y) < 0.9 - absf(x) * 0.3 else Color(0, 0, 0, 0))
-
-
-static func _tex_mouth(lip: Color) -> ImageTexture:
-	return _draw_tex("mouth%s" % lip.to_html(), 12, 10, func(x: float, y: float) -> Color:
-		var r := x * x + y * y
-		if r > 1.0:
-			return Color(0, 0, 0, 0)
-		if r > 0.72:
-			return lip
-		if y < -0.45 and absf(x) < 0.6:
-			return Color(0.9, 0.87, 0.8)  # upper teeth
-		if y > 0.35:
-			return Color(0.55, 0.18, 0.2)  # tongue
-		return Color(0.16, 0.03, 0.04))
-
-
-static func _tex_mouth_line(lip: Color) -> ImageTexture:
-	return _draw_tex("mline%s" % lip.to_html(), 12, 4, func(x: float, y: float) -> Color:
-		# A tight, worried line, the corners down.
-		var yy := -0.4 + x * x * 1.3
-		return lip.darkened(0.35) if absf(y - yy) < 0.55 else Color(0, 0, 0, 0))
-
-
-static func _tex_glasses() -> ImageTexture:
-	return _draw_tex("glasses", 30, 12, func(x: float, y: float) -> Color:
-		var frame := Color(0.12, 0.1, 0.09)
-		for cx: float in [-0.5, 0.5]:
-			var d := Vector2((x - cx) / 0.42, y / 0.9).length()
-			if d > 0.78 and d < 1.0:
-				return frame
-		if absf(x) < 0.1 and absf(y + 0.1) < 0.12:
-			return frame
-		return Color(0, 0, 0, 0))
-
-
-func _cap(parent: Node3D, radius: float, height: float, m: Material, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var c := CapsuleMesh.new()
-	c.radius = radius
-	c.height = maxf(height, radius * 2.0)
-	c.radial_segments = 10
-	c.rings = 3
-	mi.mesh = c
-	mi.material_override = m
-	mi.position = pos
-	mi.rotation = rot
-	mi.scale = scl
-	if radius > 0.06:
-		mi.set_meta("big", true)
-	parent.add_child(mi)
-	return mi
-
-
-func _cyl(parent: Node3D, radius: float, height: float, m: Material, pos: Vector3, scl := Vector3.ONE, rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = radius
-	c.bottom_radius = radius
-	c.height = height
-	c.radial_segments = 12
-	mi.mesh = c
-	mi.material_override = m
-	mi.position = pos
-	mi.scale = scl
-	mi.rotation = rot
-	parent.add_child(mi)
-	return mi
-
-
-func _ball(parent: Node3D, radius: float, m: Material, pos: Vector3, scl := Vector3.ONE) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var b := SphereMesh.new()
-	b.radius = radius
-	b.height = radius * 2.0
-	b.radial_segments = 12
-	b.rings = 6
-	mi.mesh = b
-	mi.material_override = m
-	mi.position = pos
-	mi.scale = scl
-	parent.add_child(mi)
-	return mi
-
-
-func _part(parent: Node3D, size: Vector3, m: Material, pos: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	mi.mesh = b
-	mi.material_override = m
-	mi.position = pos
-	parent.add_child(mi)
-	return mi
+func _update_loose(delta: float) -> void:
+	if _loose == null or delta <= 0.0:
+		return
+	var parent := _loose.get_parent() as Node3D
+	delta = minf(delta, 0.05)
+	var at := parent.global_transform * _loose_rest
+	var speed := (at - _loose_was) / delta
+	if at.distance_to(_loose_was) > 1.0:  # placed somewhere else
+		speed = Vector3.ZERO
+		_loose_speed = Vector3.ZERO
+	_loose_was = at
+	var push := parent.global_basis.inverse() * (speed - _loose_speed)
+	_loose_speed = speed
+	_swing_speed += Vector2(push.z, -push.x) * (3.0 if _who != 2 else 0.8)
+	_swing_speed += (-_swing * 90.0 - _swing_speed * 7.0) * delta
+	_swing = (_swing + _swing_speed * delta).clampf(-0.9, 0.9)
+	var turn := Vector3(_swing.x, 0.0, _swing.y)
+	if _who == 3:
+		turn.x = maxf(turn.x, -0.05)  # (never into the chest)
+	elif _who == 2:
+		_hop_speed -= 6.0 * delta
+		_hop = maxf(0.0, _hop + _hop_speed * delta)
+		if _hop == 0.0:
+			_hop_speed = 0.0
+		var f := smoothstep(0.2, 1.0, _fear_shown)
+		# Hinged at the back, like a lid.
+		turn += Vector3(0.38 * f + _hop * 1.5, 0.0, 0.1 * f + (0.35 if _dead else 0.0))
+	var pivot := Vector3(0.0, 0.0, 0.1) if _who == 2 else Vector3.ZERO
+	var b := Basis.from_euler(turn)
+	_loose.transform = Transform3D(b, _loose_rest + pivot - b * pivot + Vector3.UP * _hop)

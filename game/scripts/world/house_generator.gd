@@ -671,6 +671,17 @@ static func _furnish_bathroom(L: HouseLayout, room: int, rng: RandomNumberGenera
 		var cells := _side(r, side)
 		if cells.size() >= 3 and _try_place(L, room, [cells[cells.size() / 2]], "k"):
 			break
+	_add_toilet(L, room)
+
+
+## A toilet against a wall, wherever it fits first. By the walls' middle
+## cells, never in front of a window.
+static func _add_toilet(L: HouseLayout, room: int) -> void:
+	for side in 4:
+		var cells := _side(L.rooms[room], side)
+		for c in cells:
+			if L.char_at(c - _inward(side)) == "#" and _try_place(L, room, [c], "o"):
+				return
 
 
 static func _sides_shuffled(rng: RandomNumberGenerator) -> Array:

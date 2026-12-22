@@ -196,6 +196,7 @@ static func _furnish(L: HouseLayout, room: int, rng: RandomNumberGenerator) -> v
 			for side in HouseGenerator._sides_shuffled(rng):
 				if HouseGenerator._wall_run(L, room, side, "k", 1, 2, rng):
 					break
+			HouseGenerator._add_toilet(L, room)
 		"storage":
 			HouseGenerator._boxes(L, room, rng, rng.randi_range(2, 4))
 			for side in HouseGenerator._sides_shuffled(rng):

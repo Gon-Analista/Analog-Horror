@@ -106,6 +106,11 @@ var _bump_body: StaticBody3D
 var _loose := false
 const LOOSE := "~loose"
 var _boards_body: StaticBody3D
+## The furniture modelled in Blender, and who places it.
+var _kit := FurnitureKit.new()
+var _furnishing: Furnishing
+## Wall faces with a picture on them: [cell in front, direction to the wall].
+var _dressed := {}
 ## Loose things on the floor (house only): rigid bodies kicked about.
 var clutter: Clutter
 
@@ -131,12 +136,15 @@ func build(p_layout: HouseLayout, decor_seed := 14) -> void:
 				_build_cell(Vector3i(x, f, z))
 	for s in layout.stairs:
 		_build_stairs(s)
+	_furnishing = Furnishing.new(self, _kit, decor_seed)
 	_build_furniture()
 	_build_decor()
+	_furnishing.dress_rooms()
 	if is_station():
 		_build_set()
 	else:
 		_build_facade()
+	_kit.commit(self)
 	_commit()
 	if not is_station():
 		_build_outside()
@@ -761,8 +769,12 @@ func _commit() -> void:
 	for i in arch.get_surface_count():
 		if not arch.surface_get_name(i).ends_with(LOOSE):
 			solid.append_from(arch, i, Transform3D.IDENTITY)
+	var faces := solid.commit().get_faces()
+	faces.append_array(_kit.solid)
+	var trimesh := ConcavePolygonShape3D.new()
+	trimesh.set_faces(faces)
 	var shape := CollisionShape3D.new()
-	shape.shape = solid.commit().create_trimesh_shape()
+	shape.shape = trimesh
 	body.add_child(shape)
 	add_child(body)
 
@@ -821,176 +833,40 @@ func _build_furniture() -> void:
 
 
 func _furniture_piece(ch: String, r: Rect2i, f: int) -> void:
-	var m := 0.04
-	var base := f * FLOOR_H
-	var x0 := r.position.x * CELL + m
-	var z0 := r.position.y * CELL + m
-	var x1 := r.end.x * CELL - m
-	var z1 := r.end.y * CELL - m
-	var cx := (x0 + x1) * 0.5
-	var cz := (z0 + z1) * 0.5
-	var sx := x1 - x0
-	var sz := z1 - z0
-	var height := 0.9
-	var up := Vector3.UP * base
-	match ch:
-		"s":
-			_sofa(r, cx, cz, sx, sz, x0, z0, x1, z1, up)
-		"b":
-			var head := _bed_head(r, f)
-			height = 0.55
-			# On legs, with a dark gap underneath: room to crawl in.
-			_box("wood_dark", Vector3(cx, 0.3, cz) + up, Vector3(sx, 0.12, sz), true)
-			for lx: float in [x0 + 0.05, x1 - 0.05]:
-				for lz: float in [z0 + 0.05, z1 - 0.05]:
-					_box("wood_dark", Vector3(lx, 0.12, lz) + up, Vector3(0.07, 0.24, 0.07))
-			_box("linen", Vector3(cx, 0.4, cz) + up, Vector3(sx - 0.06, 0.08, sz - 0.06))  # the mattress
-			# The blanket, hanging over the sides, folded back at the head.
-			# (It stops short of the footboard, and every piece differs a little
-			# in size from its neighbours: faces that coincide flicker.)
-			var length := sz if head.y != 0 else sx
-			var to_head := Vector3(head.x, 0, head.y)
-			var cover := length * 0.8 - 0.1
-			var blanket_c := _edge(cx, cz, sx, sz, -head, cover, 0.46) + to_head * 0.1
-			_box("bed", blanket_c + up, _edge_size(sx + 0.03, sz + 0.03, -head, cover, 0.07))
-			_box("bed", blanket_c + Vector3(0, -0.1, 0) + up, _edge_size(sx + 0.05, sz + 0.05, -head, cover - 0.01, 0.13), true)
-			# Pillows (two on a double bed), the headboard and a low footboard.
-			var across := Vector2i(absi(head.y), absi(head.x))
-			var wide := sx if head.y != 0 else sz
-			var pillows := 2 if wide > 1.4 else 1
-			for k in pillows:
-				var off := (k - (pillows - 1) * 0.5) * wide / pillows
-				var pc := _edge(cx, cz, sx, sz, head, 0.36, 0.5) + Vector3(across.x, 0, across.y) * off
-				_box("linen", pc + up, _edge_size(wide / pillows - 0.12 if across.x != 0 else 0.3, wide / pillows - 0.12 if across.y != 0 else 0.3, head, 0.3, 0.11))
-			# Head and foot boards a touch proud of the frame (not flush with it).
-			_box("wood_dark", _edge(cx, cz, sx + 0.02, sz + 0.02, head, 0.08, 0.5) + up, _edge_size(sx + 0.02, sz + 0.02, head, 0.08, 1.0))
-			_box("wood_trim", _edge(cx, cz, sx + 0.04, sz + 0.04, head, 0.1, 1.02) + up, _edge_size(sx + 0.04, sz + 0.04, head, 0.1, 0.05))
-			_box("wood_dark", _edge(cx, cz, sx + 0.02, sz + 0.02, -head, 0.06, 0.32) + up, _edge_size(sx + 0.02, sz + 0.02, -head, 0.06, 0.64))
-		"t":
-			height = 0.78
-			_box("wood_dark", Vector3(cx, 0.75, cz) + up, Vector3(sx, 0.06, sz), true)
-			_box("wood_trim", Vector3(cx, 0.785, cz) + up, Vector3(sx - 0.02, 0.01, sz - 0.02))  # the worn top
-			for lx: float in [x0 + 0.08, x1 - 0.08]:
-				for lz: float in [z0 + 0.08, z1 - 0.08]:
-					_box("wood_dark", Vector3(lx, 0.36, lz) + up, Vector3(0.07, 0.72, 0.07))
-			# The apron under the top, between the legs.
-			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				_box("wood_dark", _edge(cx, cz, sx - 0.16, sz - 0.16, d, 0.03, 0.66) + up, _edge_size(sx - 0.16, sz - 0.16, d, 0.03, 0.1))
-		"k" when is_station() and _room_type(r, f) == "control":
-			height = 0.95
-			_console(r, f, cx, cz, sx, sz, up)
-		"k":
-			height = 0.92
-			var front := -_against_wall(r, f)
-			_box("wood_dark", Vector3(cx, 0.47, cz) + up, Vector3(sx - 0.04, 0.78, sz - 0.04))
-			_box("plastic", Vector3(cx, 0.04, cz) + up - Vector3(front.x, 0, front.y) * 0.05, Vector3(sx - 0.14, 0.08, sz - 0.14))  # toe kick
-			_box("counter", Vector3(cx, 0.89, cz) + up, Vector3(sx + 0.03, 0.06, sz + 0.03))
-			_cabinet_doors(r, front, cx, cz, sx, sz, 0.12, 0.8, up, true)
-			if is_station() and _room_type(r, f) == "dressing":
-				_make_up_mirror(r, f, cx, cz, sx, sz, up)
-		"w" when is_station():
-			height = 1.9
-			_lockers(r, f, cx, cz, sx, sz, up)
-		"w":
-			height = 2.0
-			var front := -_against_wall(r, f)
-			_box("wood_dark", Vector3(cx, 1.03, cz) + up, Vector3(sx, 1.94, sz))
-			_box("plastic", Vector3(cx, 0.04, cz) + up, Vector3(sx - 0.06, 0.08, sz - 0.06))  # plinth
-			_box("wood_trim", Vector3(cx, 2.02, cz) + up, Vector3(sx + 0.04, 0.05, sz + 0.04))
-			_box("wood_trim", Vector3(cx, 2.06, cz) + up, Vector3(sx + 0.07, 0.03, sz + 0.07))  # the crown
-			_cabinet_doors(r, front, cx, cz, sx, sz, 0.12, 1.96, up, false)
-		"V":
-			height = TV_STAND_HEIGHT
-			var front := -_against_wall(r, f)
-			_box("wood_dark", Vector3(cx, TV_STAND_HEIGHT - 0.03, cz) + up, Vector3(sx, 0.06, sz))
-			_box("wood_dark", Vector3(cx, 0.03, cz) + up, Vector3(sx, 0.06, sz))
-			for k: int in [-1, 1]:  # the sides
-				var side := Vector2i(-front.y, front.x) * k
-				_box("wood_dark", _edge(cx, cz, sx, sz, side, 0.05, TV_STAND_HEIGHT * 0.5) + up, _edge_size(sx, sz, side, 0.05, TV_STAND_HEIGHT))
-			_box("wood_dark", _edge(cx, cz, sx, sz, -front, 0.03, TV_STAND_HEIGHT * 0.5) + up, _edge_size(sx, sz, -front, 0.03, TV_STAND_HEIGHT))
-			# A VCR on the shelf, its clock blinking 12:00 in the dark.
-			var vcr := Vector3(cx, 0.1, cz) + Vector3(front.x, 0, front.y) * 0.03
-			_box("plastic", vcr + up, Vector3(0.36 if front.y != 0 else 0.26, 0.08, 0.26 if front.y != 0 else 0.36))
-			var led := OmniLight3D.new()
-			led.light_color = Color(0.3, 1.0, 0.5)
-			led.light_energy = 0.08
-			led.omni_range = 0.35
-			led.position = vcr + up + Vector3(front.x, 0, front.y) * 0.16
-			add_child(led)
-		"c":
-			# One stack of boxes per cell (side by side they stay apart).
-			height = 0.5
-			for c in _cells_of(r, f):
-				var bx := center(c).x
-				var bz := center(c).z
-				var ox := _decor.randf_range(-0.12, 0.12)
-				var oz := _decor.randf_range(-0.12, 0.12)
-				_box("cardboard", Vector3(bx + ox, 0.25, bz + oz) + up, Vector3(0.62, 0.5, 0.5))
-				_box("paper", Vector3(bx + ox, 0.503, bz + oz) + up, Vector3(0.62, 0.006, 0.08))  # tape across the flaps
-				if _decor.randf() < 0.6:
-					_box("cardboard", Vector3(bx - ox, 0.68, bz - oz) + up, Vector3(0.42, 0.36, 0.38))
-					_box("paper", Vector3(bx - ox, 0.863, bz - oz) + up, Vector3(0.06, 0.006, 0.38))
-					height = 0.86
-		"h":
-			height = 2.0
-			_bookcase(r, f, cx, cz, sx, sz, up)
-		"q":
-			height = 1.5
-			for c in _cells_of(r, f):
-				_studio_camera(c)
-		"a":
-			height = 0.62
-			_bath(r, f, cx, cz, sx, sz, x0, z0, x1, z1, up)
-		"m":
-			# A fridge in the kitchen, a washing machine anywhere else.
-			var fridge := _room_type(r, f) in ["kitchen", "breakroom"]
-			if is_station() and not fridge:
-				height = 1.9
-				for c in _cells_of(r, f):
-					_rack(center(c), Vector3(-_against_wall(r, f).x, 0, -_against_wall(r, f).y))
-				_add_furniture_box(cx, cz, sx, sz, height, base)
-				return
-			height = 1.75 if fridge else 0.88
-			var front := -_against_wall(r, f)
-			for c in _cells_of(r, f):
-				_appliance(center(c), Vector3(front.x, 0, front.y), fridge)  # (center() is at its floor)
-		"n":
-			# The show's bear in the playroom; dress forms anywhere else.
-			if is_station():
-				# The costumes of the show, hung in the wardrobe.
-				height = 1.95
-				for c in _cells_of(r, f):
-					_costume(c)
-				_add_furniture_box(cx, cz, sx * 0.7, sz * 0.7, height, base)
-				return
-			var bear := layout.room_type_at(Vector3i(r.position.x, f, r.position.y)) == "playroom"
-			height = 0.98 if bear else 1.62
+	if _furnishing.furnish(ch, r, f):
+		return
+	# The figures: the show's bear in the playroom, its costumes hung in
+	# the station's wardrobe.
+	for c in cells_of(r, f):
+		if is_station():
+			_costume(c)
+			_collide(_furniture_body, center(c) + Vector3.UP * 0.975, Vector3(0.64, 1.95, 0.64))
+		else:
 			# (Loose: not in the collision mesh. Nothing to hide behind,
 			# nothing that stops a flash.)
 			_loose = true
-			for c in _cells_of(r, f):
-				if bear:
-					_bear(center(c), _toward_middle(c))
-				else:
-					_dress_form(center(c))
+			_bear(center(c), _toward_middle(c))
 			_loose = false
-	# Bodies bump into the whole footprint (its own layer); a look, the
-	# camera or the flash is stopped only by the furniture as drawn (the
-	# house's collision mesh): under a table, between a bed's legs, past a
-	# railing. (Each piece's box used to be solid to looks too: players
-	# found a dress form, mostly air, stopping a flash.)
-	var full := Vector3(sx, height, sz)
-	var at := Vector3(cx, base + height * 0.5, cz)
-	if ch in ["n", "c", "m"]:
-		# One by one, as big as they are drawn (a dress form is no wider
-		# than its shoulders, a box than itself), not the whole cell.
-		var w: float = {"n": 0.5, "c": 0.66, "m": 0.74}[ch]
-		for c in _cells_of(r, f):
-			_collide(_bump_body, center(c) + Vector3.UP * height * 0.5, Vector3(w, height, w))
-	else:
-		_collide(_bump_body, at, full)
-	if ch in ["b", "t", "w"]:
-		_add_hide_spot(ch, r, f, at, full)
+			add_bump(center(c) + Vector3.UP * 0.49, Vector3(0.5, 0.98, 0.5))
+
+
+## Bodies bump into the whole footprint of a piece (its own layer); a look,
+## the camera or the flash is stopped only by the furniture as drawn (the
+## house's collision mesh): under a table, between a bed's legs. (Each
+## piece's box used to be solid to looks too: players found a dress form,
+## mostly air, stopping a flash.)
+func add_bump(at: Vector3, size: Vector3) -> void:
+	_collide(_bump_body, at, size)
+
+
+## The VCR's clock, blinking 12:00 in the dark under the television.
+func add_vcr_light(at: Vector3) -> void:
+	var led := OmniLight3D.new()
+	led.light_color = Color(0.3, 1.0, 0.5)
+	led.light_energy = 0.08
+	led.omni_range = 0.35
+	led.position = at
+	add_child(led)
 
 
 func _collide(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
@@ -1002,7 +878,7 @@ func _collide(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	body.add_child(shape)
 
 
-func _cells_of(r: Rect2i, f: int) -> Array[Vector3i]:
+func cells_of(r: Rect2i, f: int) -> Array[Vector3i]:
 	var out: Array[Vector3i] = []
 	for z in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
@@ -1020,89 +896,6 @@ func _toward_middle(c: Vector3i) -> Vector3:
 	if absf(to.x) > absf(to.y):
 		return Vector3(signf(to.x), 0, 0)
 	return Vector3(0, 0, signf(to.y) if to.y != 0.0 else 1.0)
-
-
-## A bookcase: end panels, a back against the wall (books on both faces if
-## it stands free, a spine down the middle), shelves a third of a metre
-## apart (the rows of the books texture) and the books.
-func _bookcase(r: Rect2i, f: int, cx: float, cz: float, sx: float, sz: float, up: Vector3) -> void:
-	var wall := _wall_side(r, f)
-	var faces: Array[Vector2i] = []
-	if wall != Vector2i.ZERO:
-		faces = [-wall]
-	elif sx >= sz:
-		faces = [Vector2i(0, 1), Vector2i(0, -1)]
-	else:
-		faces = [Vector2i(1, 0), Vector2i(-1, 0)]
-	var along_x := faces[0].y != 0
-	var ends: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0)]
-	if not along_x:
-		ends = [Vector2i(0, 1), Vector2i(0, -1)]
-	# The station's are steel shelving; tapes in the archive and the store.
-	var frame := "metal" if is_station() else "wood_dark"
-	var books := "books"
-	if is_station() and _room_type(r, f) in ["archive", "storage"]:
-		books = "tapes_shelf"
-	for e in ends:
-		_box(frame, _edge(cx, cz, sx, sz, e, 0.04, 1.0) + up, _edge_size(sx, sz, e, 0.04, 2.0))
-	_box("metal" if is_station() else "wood_trim", Vector3(cx, 2.01, cz) + up, Vector3(sx + 0.03, 0.03, sz + 0.03))
-	if wall != Vector2i.ZERO:
-		_box(frame, _edge(cx, cz, sx, sz, wall, 0.03, 1.0) + up, _edge_size(sx, sz, wall, 0.03, 2.0))
-	else:
-		_box(frame, Vector3(cx, 1.0, cz) + up, Vector3(0.03, 2.0, sz - 0.08) if not along_x else Vector3(sx - 0.08, 2.0, 0.03))
-	var inner_x := sx - 0.09 if along_x else sx
-	var inner_z := sz if along_x else sz - 0.09
-	for k in 7:  # the bottom, five shelves, under the top
-		var y := 0.04 if k == 0 else k / 3.0
-		if k == 6:
-			y = 1.97
-		_box(frame, Vector3(cx, y, cz) + up, Vector3(inner_x, 0.025, inner_z))
-	var depth := (sz if along_x else sx) * (0.4 if faces.size() == 2 else 0.75)
-	for face in faces:
-		# Set back a little from the front edge of the shelves.
-		var book := _edge(cx, cz, inner_x, inner_z - 0.04 if along_x else inner_z, face, depth, 1.0) if along_x \
-				else _edge(cx, cz, inner_x - 0.04, inner_z, face, depth, 1.0)
-		_box(books, book + up, _edge_size(inner_x, inner_z, face, depth, 1.9))
-
-
-## A clawfoot bath: an enamel shell on brass feet, a skin of grey water
-## left standing in it, the taps at the end against the wall.
-func _bath(r: Rect2i, f: int, cx: float, cz: float, sx: float, sz: float, x0: float, z0: float, x1: float, z1: float, up: Vector3) -> void:
-	var head := _bed_head(r, f)
-	_box("enamel", Vector3(cx, 0.15, cz) + up, Vector3(sx - 0.06, 0.06, sz - 0.06), true)
-	for d in DIRS:
-		# (Each side a touch different in height and the ends a touch short:
-		# coinciding faces flicker.)
-		var h := 0.48 if d.x != 0 else 0.49
-		var ex := sx - (0.004 if d.y != 0 else 0.0)
-		var ez := sz - (0.004 if d.x != 0 else 0.0)
-		_box("enamel", _edge(cx, cz, ex, ez, d, 0.07, 0.12 + h * 0.5) + up, _edge_size(ex, ez, d, 0.07, h))
-	_box("plastic", Vector3(cx, 0.3, cz) + up, Vector3(sx - 0.14, 0.02, sz - 0.14))  # the water
-	for lx: float in [x0 + 0.14, x1 - 0.14]:
-		for lz: float in [z0 + 0.14, z1 - 0.14]:
-			_box("brass", Vector3(lx, 0.06, lz) + up, Vector3(0.07, 0.12, 0.07))
-	var taps := _edge(cx, cz, sx, sz, head, 0.12, 0.7)
-	_box("brass", taps + up, Vector3(0.05, 0.14, 0.05))
-	_box("brass", taps + Vector3(-head.x, 0, -head.y) * 0.05 + Vector3(0, 0.06, 0) + up, Vector3(0.04, 0.03, 0.04) + Vector3(absf(head.x), 0, absf(head.y)) * 0.08)
-
-
-## A 1980s fridge (two doors, a long handle) or a front-loading washer (the
-## round window, the dial), white enamel gone yellow, facing `front`.
-func _appliance(c: Vector3, front: Vector3, fridge: bool) -> void:
-	var s := 0.7
-	var h := 1.75 if fridge else 0.86
-	var along := Vector3(absf(front.z), 0, absf(front.x))
-	_box("enamel", c + Vector3(0, h * 0.5, 0), Vector3(s, h, s))
-	var face := c + front * (s * 0.5 + 0.006)
-	if fridge:
-		_box("plastic", face + Vector3.UP * 1.22, _sized(along, s - 0.04, 0.012, 0.02))  # between the doors
-		_box("plastic", face + front * 0.02 + along * (s * 0.5 - 0.09) + Vector3.UP * 1.48, _sized(along, 0.035, 0.03, 0.34))
-		_box("plastic", face + front * 0.02 + along * (s * 0.5 - 0.09) + Vector3.UP * 0.86, _sized(along, 0.035, 0.03, 0.5))
-	else:
-		_box("plastic", face + Vector3.UP * 0.42, _sized(along, 0.38, 0.012, 0.38))  # the window, dark
-		_box("enamel", face + front * 0.008 + Vector3.UP * 0.42, _sized(along, 0.2, 0.01, 0.2))  # its ring of light glass
-		_box("plastic", face + Vector3.UP * 0.78, _sized(along, s - 0.06, 0.012, 0.1))  # the control strip
-		_box("brass", face + front * 0.015 + along * 0.2 + Vector3.UP * 0.78, _sized(along, 0.06, 0.02, 0.06))  # the dial
 
 
 ## Vecinito as a big plush toy, the show's bear, slumped where a child left
@@ -1128,75 +921,6 @@ func _bear(c: Vector3, face: Vector3) -> void:
 		_box("linen", head + face * 0.183 - side * (0.09 + k * 0.015) + Vector3.UP * (0.03 - k * 0.025), _sized(side, 0.008, 0.008, 0.05))
 
 
-## A tailor's dress form on a tripod: hips, waist, bust and shoulders in
-## stained linen, a wooden knob for a neck. In the dark, in the viewfinder,
-## somebody standing there.
-func _dress_form(c: Vector3) -> void:
-	var turn := _decor.randf() < 0.5
-	var side := Vector3(1, 0, 0) if turn else Vector3(0, 0, 1)
-	var other := Vector3(side.z, 0, side.x)
-	_box("wood_dark", c + Vector3.UP * 0.02, _sized(side, 0.52, 0.05, 0.03))
-	_box("wood_dark", c + Vector3.UP * 0.021, _sized(other, 0.52, 0.05, 0.031))
-	_box("wood_dark", c + Vector3.UP * 0.5, Vector3(0.035, 0.96, 0.035))
-	_box("dressform", c + Vector3.UP * 1.04, _sized(side, 0.34, 0.24, 0.2))   # the hips
-	_box("dressform", c + Vector3.UP * 1.2, _sized(side, 0.26, 0.18, 0.13))   # the waist
-	_box("dressform", c + Vector3.UP * 1.38, _sized(side, 0.36, 0.25, 0.23))  # the bust
-	_box("dressform", c + Vector3.UP * 1.53, _sized(side, 0.42, 0.18, 0.07))  # the shoulders
-	_box("wood_trim", c + Vector3.UP * 1.61, Vector3(0.08, 0.09, 0.08))   # the neck
-
-
-## A sofa: wooden feet, the frame, seat cushions side by side, back
-## cushions against the back, the armrests.
-func _sofa(r: Rect2i, cx: float, cz: float, sx: float, sz: float, x0: float, z0: float, x1: float, z1: float, up: Vector3) -> void:
-	var back := _away_from_tv(r)
-	var side := Vector2i(-back.y, back.x)
-	for lx: float in [x0 + 0.07, x1 - 0.07]:
-		for lz: float in [z0 + 0.07, z1 - 0.07]:
-			_box("wood_dark", Vector3(lx, 0.04, lz) + up, Vector3(0.06, 0.08, 0.06))
-	_box("sofa", Vector3(cx, 0.17, cz) + up, Vector3(sx, 0.18, sz))
-	_box("sofa", _edge(cx, cz, sx, sz, back, 0.2, 0.47) + up, _edge_size(sx, sz, back, 0.2, 0.78))
-	for k: int in [-1, 1]:
-		_box("sofa", _edge(cx, cz, sx, sz, side * k, 0.14, 0.33) + up, _edge_size(sx, sz, side * k, 0.14, 0.5))
-	var length := sx if side.x != 0 else sz
-	var depth := sz if back.y != 0 else sx
-	var inner := length - 0.28
-	var n := clampi(roundi(inner / 0.6), 1, 3)
-	var along := Vector3(absf(side.x), 0, absf(side.y))
-	var to_back := Vector3(back.x, 0, back.y)
-	for k in n:
-		var off := -inner * 0.5 + (k + 0.5) * inner / n
-		var l := inner / n - 0.025
-		var seat := Vector3(cx, 0.32, cz) + along * off - to_back * 0.1
-		_box("sofa", seat + up, _sized(along, l, depth - 0.24, 0.12))
-		var rest := Vector3(cx, 0.55, cz) + along * off + to_back * (depth * 0.5 - 0.27)
-		_box("sofa", rest + up, _sized(along, l, 0.14, 0.34))
-
-
-## Cabinet doors on the front of a counter or a wardrobe: panels standing
-## a little proud, with a gap between them and a brass handle each.
-func _cabinet_doors(r: Rect2i, front: Vector2i, cx: float, cz: float, sx: float, sz: float, y0: float, y1: float, up: Vector3, knobs: bool) -> void:
-	var width := sx if front.y != 0 else sz
-	var n := maxi(1, roundi(width / 0.5))
-	var along := Vector3(absf(front.y), 0, absf(front.x))
-	var out := Vector3(front.x, 0, front.y)
-	var face := Vector3(cx, (y0 + y1) * 0.5, cz) + out * ((sz if front.y != 0 else sx) * 0.5 + 0.006)
-	var door_w := width / n
-	for k in n:
-		var off := -width * 0.5 + (k + 0.5) * door_w
-		var c := face + along * off
-		var s := _sized(along, door_w - 0.03, 0.012, y1 - y0 - 0.03)
-		_box("wood_trim", c + up, s)
-		var hinge_left := k % 2 == 0
-		var handle_off := (door_w * 0.5 - 0.06) * (1.0 if hinge_left else -1.0)
-		var handle := c + along * handle_off + out * 0.012
-		if knobs:
-			handle.y = y1 - 0.12
-			_box("brass", handle + up, _sized(along, 0.03, 0.02, 0.03))
-		else:
-			handle.y = (y0 + y1) * 0.5 + 0.1
-			_box("brass", handle + up, _sized(along, 0.015, 0.02, 0.18))
-
-
 ## A box size given its length along `along` (an x or z unit vector).
 func _sized(along: Vector3, l: float, d: float, h: float) -> Vector3:
 	return Vector3(l, h, d) if along.x > 0.5 else Vector3(d, h, l)
@@ -1204,7 +928,7 @@ func _sized(along: Vector3, l: float, d: float, h: float) -> Vector3:
 
 ## You crawl in from the free cell next to it nearest the middle of the
 ## room (not the bed's head, not a doorway).
-func _add_hide_spot(ch: String, r: Rect2i, f: int, centre: Vector3, size: Vector3) -> void:
+func add_hide_spot(ch: String, r: Rect2i, f: int, centre: Vector3, size: Vector3) -> HideSpot:
 	var best := Vector3i(-1, -1, -1)
 	var best_dir := Vector2i.ZERO
 	var best_score := INF
@@ -1225,13 +949,14 @@ func _add_hide_spot(ch: String, r: Rect2i, f: int, centre: Vector3, size: Vector
 					best = n
 					best_dir = d
 	if best.x < 0:
-		return
+		return null
 	var spot := HideSpot.new()
 	spot.name = "Hide%d" % hide_spots.size()
 	var kind := HideSpot.Kind.BED if ch == "b" else (HideSpot.Kind.TABLE if ch == "t" else HideSpot.Kind.WARDROBE)
 	spot.setup(kind, centre, size, best, Vector3(best_dir.x, 0, best_dir.y))
 	add_child(spot)
 	hide_spots.append(spot)
+	return spot
 
 
 ## The hiding place whose access cell is `c` (the entity looks in from there).
@@ -1243,20 +968,11 @@ func hide_spots_at(c: Vector3i) -> Array[HideSpot]:
 	return out
 
 
-## Centre of a slab of `thick` metres along side `d` of a footprint.
-func _edge(cx: float, cz: float, sx: float, sz: float, d: Vector2i, thick: float, y: float) -> Vector3:
-	return Vector3(cx + d.x * (sx - thick) * 0.5, y, cz + d.y * (sz - thick) * 0.5)
-
-
-func _edge_size(sx: float, sz: float, d: Vector2i, thick: float, h: float) -> Vector3:
-	return Vector3(thick if d.x != 0 else sx, h, thick if d.y != 0 else sz)
-
-
 ## The side facing away from the TV (a sofa's back), north if there is none.
-func _away_from_tv(r: Rect2i) -> Vector2i:
+func away_from_tv(r: Rect2i) -> Vector2i:
 	if is_station():
 		# The show's sofa: its back to the flats, facing the rug and the cameras.
-		var rug := _set_centre(Vector3i(r.position.x, 0, r.position.y))
+		var rug := set_centre(Vector3i(r.position.x, 0, r.position.y))
 		var away := Vector2(r.position) + Vector2(r.size) * 0.5 - Vector2(rug.x, rug.z)
 		if away.length() < 0.01:
 			return Vector2i(0, -1)
@@ -1274,9 +990,9 @@ func _away_from_tv(r: Rect2i) -> Vector2i:
 
 ## A side whose cells all touch a wall (a bed's head).
 ## A bed's head: one of its short ends, the one against a wall if any.
-func _bed_head(r: Rect2i, f: int) -> Vector2i:
+func bed_head(r: Rect2i, f: int) -> Vector2i:
 	if r.size.x == r.size.y:
-		return _against_wall(r, f)
+		return against_wall(r, f)
 	var ends: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1)]
 	if r.size.x > r.size.y:
 		ends = [Vector2i(-1, 0), Vector2i(1, 0)]
@@ -1293,8 +1009,8 @@ func _bed_head(r: Rect2i, f: int) -> Vector2i:
 
 
 ## The side against a wall, or ZERO if it stands free.
-func _wall_side(r: Rect2i, f: int) -> Vector2i:
-	var d := _against_wall(r, f)
+func wall_side(r: Rect2i, f: int) -> Vector2i:
+	var d := against_wall(r, f)
 	if d != Vector2i(0, -1):
 		return d
 	for z in range(r.position.y, r.end.y):
@@ -1304,7 +1020,7 @@ func _wall_side(r: Rect2i, f: int) -> Vector2i:
 	return d
 
 
-func _against_wall(r: Rect2i, f: int) -> Vector2i:
+func against_wall(r: Rect2i, f: int) -> Vector2i:
 	for d: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
 		var ok := true
 		for z in range(r.position.y, r.end.y):
@@ -1379,6 +1095,7 @@ func _add_boards(c: Vector3i) -> void:
 
 ## A framed family photo on the face `d` of wall cell `c`.
 func _add_photo(c: Vector3i, d: Vector2i) -> void:
+	_dressed[[_n(c, d), -d]] = true
 	var n := Vector3(d.x, 0, d.y)
 	var along := Vector3(-d.y, 0, d.x)
 	var mid := center(c) + n * (CELL * 0.5) + along * _decor.randf_range(-0.2, 0.2) + Vector3.UP * _decor.randf_range(1.35, 1.65)
@@ -1390,10 +1107,16 @@ func _add_photo(c: Vector3i, d: Vector2i) -> void:
 	_wall_sheet("photos", mid + n * 0.041, n, w - 0.06, h - 0.06, uv)
 
 
+## A picture hangs already on the wall on side `d` of the open cell `c`.
+func is_dressed(c: Vector3i, d: Vector2i) -> bool:
+	return _dressed.has([c, d])
+
+
 func _build_decor() -> void:
 	for item: Dictionary in layout.decor:
 		var c: Vector3i = item.cell
 		var d: Vector2i = item.dir
+		_dressed[[c, d]] = true
 		var n := -Vector3(d.x, 0, d.y)  # faces back into the room
 		var mid := center(c) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - 0.004) + Vector3.UP * 1.15
 		_wall_sheet(item.tex, mid, n, 0.32, 0.4)
@@ -1935,7 +1658,7 @@ func _add_furniture_box(cx: float, cz: float, sx: float, sz: float, h: float, ba
 
 ## The middle of the set: the rug in the studio (the room of `c`); the
 ## room's middle if it has none.
-func _set_centre(c: Vector3i) -> Vector3:
+func set_centre(c: Vector3i) -> Vector3:
 	var room := layout.room_at(c)
 	var sum := Vector3.ZERO
 	var n := 0
@@ -1949,103 +1672,6 @@ func _set_centre(c: Vector3i) -> Vector3:
 		var rr: Rect2i = layout.rooms[room].rect
 		return Vector3(rr.position.x + rr.size.x * 0.5, 0, rr.position.y + rr.size.y * 0.5)
 	return center(c)
-
-
-## The mixing desk in the control room: a steel body, a sloping panel of
-## faders and knobs, and the monitors along the back, still showing the
-## programme (a frozen frame each).
-func _console(r: Rect2i, f: int, cx: float, cz: float, sx: float, sz: float, up: Vector3) -> void:
-	var front := -_against_wall(r, f)
-	var out := Vector3(front.x, 0, front.y)
-	var along := Vector3(absf(front.y), 0, absf(front.x))
-	var length := sx if front.y != 0 else sz
-	var deep := sz if front.y != 0 else sx
-	_box("metal", Vector3(cx, 0.36, cz) + up, Vector3(sx - 0.04, 0.72, sz - 0.04))
-	_box("plastic", Vector3(cx, 0.75, cz) + out * 0.08 + up, _sized(along, length, deep - 0.16, 0.06))  # the panel
-	_box("metal", Vector3(cx, 0.73, cz) + out * (deep * 0.5 - 0.04) + up, _sized(along, length + 0.02, 0.08, 0.04))  # the arm rest
-	var n := maxi(2, int(length / 0.12))
-	for k in n:
-		var at := Vector3(cx, 0.79, cz) + along * (-length * 0.5 + (k + 0.5) * length / n)
-		_box("metal", at + out * (0.05 + _decor.randf_range(-0.1, 0.1)) + up, _sized(along, 0.025, 0.05, 0.03))  # a fader
-		if _decor.randf() < 0.5:
-			_box("glow_red" if _decor.randf() < 0.3 else "glow_green", at - out * 0.18 + up, Vector3(0.012, 0.01, 0.012))
-	# The monitors, along the back on a shelf.
-	var shelf := Vector3(cx, 0.95, cz) - out * (deep * 0.5 - 0.2) + up
-	_box("metal", shelf, _sized(along, length, 0.36, 0.04))
-	var frames := [TvShow.EMPTY, TvShow.STARE_DARK, TvShow.STATIC_A, TvShow.BARS, TvShow.CLOSE, TvShow.STATIC_B, TvShow.STARE]
-	var count := maxi(1, int(length / 0.55))
-	for k in count:
-		var at := shelf + along * (-length * 0.5 + (k + 0.5) * length / count) + Vector3.UP * 0.22
-		_box("plastic", at, _sized(along, 0.44, 0.36, 0.38))
-		var frame: int = frames[_decor.randi() % frames.size()]
-		var uv := Rect2(float(frame * TvShow.FRAME.x) / 9600.0, 0, float(TvShow.FRAME.x) / 9600.0, 1)
-		_wall_sheet("glow_show", at + out * 0.181, out, 0.34, 0.26, uv)
-
-
-## A bank of steel lockers, against the wall: vents, a gap between doors.
-func _lockers(r: Rect2i, f: int, cx: float, cz: float, sx: float, sz: float, up: Vector3) -> void:
-	var front := -_against_wall(r, f)
-	var out := Vector3(front.x, 0, front.y)
-	var along := Vector3(absf(front.y), 0, absf(front.x))
-	var length := sx if front.y != 0 else sz
-	var deep := sz if front.y != 0 else sx
-	_box("locker", Vector3(cx, 0.98, cz) + up, Vector3(sx, 1.8, sz))
-	_box("metal", Vector3(cx, 0.04, cz) + up, Vector3(sx - 0.04, 0.08, sz - 0.04))
-	_box("metal", Vector3(cx, 1.895, cz) + up, Vector3(sx + 0.02, 0.03, sz + 0.02))
-	var n := maxi(1, roundi(length / 0.4))
-	var face := Vector3(cx, 0, cz) + out * (deep * 0.5 + 0.004) + up
-	for k in n:
-		var at := face + along * (-length * 0.5 + (k + 0.5) * length / n)
-		if k > 0:
-			_box("plastic", face + along * (-length * 0.5 + k * length / n) + Vector3.UP * 0.98, _sized(along, 0.012, 0.006, 1.76))
-		for v in 3:  # the louvres
-			_box("plastic", at + Vector3.UP * (1.66 - v * 0.05), _sized(along, 0.2, 0.006, 0.014))
-		_box("metal", at + along * (0.13 if k % 2 == 0 else -0.13) + Vector3.UP * 1.0 + out * 0.01, _sized(along, 0.025, 0.02, 0.12))  # the latch
-
-
-## A studio camera on its pedestal: a weighted base on three castors, the
-## column, the pan head and the camera body with its hood, pointed at the
-## set. Off: its red tally light is dark.
-func _studio_camera(c: Vector3i) -> void:
-	var p := center(c)
-	var to := _set_centre(c) - p
-	to.y = 0.0
-	var aim := to.normalized() if to.length() > 0.01 else Vector3.FORWARD
-	if absf(aim.x) > absf(aim.z):
-		aim = Vector3(signf(aim.x), 0, 0)
-	else:
-		aim = Vector3(0, 0, signf(aim.z))
-	var side := Vector3(absf(aim.z), 0, absf(aim.x))
-	_box("metal", p + Vector3.UP * 0.08, Vector3(0.62, 0.1, 0.62))
-	for k in 3:
-		var a := TAU * k / 3.0
-		_box("plastic", p + Vector3(cos(a) * 0.26, 0.035, sin(a) * 0.26), Vector3(0.07, 0.07, 0.07))
-	_box("metal", p + Vector3.UP * 0.62, Vector3(0.12, 1.0, 0.12))
-	_box("metal", p + Vector3.UP * 1.13, Vector3(0.22, 0.04, 0.22))  # the steering ring
-	var body := p + Vector3.UP * 1.3 + aim * 0.05
-	_box("plastic", body, _sized(side, 0.3, 0.5, 0.3))
-	_box("metal", body + aim * 0.34, _sized(side, 0.22, 0.2, 0.22))  # the lens
-	_box("plastic", body + aim * 0.45 + Vector3.UP * 0.0, _sized(side, 0.26, 0.04, 0.26))  # its hood
-	_box("plastic", body - aim * 0.2 + Vector3.UP * 0.22, _sized(side, 0.24, 0.2, 0.16))  # the viewfinder
-	_box("metal", body - aim * 0.5 + Vector3.DOWN * 0.08, _sized(aim.abs(), 0.5, 0.03, 0.03))  # the pan bar
-	_box("plastic", body + Vector3.UP * 0.16 + aim * 0.2, Vector3(0.03, 0.02, 0.03))  # the tally, off
-
-
-## A 19-inch rack of transmitter gear: steel, rows of panels, a few LEDs
-## still lit (the only thing in the building that never went off).
-func _rack(p: Vector3, front: Vector3) -> void:
-	var along := Vector3(absf(front.z), 0, absf(front.x))
-	_box("metal", p + Vector3.UP * 0.95, Vector3(0.82, 1.9, 0.82))
-	var face := p + front * 0.412
-	var y := 0.18
-	while y < 1.75:
-		var h := [0.09, 0.13, 0.18, 0.27][_decor.randi() % 4] as float
-		_box("plastic", face + Vector3.UP * (y + h * 0.5), _sized(along, 0.7, 0.012, h - 0.015))
-		for k in _decor.randi_range(0, 3):
-			var key := ["glow_red", "glow_green", "glow_amber"][_decor.randi() % 3] as String
-			_box(key, face + front * 0.008 + along * (-0.3 + k * 0.05) + Vector3.UP * (y + h * 0.5), Vector3(0.015, 0.012, 0.015))
-		y += h
-	_box("metal", face + Vector3.UP * 1.84, _sized(along, 0.78, 0.02, 0.08))
 
 
 ## A costume of Vecinito hung on its hook, empty: a plain prop.
@@ -2067,22 +1693,6 @@ func _hook(p: Vector3) -> void:
 	_box("metal", p + Vector3.UP * (top - 0.67), Vector3(0.05, 0.014, 0.014))
 
 
-## Round the make-up mirror: a dark glass on the wall over the counter, and
-## the bulbs, most of them dead.
-func _make_up_mirror(r: Rect2i, f: int, cx: float, cz: float, sx: float, sz: float, up: Vector3) -> void:
-	var wall := _against_wall(r, f)
-	var out := Vector3(-wall.x, 0, -wall.y)
-	var along := Vector3(absf(wall.y), 0, absf(wall.x))
-	var length := sx if wall.y != 0 else sz
-	var deep := sz if wall.y != 0 else sx
-	var mid := Vector3(cx, 1.45, cz) - out * (deep * 0.5 - 0.01) + up
-	_box("plastic", mid, _sized(along, length - 0.2, 0.012, 0.7))
-	var n := maxi(3, int(length / 0.22))
-	for k in n:
-		var key := "glow_bulb" if _decor.randf() < 0.2 else "enamel"
-		_box(key, mid + out * 0.03 + along * (-(length - 0.3) * 0.5 + k * (length - 0.3) / (n - 1)) + Vector3.UP * 0.4, Vector3(0.06, 0.06, 0.06))
-
-
 ## The set of the show in the studio: the flats of its living room behind
 ## the sofa (wallpaper in front, bare braces behind), a doorway flat with
 ## nothing behind it, and the lighting grid overhead with its lamps aimed
@@ -2100,7 +1710,7 @@ func _build_set() -> void:
 			var rect := Rect2i(Vector2i(sofa[0].x, sofa[0].z), Vector2i.ONE)
 			for c in sofa:
 				rect = rect.expand(Vector2i(c.x, c.z)).expand(Vector2i(c.x, c.z) + Vector2i.ONE)
-			var back := _away_from_tv(rect)
+			var back := away_from_tv(rect)
 			var out := Vector3(back.x, 0, back.y)
 			var along := Vector3(absf(back.y), 0, absf(back.x))
 			var length := float(rect.size.x if back.y != 0 else rect.size.y)
@@ -2120,7 +1730,7 @@ func _build_set() -> void:
 			# A picture on the set's wall, the one on the tape.
 			_wall_sheet("photos", edge - out * 0.035 + Vector3.UP * 1.5, -out, 0.5, 0.4, Rect2(0, 0, 0.5, 0.5))
 		# The lighting grid: pipes across the room, and lamps hung off them.
-		var target := _set_centre(Vector3i(rr.position.x, 0, rr.position.y))
+		var target := set_centre(Vector3i(rr.position.x, 0, rr.position.y))
 		_ghost_light(target)
 		var y := HEIGHT - 0.25
 		var x := rr.position.x + 1.5
@@ -2130,10 +1740,8 @@ func _build_set() -> void:
 				var lamp := Vector3(x, y - 0.2, z)
 				if lamp.distance_to(Vector3(target.x, lamp.y, target.z)) < 1.6:
 					continue
-				_box("metal", lamp + Vector3.UP * 0.12, Vector3(0.03, 0.16, 0.03))
-				var aim := (Vector3(target.x, 0, target.z) - Vector3(lamp.x, 0, lamp.z)).normalized()
-				_box("plastic", lamp, Vector3(0.26, 0.26, 0.26))
-				_box("metal", lamp + aim * 0.16 + Vector3.DOWN * 0.04, Vector3(0.2, 0.2, 0.2) - aim.abs() * 0.16)  # the barn doors
+				var aim := Vector3(target.x - lamp.x, 0, target.z - lamp.z)
+				_kit.add("stage_light", room, Transform3D(Basis(Vector3.UP, atan2(aim.x, aim.z)), Vector3(x, y, z)))
 			x += 2.0
 
 
@@ -2213,12 +1821,7 @@ func _add_tube_lamp(c: Vector3i, dead: bool) -> void:
 ## power.
 func _ghost_light(at: Vector3) -> void:
 	var p := at + Vector3(0.35, 0, 0.35)
-	_box("metal", p + Vector3.UP * 0.02, Vector3(0.36, 0.04, 0.36))
-	_box("metal", p + Vector3.UP * 0.8, Vector3(0.035, 1.56, 0.035))
-	_box("metal", p + Vector3.UP * 1.62, Vector3(0.1, 0.03, 0.1))
-	for k in 4:  # the wire cage round the bulb
-		var a := TAU * k / 4.0
-		_box("metal", p + Vector3(cos(a) * 0.07, 1.72, sin(a) * 0.07), Vector3(0.01, 0.2, 0.01))
+	_kit.add("ghost_stand", layout.room_at(cell_of(p)), Transform3D(Basis(), p))
 	_add_furniture_box(p.x, p.z, 0.3, 0.3, 1.8, 0.0)
 	var bulb := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -2253,6 +1856,7 @@ func _ghost_light(at: Vector3) -> void:
 ## A framed still of the programme on a corridor wall (Canal 9): Vecinito
 ## and the set, the cover, the opening; never the frames that went wrong.
 func _add_poster(c: Vector3i, d: Vector2i) -> void:
+	_dressed[[_n(c, d), -d]] = true
 	var n := Vector3(d.x, 0, d.y)
 	var mid := center(c) + n * (CELL * 0.5) + Vector3.UP * 1.5
 	var w := 0.56

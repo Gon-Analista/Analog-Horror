@@ -1,41 +1,41 @@
 class_name EntityModel
 extends Node3D
 ## La Visita in 3D (the game's; the drawings stay for the TV and the end): the
-## same creature as the "nueva" drawing, as a stop-motion puppet. A plaster
-## mask (the drawing's own, tools/gen_entity_3d.py) on a black, too long,
-## too thin body; long hair in black strings; black filaments bristling off
-## the body and limbs; arms far too long, hands bigger than its head, long
-## fingers. Plain pivots and simple shapes with flat textures (like the
-## crew), animated by poses (one per Entity.Pose) that it moves between
-## in jerks, a few times a second, never quite still (it "boils" like the
-## drawing). The head always turns to whoever looks at it.
+## same creature as the "nueva" drawing, as a stop-motion puppet. Modelled in
+## Blender (tools/gen_visita_3d.py -> visita.glb): a starved black body with
+## its ribs and spine showing, arms far too long, a second pair it should not
+## have, long knuckled fingers with claws, black hair and rags hanging off it,
+## and a cracked plaster mask with real holes for the eyes and real teeth,
+## whose expressions are blend shapes.
+## The joints are plain pivots (LooseRig), animated by poses (one per
+## Entity.Pose) that it moves between in jerks, a few times a second, never
+## quite still (it "boils" like the drawing). The head always turns to
+## whoever looks at it.
 ## Entity drives it (Entity._present_model); Replay drives a copy.
 
+const MODEL := "res://assets/models/visita.glb"
 const FACES := ["smile", "happy", "grin", "beam", "sad", "scream", "open"]
-const FACE_SHEET := "res://assets/textures/entity3d_faces.png"
-const FACE_NORMAL := "res://assets/textures/entity3d_faces_normal.png"
-## The mask's layout (tools/gen_entity_mask.py), in units of its half
-## width: the cell spans x -1.15..1.15, y -1.5..2.2 (down); the eyes.
-const MASK_HALF := 0.1565
-const MASK_X := Vector2(-1.15, 1.15)
-const MASK_Y := Vector2(-1.5, 2.2)
-const MASK_EYE := Vector2(0.4, -0.3)
-## Where the mask sits on the head, and how far its middle stands out.
-const MASK_AT := Vector3(0, 0.07, -0.075)
-const MASK_BULGE := 0.065
+const MASK := "res://assets/textures/visita_mask.png"
+const MASK_RED := "res://assets/textures/visita_mask_red.png"  # the lunge
+const MASK_NORMAL := "res://assets/textures/visita_mask_n.png"
+const BODY := "res://assets/textures/visita_body.png"
+const BODY_NORMAL := "res://assets/textures/visita_body_n.png"
 const HAIR := "res://assets/textures/entity3d_hair.png"
-const SKIN := "res://assets/textures/entity3d_skin.png"
+const SKIN := "res://assets/textures/entity3d_skin.png"  # (the long neck's: EntityNeck)
+## Its eye holes, on the head.
+const EYE := Vector3(0.0626, 0.172, -0.1)
 ## The expression of each pose (as in the drawing).
 const POSE_FACE := ["smile", "happy", "grin", "beam", "sad", "open", "grin", "smile", "grin", "beam", "scream"]
 ## How often it moves to its next held pose (stop-motion), and how much it
 ## shakes between them.
 const STEP_FPS := 10.0
 const BOIL := 0.06
-## Its proportions: hips this high; a long body, a long neck jutting
-## forward like a vulture's (not an ostrich on stilts).
+## Its proportions (as modelled): hips this high, the neck this long.
 const HIPS := 0.94
-const TORSO := 0.72
 const NECK := 0.5
+## What each joint hangs from (fingers, hair and rags: see _parent_of).
+const PARENTS := {"Spine": "Hips", "Ribs": "Spine", "Neck": "Spine", "Head": "Neck", "Leg": "Hips", "Shin": "Leg",
+		"Arm": "Spine", "Fore": "Arm", "Hand": "Fore", "ArmB": "Spine", "ForeB": "ArmB", "Hair": "Head", "Rag": "Spine"}
 ## Unlisted in a pose: the neck juts forward.
 const REST := {"neck": Vector3(-0.45, 0, 0)}
 
@@ -43,14 +43,15 @@ var _rng := RandomNumberGenerator.new()
 var _root: Node3D     # the whole body (hips height, lean)
 var _spine: Node3D
 var _neck: Node3D
+## The neck's own mesh (hidden while the long neck stands in for it, Mode.NECK).
 var _neck_mesh: MeshInstance3D
-## The neck's own meshes (hidden while the long neck stands in for it, Mode.NECK).
-var _neck_bits: Array[Node3D] = []
 var _head_out := false
 var _reach_basis := Basis()
 ## Charging at you after its head found you: the grin split wide, not the scream.
 var grin := false
 var _head: Node3D
+var _rig: LooseRig
+var _mask: MeshInstance3D
 var _face_mat: StandardMaterial3D
 var _arm: Array[Node3D] = []    # [left, right] shoulders
 var _fore: Array[Node3D] = []
@@ -62,14 +63,15 @@ var _arm2: Array[Node3D] = []
 var _fore2: Array[Node3D] = []
 var _shin: Array[Node3D] = []
 var _skin_mat: StandardMaterial3D
+var _neck_mat: StandardMaterial3D
 var _hair_mat: StandardMaterial3D
 var _meshes: Array[GeometryInstance3D] = []
-var _hair_cards: Array[Node3D] = []
+var _hair_locks: Array[Node3D] = []
 var _coat: Array[Node3D] = []
 var _finger_joints: Array[Node3D] = []
 var _head_yaw := 0.0
 var _pricks: Array[MeshInstance3D] = []
-var _ribs: MeshInstance3D
+var _ribs: Node3D
 # What makes it wrong to watch: the head snapping to an angle and holding
 # it, the body lurching, a joint bending the wrong way for a frame, the
 # fingers twitching one by one, its face changing when it should not.
@@ -89,6 +91,7 @@ var _held := {}       # joint -> rotation being shown (stepped)
 var _step_in := 0.0
 var _face := -1
 var _face_frame := 0
+var _face_frame_shown := -1
 var _t := 0.0
 ## What it showed last (Replay records it).
 var shown_yaw := 0.0
@@ -96,17 +99,25 @@ var shown_yaw := 0.0
 
 func _ready() -> void:
 	_rng.seed = 4242
-	# Its black: matte, like soot and tar, no sheen to catch a light.
+	# Its black: matte, like soot and tar; only the ridges catch a light.
 	_skin_mat = StandardMaterial3D.new()
-	_skin_mat.albedo_texture = load(SKIN)
-	_skin_mat.albedo_color = Color(0.55, 0.5, 0.5)
-	_skin_mat.roughness = 1.0
-	_skin_mat.metallic_specular = 0.12
-	_skin_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_skin_mat.uv1_triplanar = true
-	_skin_mat.uv1_scale = Vector3(3, 3, 3)
+	_skin_mat.albedo_texture = load(BODY)
+	_skin_mat.normal_enabled = true
+	_skin_mat.normal_texture = load(BODY_NORMAL)
+	_skin_mat.normal_scale = 1.2
+	_skin_mat.roughness = 0.78
+	_skin_mat.metallic_specular = 0.3
+	_skin_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	_skin_mat.emission_enabled = true
 	_skin_mat.emission = Color.BLACK
+	# The long neck is a tube drawn each frame, without texture coordinates.
+	_neck_mat = StandardMaterial3D.new()
+	_neck_mat.albedo_texture = load(SKIN)
+	_neck_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_neck_mat.uv1_triplanar = true
+	_neck_mat.uv1_scale = Vector3(3, 3, 3)
+	_neck_mat.emission_enabled = true
+	_neck_mat.emission = Color.BLACK
 	_hair_mat = StandardMaterial3D.new()
 	_hair_mat.albedo_texture = load(HAIR)
 	_hair_mat.albedo_color = Color(0.5, 0.45, 0.45)
@@ -122,229 +133,93 @@ func _ready() -> void:
 # --- building ---------------------------------------------------------------------
 
 func _build() -> void:
-	_root = _pivot(self, Vector3(0, HIPS, 0))
-	# Legs: very long and thin, a knob at the knee.
-	for side: float in [-1.0, 1.0]:
-		var leg := _pivot(_root, Vector3(0.08 * side, 0, 0))
-		_limb(leg, 0.06, 0.035, 0.48)
-		_filaments(leg, 9, 0.48)
-		var shin := _pivot(leg, Vector3(0, -0.48, 0))
-		_knob(shin, 0.04)
-		_limb(shin, 0.04, 0.024, 0.46)
-		_filaments(shin, 7, 0.46)
-		var foot := _part(shin, SphereMesh.new(), Vector3(0.07, 0.05, 0.22), Vector3(0, -0.46, -0.06), _skin_mat)
-		foot.rotation.x = 0.1
-		_leg.append(leg)
-		_shin.append(shin)
-	# The body: a narrow, hunched thing under a coat of hanging black strings.
-	_spine = _pivot(_root, Vector3.ZERO)
-	_ribs = _part(_spine, SphereMesh.new(), Vector3(0.25, 0.86, 0.17), Vector3(0, 0.37, 0.01), _skin_mat)
-	_part(_spine, SphereMesh.new(), Vector3(0.24, 0.12, 0.15), Vector3(0, TORSO - 0.05, 0.02), _skin_mat)  # narrow, sloping shoulders
-	# The coat: ragged strings, from high in the middle down the sloping
-	# shoulders, flaring out a little at the bottom (no square edges).
-	for i in 56:
-		var a := _rng.randf() * TAU
-		var y := _rng.randf_range(0.22, TORSO - 0.04)
-		var length := _rng.randf_range(0.45, 1.15)
-		var high := clampf((y - 0.22) / (TORSO - 0.26), 0.0, 1.0)
-		var reach := 0.12 * (1.0 - high * 0.75)
-		var pivot := _pivot(_spine, Vector3(cos(a) * reach, y, sin(a) * 0.08))
-		# The higher up, the more it falls outwards over the shoulder (a
-		# slope from the neck, not a square top).
-		var flare := -signf(cos(a)) * (_rng.randf_range(0.04, 0.15) + high * _rng.randf_range(0.35, 0.6))
-		pivot.rotation = Vector3(_rng.randf_range(-0.12, 0.12), -a + PI / 2, flare)
-		_card(pivot, _rng.randf_range(0.09, 0.17), length)
-		pivot.set_meta("hang", pivot.rotation)
-		_coat.append(pivot)
-	_filaments(_spine, 14, TORSO, 0.12)
-	# Neck: long and thin, jutting forward (it grows much longer in STRETCH).
-	_neck = _pivot(_spine, Vector3(0, TORSO, 0))
-	_neck_mesh = _limb(_neck, 0.032, 0.02, NECK, true)
-	_filaments(_neck, 5, NECK, 0.03)
-	for child in _neck.get_children():
-		_neck_bits.append(child as Node3D)
-	_head = _pivot(_neck, Vector3(0, NECK, 0))
-	# The back of its skull (under the hair) and the mask in front of it.
-	_part(_head, SphereMesh.new(), Vector3(0.25, 0.34, 0.22), Vector3(0, 0.12, 0.04), _skin_mat)
-	# The mask: a shell of old plaster, curved, its relief in a normal map
-	# (brow, sockets, nose, lips, cracks), holes for the eyes and the mouth.
-	var face := MeshInstance3D.new()
-	face.mesh = _mask_mesh()
+	var scene := (load(MODEL) as PackedScene).instantiate() as Node3D
+	add_child(scene)
+	_rig = LooseRig.new(scene, self, _parent_of)
+	var joints := _rig.joints
+	_root = joints["Hips"]
+	_spine = joints["Spine"]
+	_ribs = joints["Ribs"]
+	_neck = joints["Neck"]
+	_head = joints["Head"]
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_leg.append(joints["Leg%d" % i])
+		_shin.append(joints["Shin%d" % i])
+		_arm.append(joints["Arm%d" % i])
+		_fore.append(joints["Fore%d" % i])
+		_hand.append(joints["Hand%d" % i])
+		_arm2.append(joints["ArmB%d" % i])
+		_fore2.append(joints["ForeB%d" % i])
+		var fingers: Array[Node3D] = []
+		for f in 5:
+			var finger: Node3D = joints["Finger%d_%d_0" % [i, f]]
+			finger.rotation.z = (-0.25 + f * 0.17) * side if f < 4 else 0.9 * -side
+			fingers.append(finger)
+			for seg: int in [1, 2]:
+				_finger_joints.append(joints["Finger%d_%d_%d" % [i, f, seg]])
+		_fingers.append(fingers)
+	for bone: String in joints:
+		if bone.begins_with("Hair"):
+			_hair_locks.append(joints[bone])
+		elif bone.begins_with("Rag"):
+			_coat.append(joints[bone])
+	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		_meshes.append(m)
+		match String(m.name):
+			"Mask":
+				_mask = m
+			"OwnNeck":
+				_neck_mesh = m
+				m.material_override = _skin_mat
+			"Locks":
+				m.material_override = _hair_mat
+			_:
+				m.material_override = _skin_mat
+	# The mask: old plaster, matte where the glaze is gone.
+	_mask.reparent(_head, false)
+	_mask.transform = Transform3D.IDENTITY
 	_face_mat = StandardMaterial3D.new()
-	_face_mat.albedo_texture = load(FACE_SHEET)
 	_face_mat.normal_enabled = true
-	_face_mat.normal_texture = load(FACE_NORMAL)
+	_face_mat.normal_texture = load(MASK_NORMAL)
 	_face_mat.normal_scale = 1.3
-	_face_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	_face_mat.alpha_scissor_threshold = 0.5
-	_face_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_face_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_face_mat.uv1_scale = Vector3(1.0 / FACES.size(), 0.5, 1)
 	_face_mat.roughness = 0.8
 	_face_mat.metallic_specular = 0.35
 	_face_mat.emission_enabled = true
-	_face_mat.emission_texture = _face_mat.albedo_texture
 	_face_mat.emission_energy_multiplier = 0.05
-	face.material_override = _face_mat
-	_head.add_child(face)
-	_meshes.append(face)
+	_mask.material_override = _face_mat
 	# Behind the eye holes, only dark (it looked better without eyes:
 	# user 2026-10-27); in the lunge, a pinprick of light deep in each.
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(1.0, 0.95, 0.85)
 	for side: float in [-1.0, 1.0]:
-		var at := _mask_point(MASK_EYE.x * side, MASK_EYE.y)
 		var prick := MeshInstance3D.new()
 		var dot := SphereMesh.new()
 		dot.radius = 0.004
 		dot.height = 0.008
+		dot.radial_segments = 6
+		dot.rings = 3
 		prick.mesh = dot
-		var glow := StandardMaterial3D.new()
-		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		glow.albedo_color = Color(1.0, 0.95, 0.85)
 		prick.material_override = glow
-		prick.position = at + Vector3(0, 0, 0.03)
+		prick.position = EYE * Vector3(side, 1, 1)
 		prick.visible = false
 		_head.add_child(prick)
 		_meshes.append(prick)
 		_pricks.append(prick)
 	_set_face("smile", 0)
-	# Hair: long black strings falling from the scalp over its back, its
-	# shoulders, and down either side of the mask to its chest.
-	for i in 58:
-		var front := i >= 46
-		# (Never across the mask: behind it, or beside it edge-on.)
-		var a := lerpf(-1.75, 1.75, i / 45.0) + _rng.randf_range(-0.05, 0.05) if not front else (-1.0 if i % 2 == 0 else 1.0) * PI / 2
-		var length := _rng.randf_range(0.5, 1.1) if not front else _rng.randf_range(0.45, 0.85)
-		var at := Vector3(sin(a) * 0.17, 0.25, cos(a) * 0.12 + 0.05)
-		if front:
-			at = Vector3(signf(a) * _rng.randf_range(0.19, 0.23), 0.2, _rng.randf_range(-0.06, 0.02))
-		var pivot := _pivot(_head, at)
-		pivot.rotation = Vector3(0.12 * cos(a) + (0.0 if front else 0.1), a, -0.15 * sin(a))
-		_card(pivot, _rng.randf_range(0.1, 0.19), length)
-		pivot.set_meta("hang", pivot.rotation)
-		_hair_cards.append(pivot)
-	# Arms: far too long; hands bigger than its head, long jointed fingers.
-	for side: float in [-1.0, 1.0]:
-		var arm := _pivot(_spine, Vector3(0.13 * side, TORSO - 0.08, 0))
-		_limb(arm, 0.04, 0.025, 0.56)
-		_filaments(arm, 5, 0.56)
-		var fore := _pivot(arm, Vector3(0, -0.56, 0))
-		_knob(fore, 0.032)
-		_limb(fore, 0.03, 0.02, 0.6)
-		_filaments(fore, 4, 0.6)
-		var hand := _pivot(fore, Vector3(0, -0.6, 0))
-		_part(hand, SphereMesh.new(), Vector3(0.17, 0.2, 0.06), Vector3(0, -0.09, 0), _skin_mat)
-		var fingers: Array[Node3D] = []
-		for f in 5:
-			var thumb := f == 4
-			var fx := (-0.06 + f * 0.04) * side if not thumb else 0.07 * -side
-			var finger := _pivot(hand, Vector3(fx, -0.17 if not thumb else -0.07, 0))
-			finger.rotation.z = (-0.25 + f * 0.17) * side if not thumb else 0.9 * -side
-			var parent := finger
-			for seg in 3:
-				var l := (0.13 - seg * 0.025) * (0.7 if thumb else 1.0)
-				var r := 0.016 - seg * 0.004
-				_limb(parent, r, r * 0.7, l)
-				var next := _pivot(parent, Vector3(0, -l, 0))
-				if seg < 2:
-					_finger_joints.append(next)
-				parent = next
-			# A claw at the end.
-			var claw := _part(parent, CylinderMesh.new(), Vector3.ONE, Vector3(0, -0.03, 0), _skin_mat)
-			(claw.mesh as CylinderMesh).top_radius = 0.008
-			(claw.mesh as CylinderMesh).bottom_radius = 0.0
-			(claw.mesh as CylinderMesh).height = 0.06
-			(claw.mesh as CylinderMesh).radial_segments = 4
-			fingers.append(finger)
-		_arm.append(arm)
-		_fore.append(fore)
-		_hand.append(hand)
-		_fingers.append(fingers)
-	# The second pair: thinner, shorter, from low on its ribs, clutching.
-	for side: float in [-1.0, 1.0]:
-		var arm := _pivot(_spine, Vector3(0.1 * side, TORSO - 0.3, 0.02))
-		_limb(arm, 0.03, 0.02, 0.44)
-		_filaments(arm, 3, 0.44)
-		var fore := _pivot(arm, Vector3(0, -0.44, 0))
-		_knob(fore, 0.025)
-		_limb(fore, 0.024, 0.016, 0.48)
-		var hand := _pivot(fore, Vector3(0, -0.48, 0))
-		_part(hand, SphereMesh.new(), Vector3(0.11, 0.13, 0.04), Vector3(0, -0.06, 0), _skin_mat)
-		for f in 4:
-			var finger := _pivot(hand, Vector3((-0.04 + f * 0.027) * side, -0.11, 0))
-			finger.rotation = Vector3(0.6, 0, (-0.2 + f * 0.13) * side)
-			_limb(finger, 0.011, 0.006, 0.17)
-		_arm2.append(arm)
-		_fore2.append(fore)
+	_rig.sync()
 
 
-func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
-	var n := Node3D.new()
-	n.position = pos
-	parent.add_child(n)
-	return n
-
-
-## A limb hanging down from its pivot: thicker at the top, tapering.
-## (`up`: from the pivot upwards, for the neck.)
-func _limb(parent: Node3D, top: float, bottom: float, length: float, up := false) -> MeshInstance3D:
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = bottom if up else top
-	cyl.bottom_radius = top if up else bottom
-	cyl.height = length
-	cyl.radial_segments = 7
-	cyl.rings = 1
-	return _part(parent, cyl, Vector3.ONE, Vector3(0, length * (0.5 if up else -0.5), 0), _skin_mat)
-
-
-func _knob(parent: Node3D, r: float) -> void:
-	_part(parent, SphereMesh.new(), Vector3.ONE * r * 2.2, Vector3.ZERO, _skin_mat)
-
-
-func _part(parent: Node3D, mesh: Mesh, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	if mesh is BoxMesh:
-		(mesh as BoxMesh).size = size
-	elif mesh is SphereMesh:
-		(mesh as SphereMesh).radius = 0.5
-		(mesh as SphereMesh).height = 1.0
-		(mesh as SphereMesh).radial_segments = 10
-		(mesh as SphereMesh).rings = 6
-		m.scale = size
-	m.material_override = mat
-	m.position = pos
-	parent.add_child(m)
-	_meshes.append(m)
-	return m
-
-
-## A card of hanging black strings (hair, the coat), from its pivot down.
-func _card(pivot: Node3D, width: float, length: float) -> void:
-	var card := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(width, length)
-	q.center_offset = Vector3(0, -length * 0.5, 0)
-	card.mesh = q
-	card.material_override = _hair_mat
-	pivot.add_child(card)
-	_meshes.append(card)
-
-
-## Black filaments bristling off a limb (or the body): thin cards at odd angles.
-func _filaments(parent: Node3D, count: int, length: float, radius := 0.04) -> void:
-	for i in count:
-		var card := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		var l := _rng.randf_range(0.12, 0.3)
-		q.size = Vector2(_rng.randf_range(0.05, 0.09), l)
-		q.center_offset = Vector3(0, -l * 0.5, 0)
-		card.mesh = q
-		card.material_override = _hair_mat
-		var a := _rng.randf() * TAU
-		card.position = Vector3(cos(a) * radius, -_rng.randf() * length if radius < 0.1 else _rng.randf() * length, sin(a) * radius)
-		card.rotation = Vector3(_rng.randf_range(-0.9, 0.9), a, _rng.randf_range(-0.9, 0.9) + PI * 0.15)
-		parent.add_child(card)
-		_meshes.append(card)
+## "Shin1" hangs from "Leg1", "Finger0_2_1" from "Finger0_2_0", "Hair3" from the head.
+static func _parent_of(bone: String) -> String:
+	if bone.begins_with("Finger"):
+		var p := bone.split("_")
+		return "%s_%s_%d" % [p[0], p[1], int(p[2]) - 1] if p[2] != "0" else "Hand" + p[0].right(1)
+	var kind := bone.rstrip("0123456789")
+	var parent: String = PARENTS.get(kind, "")
+	return parent + bone.substr(kind.length()) if parent in ["Leg", "Arm", "Fore", "ArmB"] else parent
 
 
 func set_layers(layers: int) -> void:
@@ -359,15 +234,20 @@ func set_shadows(on: bool) -> void:
 
 func _set_face(face: String, frame: int) -> void:
 	var i := maxi(0, FACES.find(face))
-	if i == _face and frame == _face_frame:
+	if i == _face and frame == _face_frame_shown:
 		return
 	_face = i
-	_face_frame = frame
-	_face_mat.uv1_offset = Vector3(float(i) / FACES.size(), frame * 0.5, 0)
+	_face_frame_shown = frame
+	var open := face == "open"
+	_face_mat.albedo_texture = load(MASK_RED if open else MASK)
+	_face_mat.emission_texture = _face_mat.albedo_texture
+	# Swapped whole, like a stop-motion face (it never slides into another),
+	# a hair different from one frame to the next.
+	for k in range(1, FACES.size()):
+		_mask.set("blend_shapes/" + FACES[k], (1.0 if frame == 0 else 0.93) if k == i else 0.0)
 	# The lunge: a pinprick of light in each hole.
-	var face_name: String = FACES[i]
 	for d in _pricks:
-		d.visible = face_name == "open"
+		d.visible = open
 
 
 # --- poses ------------------------------------------------------------------------
@@ -487,7 +367,7 @@ func drive(delta: float, p: int, cycle: float, yaw: float, eye: Vector3, ceiling
 	if not ceiling:
 		_root.position.y = lerpf(_root.position.y, HIPS * float(want.get("hips", 1.0)), minf(1.0, delta * 12.0))
 	# It breathes: the ribs swell, slow and too deep.
-	_ribs.scale = Vector3(0.25, 0.86, 0.17) * Vector3(1.0 + sin(_t * 1.6) * 0.05, 1.0, 1.0 + sin(_t * 1.6) * 0.09)
+	_ribs.scale = Vector3(1.0 + sin(_t * 1.6) * 0.05, 1.0, 1.0 + sin(_t * 1.6) * 0.09)
 	var neck_len: float = want.get("neck_len", 1.0)
 	_neck.scale.y = lerpf(_neck.scale.y, neck_len, minf(1.0, delta * 3.0))
 	_head.scale = Vector3.ONE / Vector3(1.0, _neck.scale.y, 1.0)  # (the head keeps its shape)
@@ -524,10 +404,11 @@ func drive(delta: float, p: int, cycle: float, yaw: float, eye: Vector3, ceiling
 	# The hair and the coat hang straight down whatever the body does (bent
 	# over, on all fours, upside down on the ceiling), and stir.
 	var hang := lerpf(1.0, 0.45, clampf((lean - 0.5) / 0.7, 0.0, 1.0))
-	for i in _hair_cards.size():
-		_hang(_hair_cards[i], _head_yaw, sin(_t * 1.7 + i * 1.3) * 0.05, size, 1.0, 0.6 if ceiling else 0.45)
+	for i in _hair_locks.size():
+		_hang(_hair_locks[i], _head_yaw, sin(_t * 1.7 + i * 1.3) * 0.05, size, 1.0, 0.6 if ceiling else 0.45)
 	for i in _coat.size():
 		_hang(_coat[i], yaw, sin(_t * 1.3 + i) * 0.05, size, hang, 0.35)
+	_rig.sync()
 	# The burn and the rage show as a red glow in the black; otherwise it is
 	# just black.
 	var red := maxf(0.0, tint.r - maxf(tint.g, tint.b) * 1.2)
@@ -607,7 +488,7 @@ func neck_base() -> Vector3:
 
 
 func skin_material() -> StandardMaterial3D:
-	return _skin_mat
+	return _neck_mat
 
 
 ## Mode.NECK: its head is out on the end of the long neck, at `tip`,
@@ -618,14 +499,14 @@ func reach_head(tip: Vector3, dir: Vector3, look: Vector3, size: float) -> void:
 	var out := tip != Vector3.INF
 	if out != _head_out:
 		_head_out = out
-		for b in _neck_bits:
-			b.visible = not out
+		_neck_mesh.visible = not out
 		if not out:
 			# Back on its own neck, where it belongs (drive() only turns it).
 			_head.position = Vector3(0, NECK, 0)
 			_head.rotation = _head_rot
 			_head.scale = Vector3.ONE / Vector3(1.0, _neck.scale.y, 1.0)
 			_reach_basis = Basis()
+			_rig.sync()
 	if not out:
 		return
 	# Searching, it looks slowly from side to side, a little down (where
@@ -645,8 +526,9 @@ func reach_head(tip: Vector3, dir: Vector3, look: Vector3, size: float) -> void:
 	_head.global_transform = Transform3D(_reach_basis.scaled(Vector3.ONE * size), tip - _reach_basis.y * 0.12 * size)
 	_set_face("beam" if look != Vector3.INF else "smile", _face_frame)
 	var f := -_head.global_basis.z
-	for i in _hair_cards.size():
-		_hang(_hair_cards[i], atan2(-f.x, -f.z), sin(_t * 1.7 + i * 1.3) * 0.05, size, 1.0, 0.45)
+	for i in _hair_locks.size():
+		_hang(_hair_locks[i], atan2(-f.x, -f.z), sin(_t * 1.7 + i * 1.3) * 0.05, size, 1.0, 0.45)
+	_rig.sync()
 
 
 func anchor_face(at: Vector3) -> void:
@@ -656,56 +538,9 @@ func anchor_face(at: Vector3) -> void:
 	position += at - face  # (the entity itself is never turned nor scaled)
 
 
-## A card of hair hanging from where it grows, straight down in the world
-## (its own slight angle kept), whatever the body under it is doing.
+## A lock of hair (or a rag) hanging from where it grows, half way to straight
+## down in the world, whatever the body under it is doing.
 func _hang(pivot: Node3D, yaw: float, sway: float, size: float, length: float, weight := 0.55) -> void:
-	var r: Vector3 = pivot.get_meta("hang")
-	var down := Basis.from_euler(Vector3(r.x + sway, yaw + r.y, r.z))
-	var grown := ((pivot.get_parent() as Node3D).global_basis.orthonormalized() * Basis.from_euler(r)).orthonormalized()
+	var down := Basis.from_euler(Vector3(sway, yaw, 0.0))
+	var grown := (pivot.get_parent() as Node3D).global_basis.orthonormalized()
 	pivot.global_basis = grown.slerp(down, weight).scaled(Vector3(size, size * length, size))
-
-
-## A point on the mask (in the mask's own units: x across, y down) in the
-## head's space, on its curved surface.
-func _mask_point(mx: float, my: float) -> Vector3:
-	return MASK_AT + Vector3(mx * MASK_HALF, -(my - 0.35) * MASK_HALF, -_bulge(mx, my))
-
-
-## How far the mask stands out at a point: a dome, a ridge of a nose.
-static func _bulge(mx: float, my: float) -> float:
-	var r2 := mx * mx + (my / 1.32) * (my / 1.32)
-	var dome := sqrt(maxf(0.0, 1.0 - r2)) * MASK_BULGE
-	var nose := 0.018 * exp(-((mx / 0.09) ** 2) - (((my - 0.05) / 0.3) ** 2))
-	var brow := 0.008 * exp(-((my + 0.55) / 0.12) ** 2) * maxf(0.0, 1.0 - mx * mx)
-	return dome + nose + brow
-
-
-## The mask's shell: a curved grid over its cell, UVs for the sheet.
-static func _mask_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nx := 22
-	var ny := 34
-	var e := 0.01
-	for j in ny + 1:
-		for i in nx + 1:
-			var u := float(i) / nx
-			var v := float(j) / ny
-			var mx := lerpf(MASK_X.x, MASK_X.y, u)
-			var my := lerpf(MASK_Y.x, MASK_Y.y, v)
-			var d := _bulge(mx, my)
-			var ddx := (_bulge(mx + e, my) - _bulge(mx - e, my)) / (2.0 * e * MASK_HALF)
-			var ddy := -(_bulge(mx, my + e) - _bulge(mx, my - e)) / (2.0 * e * MASK_HALF)
-			st.set_normal(Vector3(-ddx, -ddy, -1.0).normalized())
-			st.set_uv(Vector2(u, v))
-			st.add_vertex(MASK_AT + Vector3(mx * MASK_HALF, -(my - 0.35) * MASK_HALF, -d))
-	for j in ny:
-		for i in nx:
-			var a := j * (nx + 1) + i
-			var b := a + 1
-			var c := a + nx + 1
-			var dd := c + 1
-			for k: int in [a, c, b, b, c, dd]:
-				st.add_index(k)
-	st.generate_tangents()
-	return st.commit()

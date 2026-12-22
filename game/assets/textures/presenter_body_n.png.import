@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://unw65drp21qg"
-path="res://.godot/imported/entity3d_faces_normal.png-a522fac73df5cf56174a334ca3eea29e.ctex"
+uid="uid://bcrcnnlfctrn0"
+path="res://.godot/imported/presenter_body_n.png-c09afe040f0efb0a6cf89d932e92060e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/entity3d_faces_normal.png"
-dest_files=["res://.godot/imported/entity3d_faces_normal.png-a522fac73df5cf56174a334ca3eea29e.ctex"]
+source_file="res://assets/textures/presenter_body_n.png"
+dest_files=["res://.godot/imported/presenter_body_n.png-c09afe040f0efb0a6cf89d932e92060e.ctex"]
 
 [params]
 

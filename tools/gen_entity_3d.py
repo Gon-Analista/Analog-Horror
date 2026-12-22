@@ -1,6 +1,6 @@
-"""Textures for the Visita in 3D (EntityModel, the game's Visita):
+"""Two textures of the Visita in 3D (EntityModel); its body and its mask
+are sculpted, with their own: gen_visita_3d.py.
 
-  the mask, its relief and its eyes: gen_entity_mask.py (run from here);
   game/assets/textures/entity3d_hair.png    long black strings of hair and
       ragged black filaments (what bristles off its body), for thin cards.
   game/assets/textures/entity3d_skin.png    its black: tar and soot, a dull
@@ -17,7 +17,6 @@ from scipy.ndimage import gaussian_filter
 
 
 TEX = Path(__file__).resolve().parent.parent / "game" / "assets" / "textures"
-FACES = ["smile", "happy", "grin", "beam", "sad", "scream", "open"]
 
 
 def hair() -> Image.Image:
@@ -67,10 +66,6 @@ def skin() -> Image.Image:
 
 
 def main() -> None:
-    # The mask (and the eyes behind it): its own generator now
-    # (gen_entity_mask.py; the drawing's cartoon mask looked drawn by a child).
-    import gen_entity_mask
-    gen_entity_mask.main()
     hair().save(TEX / "entity3d_hair.png")
     skin().save(TEX / "entity3d_skin.png")
     print("entity 3D textures ->", TEX)

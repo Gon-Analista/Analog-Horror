@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bcrhtr0garvcj"
-path="res://.godot/imported/pres_hair.png-406d2dfd6616c579f19e5c157dd81ee4.ctex"
+uid="uid://chrop1o8gdecl"
+path="res://.godot/imported/presenter_face.png-ad4563c2ff2536d9c48fb47c65c1d40b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/pres_hair.png"
-dest_files=["res://.godot/imported/pres_hair.png-406d2dfd6616c579f19e5c157dd81ee4.ctex"]
+source_file="res://assets/textures/presenter_face.png"
+dest_files=["res://.godot/imported/presenter_face.png-ad4563c2ff2536d9c48fb47c65c1d40b.ctex"]
 
 [params]
 

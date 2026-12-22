@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha;
+render_mode cull_back;
 
 // La Presentadora's painted face as it reaches the screen at the end of a
 // dying broadcast: the rows tear sideways, the dark of the eyes smears
@@ -10,6 +10,7 @@ render_mode cull_disabled, depth_prepass_alpha;
 // (stepped time), not smoothly.
 
 uniform sampler2D face : source_color, filter_nearest_mipmap;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap;
 uniform float amount = 0.2;
 
 float hash(vec2 p) {
@@ -47,7 +48,6 @@ void fragment() {
 	c.rgb *= 0.86 + 0.14 * step(0.5, fract(UV.y * 48.0));
 	ALBEDO = c.rgb;
 	EMISSION = c.rgb * (0.12 + 0.2 * amount);
+	NORMAL_MAP = texture(relief, uv).rgb;
 	ROUGHNESS = 0.6;
-	ALPHA = c.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }

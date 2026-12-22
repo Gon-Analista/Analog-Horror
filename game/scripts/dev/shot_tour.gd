@@ -38,6 +38,10 @@ func run_tour(main: Node, dir: String) -> void:
 		await neck_shots(main, dir)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--face-only"):  # dev: its face, just before it strikes
+		await face_shots(main, dir)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--physics-only"):  # dev: the loose things, the lamps
 		await physics_shots(main, dir)
 		get_tree().quit()
@@ -56,7 +60,7 @@ func run_tour(main: Node, dir: String) -> void:
 		if child is ReadableScreen:
 			run._on_interact(child)
 	# The programme, then each step of it going wrong (by how long it has
-	# been watched), then the alert; then the broadcast turned, and a hijack.
+	# been watched), then the alert; then the notice again with its false rule.
 	var at := func(w: float) -> void:
 		while tv.watched < w:
 			await get_tree().process_frame
@@ -81,9 +85,6 @@ func run_tour(main: Node, dir: String) -> void:
 	tv.set_corrupted()
 	await _wait(1.0)
 	await _shot(dir, "04c_tv_corrupt")
-	tv._hijack_in = 0.0
-	await _wait(0.35)
-	await _shot(dir, "04d_tv_hijack")
 	entity.state = Entity.State.STALKING  # woken by the alert; keep it still for the tour
 	# The monitor (Alt+F1), as the entity wanders.
 	entity.set_physics_process(true)
@@ -668,6 +669,53 @@ func _clean_shot(main: Node, dir: String, shot_name: String) -> void:
 	await get_tree().process_frame
 	await _shot(dir, shot_name)
 	post.visible = true
+
+
+## The moment before it strikes (Entity.face_clear): running at you, at a few
+## distances, with the clearing and without it; and a trace of footprints.
+##   godot --path game -- --shots <dir> --face-only
+func face_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	var entity: Entity = main.entity
+	var level: Level = main.run.level
+	entity.set_physics_process(false)
+	player.set_physics_process(true)
+	entity.quiet = true
+	entity.state = Entity.State.STALKING
+	var space := entity.get_world_3d().direct_space_state
+	for c: Vector3i in level.layout.distances(level.layout.nearest_walkable(Vector3i(1, 0, 1))).keys():
+		var far := c + Vector3i(0, 0, 6)
+		if c.y != 0 or not level.layout.is_walkable(far) \
+				or not entity._clear(space, level.center(c) + Vector3.UP * 1.4, level.center(far) + Vector3.UP * 1.4) \
+				or not entity._clear(space, level.center(c) + Vector3.UP * 0.4, level.center(far) + Vector3.UP * 0.4):
+			continue
+		player.global_position = level.center(c)
+		player.set_view(PI, 0.0)
+		player.camcorder.force_held = true
+		await _wait(0.8)
+		for d: float in [4.0, 2.4, 1.5]:
+			for clear in [false, true]:
+				entity.global_position = level.center(c) + Vector3(0, 0, d)
+				entity.net_pos = entity.global_position
+				entity.mode = Entity.Mode.CHASE
+				entity._face_cool = 9999.0
+				entity._face_left = 0.0
+				await _wait(0.5)
+				if clear:
+					entity._face_left = 9999.0
+					await _wait(0.4)
+				await _shot(dir, "face_%.1fm_%s" % [d, "clear" if clear else "before"])
+		entity._face_left = 0.0
+		player.camcorder.force_held = false
+		entity.global_position = Vector3(-60, -40, -60)
+		entity.net_pos = entity.global_position
+		await _wait(1.0)
+		entity.trace_steps(PackedVector3Array([level.center(c) + Vector3(0.5, 0, 1.2), level.center(c) + Vector3(-0.4, 0, 5.0)]))
+		player.set_view(PI, -0.4)
+		await _wait(1.0)
+		await _shot(dir, "trace_steps")
+		return
+	print("FACE shots: no room for it")
 
 
 ## La Visita hunting with its neck (Mode.NECK): its neck coming in through

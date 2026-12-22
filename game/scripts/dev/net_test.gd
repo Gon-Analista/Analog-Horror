@@ -60,6 +60,18 @@ func run_test(main: Node) -> void:
 	await _wait(2.0)
 	print("NETNECK role=%s mode=%s path=%d reach=%.1f head=%s" % [Net.test_role, Entity.Mode.keys()[ent.mode], ent.neck_path.size(), ent.neck_reach,
 			str(ent.head_pos().snapped(Vector3.ONE * 0.5))])
+	# The false notice, a retreat and its traces: the same rule, mode and
+	# footprints on both.
+	if multiplayer.is_server():
+		run.tv.set_corrupted()
+		ent._set_mode(Entity.Mode.WANDER, 0.0, "prueba de red")
+		ent._start_retreat()
+		var at := run.level.center(run.level.nearest_walkable(run.level.cell_of(main.player.global_position)))
+		ent.trace_steps.rpc(PackedVector3Array([at, at + Vector3(2.0, 0, 0)]))
+		ent.trace_lamp.rpc(0)
+	await _wait(1.0)
+	print("NETRETREAT role=%s mode=%s quiet=%s rule=%d marks=%d text=%s" % [Net.test_role, Entity.Mode.keys()[ent.mode], ent.quiet, run.tv.false_rule,
+			ent._soot._marks.filter(func(m: Array) -> bool: return (m[0] as Decal).visible).size(), run.tv.text().md5_text()])
 	var other: Player = null
 	for p: Player in run.players.values():
 		if p != me:

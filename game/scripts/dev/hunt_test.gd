@@ -45,6 +45,9 @@ func run_test(main: Node) -> void:
 		await get_tree().create_timer(step).timeout
 		t += step
 		var m := entity.mode
+		if fmod(t, 10.0) < step and entity.director:
+			print("HUNT %5.1fs menace %.0f of %.0f (%s, %d steps from the nearest)" % [t, entity.director.menace, Tuning.MENACE_FULL, Entity.Mode.keys()[m],
+					run.players.values().filter(func(p: Player) -> bool: return p.alive and p != me).map(func(p: Player) -> int: return entity.steps_to(p.global_position)).reduce(func(a: int, b: int) -> int: return mini(a, b), 999)])
 		modes[Entity.Mode.keys()[m]] = float(modes.get(Entity.Mode.keys()[m], 0.0)) + step
 		if m == Entity.Mode.NECK and last_mode != Entity.Mode.NECK:
 			necks += 1

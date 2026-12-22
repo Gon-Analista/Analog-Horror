@@ -22,8 +22,18 @@ func run_smoke(main: Node) -> void:
 	# (Its neck on its own would get in the way of the checks of its other
 	# ways; _check_neck tests it.)
 	entity._neck_cool = 9999.0
+	if OS.get_cmdline_user_args().has("--retreat-only"):  # dev: leaving, its face, the false notice
+		entity.wake()
+		entity.director.menace = -9999.0  # (it does not go away on its own: _check_retreat)
+		await _check_retreat(run, player, entity)
+		await _check_face(run, player, entity)
+		_check_false_notice(run)
+		print("SMOKE done, %d failed" % _fails)
+		get_tree().quit(1 if _fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--neck-only"):  # dev: just the neck
 		entity.wake()
+		entity.director.menace = -9999.0  # (it does not go away on its own: _check_retreat)
 		await _check_neck(run, player, entity)
 		print("SMOKE done, %d failed" % _fails)
 		get_tree().quit(1 if _fails > 0 else 0)
@@ -159,6 +169,7 @@ func run_smoke(main: Node) -> void:
 	player.set_view(atan2(-dir.x, -dir.y))
 	entity.global_position = run.level.center(start + Vector3i(dir.x * 5, 0, dir.y * 5))
 	entity.wake()
+	entity.director.menace = -9999.0  # (it does not go away on its own: _check_retreat)
 	player.net_god = true
 	player.camcorder.force_held = true
 	entity._learn(player, true, true)
@@ -287,6 +298,9 @@ func run_smoke(main: Node) -> void:
 	await _check_windows(run, player)
 	await _check_corner(run, player, entity)
 	await _check_neck(run, player, entity)
+	await _check_retreat(run, player, entity)
+	await _check_face(run, player, entity)
+	_check_false_notice(run)
 	# Translations: English loaded and complete for what the menu shows;
 	# Spanish (the source) shows the text itself.
 	var was := TranslationServer.get_locale()
@@ -1187,6 +1201,167 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 	player.net_god = false
 	player.alive = was_alive
 	run.phase = was_phase
+
+
+## Enough of them (Director.menace): it goes away to the far end, silent and
+## no faster than ever, deaf to noises; only traces of it are left near the
+## player; then it comes back.
+func _check_retreat(run: Run, player: Player, entity: Entity) -> void:
+	var level := run.level
+	var was_phase := run.phase
+	var was_alive := player.alive
+	var was_processing := entity.is_physics_processing()
+	run.phase = Run.Phase.PLAYING
+	player.alive = true
+	player.net_god = true
+	player.set_physics_process(false)
+	entity.set_physics_process(false)
+	entity.vanishing = false
+	entity.gone = false
+	entity.state = Entity.State.STALKING
+	entity.enraged = false
+	entity.hunt_only = false
+	entity.cry_pending = false
+	entity._grace = 0.0
+	entity._recover = 0.0
+	var spot := level.layout.nearest_walkable(level.cell_of(level.center(Vector3i(1, 0, 1))))
+	player.global_position = level.center(spot)
+	player.light_on = false
+	# Eight steps off, unaware: near enough to weigh on them.
+	var dist := level.layout.distances(spot)
+	for c: Vector3i in dist.keys():
+		if int(dist[c]) == Tuning.MENACE_STEPS and c.y == 0 and level.layout.room_at(c) != level.layout.room_at(spot) \
+				and not entity._clear(entity.get_world_3d().direct_space_state, level.center(c) + Vector3.UP * 1.4, level.center(spot) + Vector3.UP * 1.4):
+			entity.global_position = level.center(c)
+			break
+	entity.net_pos = entity.global_position
+	entity.resume()
+	entity._set_mode(Entity.Mode.WANDER, 0.0, "prueba")
+	entity.director.menace = Tuning.MENACE_FULL - 0.1
+	entity.director.hold(60.0)
+	entity.set_physics_process(true)
+	var t := 0.0
+	while entity.mode != Entity.Mode.RETREAT and t < 15.0:
+		await _wait(0.1)
+		t += 0.1
+	var left := entity.mode == Entity.Mode.RETREAT and entity.quiet
+	var top := 0.0
+	var prev := entity.global_position
+	var deaf := true
+	entity.director._trace_in = 0.0
+	entity.hear(player.global_position, 999.0)
+	t = 0.0
+	while not entity._in_lair and t < 45.0:
+		await _wait(0.2)
+		t += 0.2
+		var moved := entity.global_position - prev
+		if absf(moved.y) < 0.02:
+			top = maxf(top, _flat_len(moved) / 0.2)
+		prev = entity.global_position
+		deaf = deaf and entity.mode == Entity.Mode.RETREAT
+	var away := entity.steps_to(player.global_position)
+	_check("retreat: after enough of it, it leaves for the far end of the house, silent, deaf to noises, no faster than it ever goes",
+			left and deaf and entity._in_lair and away > Tuning.RETREAT_KEEP_OFF and top < Tuning.SPRINT_SPEED * 1.3,
+			"left=%s deaf=%s there=%s %d steps top=%.1f m/s events=%s" % [left, deaf, entity._in_lair, away, top, entity.events.slice(0, 4)])
+	# Traces: several, at least one of footprints near the player.
+	var since := entity._soot._clock
+	for i in 12:
+		entity.director._trace_in = 0.0
+		await _wait(0.1)
+	_check("retreat: meanwhile its footprints turn up near them", _marks_near(entity, player, since) > 3, "%d" % _marks_near(entity, player, since))
+	entity._mode_left = 0.1
+	await _wait(0.4)
+	_check("retreat: then it comes back, calm again", entity.mode != Entity.Mode.RETREAT and entity.director.menace < 5.0 and not entity.quiet,
+			"mode=%s menace=%.1f quiet=%s" % [Entity.Mode.keys()[entity.mode], entity.director.menace, entity.quiet])
+	entity.director.menace = -9999.0
+	entity.resume()
+	entity.set_physics_process(was_processing)
+	player.set_physics_process(true)
+	player.net_god = false
+	player.alive = was_alive
+	run.phase = was_phase
+
+
+## Marks left since `since` (EntitySoot's clock) within a few rooms of `p`.
+func _marks_near(entity: Entity, p: Player, since: float) -> int:
+	return entity._soot._marks.filter(func(m: Array) -> bool: return m[1] >= since and (m[0] as Decal).visible \
+			and (m[0] as Decal).global_position.distance_to(p.global_position) < 14.0).size()
+
+
+## Running at you, about to reach you: its face, on camera only.
+func _check_face(run: Run, player: Player, entity: Entity) -> void:
+	var level := run.level
+	var was_alive := player.alive
+	player.alive = true
+	var held := player.inventory.get_slot("right")
+	player.has_camera = true
+	player.inventory.set_slot("right", "camcorder")
+	player.camcorder.battery = 100.0
+	entity.set_physics_process(false)
+	entity.vanishing = false
+	entity.gone = false
+	entity.state = Entity.State.STALKING
+	var space := entity.get_world_3d().direct_space_state
+	var cell := level.layout.nearest_walkable(Vector3i(1, 0, 1))
+	for c: Vector3i in level.layout.distances(cell).keys():
+		if level.layout.is_walkable(c + Vector3i(0, 0, 2)) \
+				and entity._clear(space, level.center(c) + Vector3.UP * 1.4, level.center(c + Vector3i(0, 0, 2)) + Vector3.UP * 1.4):
+			cell = c
+			break
+	player.global_position = level.center(cell)
+	player.set_view(PI, 0.0)
+	entity.global_position = level.center(cell) + Vector3(0, 0, 1.8)
+	entity.net_pos = entity.global_position
+	entity._set_mode(Entity.Mode.CHASE, 0.0, "prueba")
+	entity._face_cool = 0.0
+	player.camcorder.force_held = false
+	await _wait(0.8)
+	var unseen := entity.face_clear
+	entity._face_cool = 0.0
+	player.camcorder.force_held = true
+	var seen := 0.0
+	for i in 15:
+		await _wait(0.1)
+		seen = maxf(seen, entity.face_clear)
+	_check("its face shows for the moment before it strikes, on camera, and then no more",
+			unseen == 0.0 and seen > 0.95 and entity.face_clear < 0.05, "naked eye %.2f, on camera %.2f, after %.2f" % [unseen, seen, entity.face_clear])
+	player.camcorder.force_held = false
+	entity._set_mode(Entity.Mode.WANDER, 0.0, "prueba")
+	entity.resume()
+	player.inventory.set_slot("right", held)
+	player.alive = was_alive
+
+
+## The false notice: the same as the true one but for one rule, and never
+## the same one two nights running.
+func _check_false_notice(run: Run) -> void:
+	var tv := run.tv
+	var was := [Settings.last_false_rule, tv.state, tv.false_rule, tv.powered]
+	tv._show_rules(false)
+	var truth := tv.text().split("\n")
+	var look := [tv._title.text, tv._crawl.text, tv._audio.volume_db]
+	var ok := true
+	var seen := {}
+	for night in 40:
+		var last: int = Settings.last_false_rule
+		tv.set_corrupted()
+		tv._show_rules(true)
+		var lie := tv.text().split("\n")
+		var changed := 0
+		for i in mini(truth.size(), lie.size()):
+			changed += int(truth[i] != lie[i])
+		seen[tv.false_rule] = true
+		ok = ok and lie.size() == truth.size() and changed == 1 and tv.false_rule != last \
+				and look == [tv._title.text, tv._crawl.text, tv._audio.volume_db]
+	_check("the false notice is the true one with a single rule changed, another one each night",
+			ok and seen.size() == TvBroadcast.FALSE_RULES.size(), "ok=%s rules seen=%s" % [ok, seen.keys()])
+	Settings.last_false_rule = was[0]
+	Settings.save()
+	tv.state = was[1]
+	tv.false_rule = was[2]
+	tv._apply_state()
+	if not was[3]:
+		tv.power_off()
 
 
 func _flat_len(v: Vector3) -> float:

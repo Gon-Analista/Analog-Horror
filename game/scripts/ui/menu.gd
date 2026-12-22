@@ -1,6 +1,7 @@
 extends Control
-## Title and lobby. A dark room lit only by an old TV playing the show on a
-## worn tape that now and then goes wrong for a moment; the sign-off music
+## Title and lobby. The living room at night (tools/gen_menu_room.py), lit
+## only by an old TV playing the show on a worn tape that now and then goes
+## wrong for a moment, the Vecinito plush sat beside it; the sign-off music
 ## plays. Solo, create a room (online code), join with a
 ## code (or a LAN address, for development), see who is in, start.
 ## Dev flags (after "--"): --smoke / --shots go straight to the house;
@@ -12,8 +13,11 @@ extends Control
 
 const SHOW_SHEET := "res://assets/textures/tv_show.png"
 const FRAME := Vector2i(320, 240)
-## The TV in the room (base 480x270 coordinates).
-const TV_RECT := Rect2(236, 38, 224, 168)
+const ROOM_SHEET := "res://assets/branding/menu_room.webp"
+const ROOM_LIT := "res://assets/branding/menu_room_tv.webp"
+## The picture of the TV in the room (base 480x270 coordinates; SCREEN in
+## tools/gen_menu_room.py).
+const TV_RECT := Rect2(210, 60, 168, 126)
 const TEXT := Color(0.9, 0.9, 0.84)
 const DIM := Color(0.6, 0.6, 0.58)
 const ACCENT := Color(1.0, 0.82, 0.3)
@@ -22,7 +26,10 @@ const FONT := 13
 
 var _atlas: AtlasTexture
 var _music: AudioStreamPlayer
-var _glow: TextureRect
+var _room_light: ShaderMaterial
+## Behind the panels wider than the main menu: the room, dimmed.
+var _scrim: TextureRect
+var _help: Label
 var _disturb: ShaderMaterial
 var _glitch := 0.0
 var _t := 0.0
@@ -155,7 +162,14 @@ func _process(delta: float) -> void:
 		_glitch = 0.35
 	_atlas.region = TvShow.region(frame)
 	_disturb.set_shader_parameter("disturb", 0.75 if _glitch > 0.0 else 0.1 + 0.04 * sin(_t * 0.7))
-	_glow.modulate.a = (0.55 if _glitch > 0.0 else 0.85) + 0.08 * sin(_t * 9.0) * sin(_t * 2.3)
+	# The light of the picture on the room, breathing with the old tube.
+	# (With fewer flashes, it does not follow the glitches.)
+	var region := TvShow.region(TvShow.at(_t)[0]) if Settings.reduce_flashes else _atlas.region
+	var sheet := _atlas.atlas.get_size()
+	_room_light.set_shader_parameter("frame_uv", Vector4(region.position.x / sheet.x, region.position.y / sheet.y, region.size.x / sheet.x, region.size.y / sheet.y))
+	_room_light.set_shader_parameter("power", 1.0 + 0.07 * sin(_t * 9.0) * sin(_t * 2.3))
+	_scrim.modulate.a = move_toward(_scrim.modulate.a, 0.0 if _main_box.visible else 1.0, delta * 5.0)
+	_help.visible = _status.text == ""
 	if _title:
 		var jump := _glitch > 0.0
 		_title.position = Vector2(_rng.randf_range(-3.0, 3.0), _rng.randf_range(-1.0, 1.0)) if jump else Vector2.ZERO
@@ -313,24 +327,7 @@ func _build() -> void:
 	room.set_anchors_preset(Control.PRESET_FULL_RECT)
 	room.color = Color(0.015, 0.015, 0.025)
 	add_child(room)
-	# The TV's light spilling into the dark room.
-	_glow = TextureRect.new()
-	var grad := GradientTexture2D.new()
-	grad.fill = GradientTexture2D.FILL_RADIAL
-	grad.fill_from = Vector2(0.5, 0.5)
-	grad.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
-	g.set_color(0, Color(0.35, 0.5, 0.75, 0.32))
-	g.set_color(1, Color(0.35, 0.5, 0.75, 0.0))
-	grad.gradient = g
-	grad.width = 128
-	grad.height = 128
-	_glow.texture = grad
-	_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_glow.position = TV_RECT.get_center() - Vector2(260, 200)
-	_glow.size = Vector2(520, 400)
-	add_child(_glow)
-	# The screen; the set (tools/gen_menu_tv.py) goes over it, its glass cut out.
+	# The screen; the room goes over it, the glass of the set cut out.
 	var screen := TextureRect.new()
 	_atlas = AtlasTexture.new()
 	_atlas.atlas = load(SHOW_SHEET)
@@ -355,15 +352,34 @@ func _build() -> void:
 	crt.shader = load("res://shaders/crt_glass.gdshader")
 	lines.material = crt
 	add_child(lines)
-	var set_art := TextureRect.new()
-	set_art.texture = load("res://assets/branding/menu_tv.png")
-	set_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	set_art.stretch_mode = TextureRect.STRETCH_SCALE
-	set_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	set_art.position = Vector2(214, 0)
-	set_art.size = Vector2(266, 262)
-	set_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(set_art)
+	var art := TextureRect.new()
+	art.texture = load(ROOM_SHEET)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_room_light = ShaderMaterial.new()
+	_room_light.shader = load("res://shaders/menu_room.gdshader")
+	_room_light.set_shader_parameter("lit_tex", load(ROOM_LIT))
+	_room_light.set_shader_parameter("show_tex", _atlas.atlas)
+	art.material = _room_light
+	add_child(art)
+	_scrim = TextureRect.new()
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.0, 0.0, 0.01, 0.86))
+	fade.set_color(1, Color(0.0, 0.0, 0.01, 0.0))
+	fade.set_offset(0, 0.62)
+	var across := GradientTexture2D.new()
+	across.gradient = fade
+	across.width = 128
+	across.height = 1
+	_scrim.texture = across
+	_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_scrim.size = Vector2(430, 270)
+	_scrim.modulate.a = 0.0
+	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_scrim)
 
 	_music = AudioStreamPlayer.new()
 	_music.stream = Sfx.get_stream("menu_theme", true)
@@ -374,7 +390,7 @@ func _build() -> void:
 	create_tween().tween_property(_music, "volume_db", -6.0, 2.5)
 
 	var col := VBoxContainer.new()
-	col.position = Vector2(26, 22)
+	col.position = Vector2(26, 14)
 	col.custom_minimum_size = Vector2(250, 0)
 	col.add_theme_constant_override("separation", 4)
 	add_child(col)
@@ -397,20 +413,19 @@ func _build() -> void:
 	var name_row := HBoxContainer.new()
 	name_row.add_child(_label(tr("NOMBRE "), FONT, DIM))
 	_name_edit = _edit(Net.my_name, 16)
-	_name_edit.custom_minimum_size = Vector2(140, 0)
+	_name_edit.custom_minimum_size = Vector2(122, 0)
 	name_row.add_child(_name_edit)
 	col.add_child(name_row)
 	_name_row = name_row
-	col.add_child(_spacer(6))
+	col.add_child(_spacer(2))
 
 	_main_box = VBoxContainer.new()
-	_main_box.add_theme_constant_override("separation", 2)
+	_main_box.add_theme_constant_override("separation", 4)
 	col.add_child(_main_box)
 	_main_box.add_child(_button(tr("JUGAR SOLO"), _solo))
 	_main_box.add_child(_tapes_button())
 	_main_night = _night_button()
 	_main_box.add_child(_main_night)
-	_main_box.add_child(_button(tr("OPCIONES"), func() -> void: _show_options(true)))
 	_main_box.add_child(_button(tr("CREAR SALA ONLINE"), _host))
 	_join_box = HBoxContainer.new()
 	_main_box.add_child(_join_box)
@@ -421,8 +436,13 @@ func _build() -> void:
 	_join_box.add_child(_code_edit)
 	if OS.is_debug_build():
 		_join_box.add_child(_button(tr("LAN"), _host_lan))  # development: a room on the local network
-	_main_box.add_child(_button(tr("CRÉDITOS"), func() -> void: _show_credits(true)))
-	_main_box.add_child(_button(tr("SALIR"), func() -> void: get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)))
+	_main_box.add_child(_button(tr("OPCIONES"), func() -> void: _show_options(true)))
+	var last := HBoxContainer.new()  # (on one line: everything has to fit in 270)
+	last.add_theme_constant_override("separation", 10)
+	last.add_child(_button(tr("CRÉDITOS"), func() -> void: _show_credits(true)))
+	last.add_child(_button(tr("SALIR"), func() -> void: get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)))
+	_main_box.add_child(last)
+	_tighten(_main_box)
 
 	_build_options(col)
 	_build_access(col)
@@ -478,14 +498,15 @@ func _build() -> void:
 	_start = _button(tr("EMPEZAR LA NOCHE"), func() -> void: Net.start_game(randi()))
 	_lobby_box.add_child(_start)
 	_lobby_box.add_child(_button(tr("SALIR DE LA SALA"), _leave))
+	_tighten(_lobby_box)
 
 	_status = _label("", 11, Color(1.0, 0.55, 0.45))
 	_status.position = Vector2(26, 250)
 	_status.size = Vector2(430, 14)
 	add_child(_status)
-	var help := _label(tr("Auriculares recomendados."), 10, DIM)
-	help.position = Vector2(330, 252)
-	add_child(help)
+	_help = _label(tr("Auriculares recomendados."), 10, DIM)
+	_help.position = Vector2(344, 254)
+	add_child(_help)
 
 
 ## How many tapes the night asks for (the house grows with them): click for

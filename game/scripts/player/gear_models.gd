@@ -1,29 +1,18 @@
 class_name GearModels
 extends RefCounted
-## Low-poly models of the crew's gear, shared by the first-person view and
-## the avatar the others see: the 1989 VHS camcorder and the flashlight.
-## Built from primitives with pixel textures (placeholders with the final
-## silhouette), then merged into one mesh per model (MeshMerge): the parts
-## that light up or move stay apart, by name.
+## What the crew carries and picks up, shared by the first-person view, the
+## avatar the others see and the pickups: the 1989 VHS camcorder, the
+## flashlight, batteries and tapes, and the hands that hold them. Modelled
+## in Blender (tools/gen_gear_3d.py): one mesh per piece in gear.glb and one
+## texture and one material for all of it, so each thing is one draw call,
+## plus one for the part that lights up (a child, by name).
 
+const MODELS := "res://assets/models/gear.glb"
+## The hands have their own (tools/gen_hands_3d.py), with their own texture.
+const HANDS := "res://assets/models/hands.glb"
+
+static var _pieces := {}  # name -> ArrayMesh
 static var _mats := {}
-
-
-static func material(key: String, tint := Color.WHITE) -> StandardMaterial3D:
-	var cache := "%s@%s" % [key, tint.to_html()]
-	if _mats.has(cache):
-		return _mats[cache]
-	var m := StandardMaterial3D.new()
-	var tex := load("res://assets/textures/%s.png" % key) as Texture2D
-	if tex:
-		m.albedo_texture = tex
-	m.albedo_color = tint
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(4, 4, 4)
-	m.roughness = 0.8
-	_mats[cache] = m
-	return m
 
 
 static func flat(color: Color, emission := 0.0) -> StandardMaterial3D:
@@ -41,232 +30,126 @@ static func flat(color: Color, emission := 0.0) -> StandardMaterial3D:
 	return m
 
 
-## The camcorder, lens forward (-Z), viewfinder at the back-left. Its red
-## tally light is the child named "Tally" (on while recording).
-static func camcorder() -> Node3D:
+static func _piece(name: String) -> ArrayMesh:
+	if _pieces.is_empty():
+		for file: String in [MODELS, HANDS]:
+			var root := (load(file) as PackedScene).instantiate()
+			for n in root.find_children("*", "MeshInstance3D", true, false):
+				_pieces[String(n.name)] = (n as MeshInstance3D).mesh
+			root.free()
+	if not _pieces.has(name):
+		push_error("GearModels: no piece '%s' (run tools/gen_gear_3d.py or gen_hands_3d.py and import)" % name)
+	return _pieces.get(name)
+
+
+## The one material of all the gear. `tint`: for the sleeve, painted
+## pale (the jacket of each one).
+static func gear_material(tint := Color.WHITE) -> StandardMaterial3D:
+	var cache := "gear@%s" % tint.to_html()
+	if _mats.has(cache):
+		return _mats[cache]
+	var m := StandardMaterial3D.new()
+	var tex := load("res://assets/textures/gear.png") as Texture2D
+	var relief := load("res://assets/textures/gear_n.png") as Texture2D
+	m.albedo_texture = tex
+	m.albedo_color = tint
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.normal_enabled = true
+	m.normal_texture = relief
+	# The roughness travels in the colour's alpha and the metal in the
+	# relief's blue (the engine works that one out): two textures less.
+	m.roughness_texture = tex
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+	m.metallic = 1.0
+	m.metallic_texture = relief
+	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	if tint == Color.WHITE:
+		m.emission_enabled = true  # a faint glow: something there, in the dark
+		m.emission_texture = load("res://assets/textures/gear_e.png")
+		m.emission_energy_multiplier = 0.12
+	_mats[cache] = m
+	return m
+
+
+## The hands', painted pale to take the skin of each one.
+static func hand_material(skin: Color) -> StandardMaterial3D:
+	var cache := "hand@%s" % skin.to_html()
+	if _mats.has(cache):
+		return _mats[cache]
+	var m := StandardMaterial3D.new()
+	var tex := load("res://assets/textures/hands.png") as Texture2D
+	m.albedo_texture = tex
+	m.albedo_color = skin
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/textures/hands_n.png")
+	m.roughness_texture = tex
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+	_mats[cache] = m
+	return m
+
+
+static func _part(name: String, m: Material, piece := "") -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	mi.mesh = _piece(piece if piece != "" else name)
+	mi.material_override = m
+	return mi
+
+
+static func _model(name: String, piece: String) -> Node3D:
 	var root := Node3D.new()
-	root.name = "CamcorderModel"
-	var body := _box(Vector3(0.09, 0.11, 0.22), material("camcorder"))
-	root.add_child(body)
-	var lens := _cyl(0.035, 0.045, 0.09, flat(Color(0.08, 0.08, 0.09)))
-	lens.rotation.x = PI / 2
-	lens.position = Vector3(0.0, 0.01, -0.15)
-	root.add_child(lens)
-	var glass := _cyl(0.026, 0.026, 0.004, flat(Color(0.25, 0.3, 0.4), 0.3))
-	glass.rotation.x = PI / 2
-	glass.position = Vector3(0.0, 0.01, -0.196)
-	root.add_child(glass)
-	var finder := _cyl(0.018, 0.018, 0.08, flat(Color(0.1, 0.1, 0.1)))
-	finder.rotation.x = PI / 2
-	finder.position = Vector3(-0.055, 0.045, 0.06)
-	root.add_child(finder)
-	var handle := _box(Vector3(0.03, 0.02, 0.14), flat(Color(0.12, 0.12, 0.12)))
-	handle.position = Vector3(0.0, 0.075, -0.01)
-	root.add_child(handle)
-	var strap := _box(Vector3(0.012, 0.07, 0.12), flat(Color(0.2, 0.15, 0.1)))
-	strap.position = Vector3(0.052, -0.005, 0.0)
-	root.add_child(strap)
-	var tally := MeshInstance3D.new()
-	tally.name = "Tally"
-	var dot := SphereMesh.new()
-	dot.radius = 0.008
-	dot.height = 0.016
-	dot.radial_segments = 6
-	dot.rings = 3
-	tally.mesh = dot
-	tally.material_override = flat(Color(1.0, 0.1, 0.05), 4.0)
-	tally.position = Vector3(0.03, 0.05, -0.1)
+	root.name = name
+	root.add_child(_part("Body", gear_material(), piece))
+	return root
+
+
+## The camcorder, lens forward (-Z), viewfinder at the back-left, the hand
+## strap on the right. Its red tally light is the child named "Tally" (on
+## while recording).
+static func camcorder() -> Node3D:
+	var root := _model("CamcorderModel", "camcorder")
+	var tally := _part("Tally", flat(Color(1.0, 0.1, 0.05), 4.0), "camcorder_tally")
 	tally.visible = false
 	root.add_child(tally)
-	MeshMerge.merge_children(root, ["Tally"], "camcorder")
 	return root
 
 
-## The flashlight, beam forward (-Z): a black rubber grip with rings, a
-## knurled tail cap, a chrome bezel and a dim lens (the light itself is a
-## SpotLight3D; the lens only hints at it).
+## The flashlight, beam forward (-Z). Its glass is the child named "Lamp"
+## (the light itself is a SpotLight3D; the glass only hints at it).
 static func flashlight() -> Node3D:
-	var root := Node3D.new()
-	root.name = "FlashlightModel"
-	var rubber := flat(Color(0.07, 0.07, 0.08))
-	var tube := _cyl(0.016, 0.016, 0.13, rubber)
-	tube.rotation.x = PI / 2
-	root.add_child(tube)
-	for z: float in [-0.02, 0.01, 0.04]:
-		var ring := _cyl(0.0175, 0.0175, 0.008, flat(Color(0.13, 0.13, 0.14)))
-		ring.rotation.x = PI / 2
-		ring.position.z = z
-		root.add_child(ring)
-	var tail := _cyl(0.017, 0.017, 0.02, flat(Color(0.18, 0.18, 0.19)))
-	tail.rotation.x = PI / 2
-	tail.position.z = 0.074
-	root.add_child(tail)
-	var head := _cyl(0.018, 0.026, 0.045, rubber)  # rotated: the bottom faces forward
-	head.rotation.x = PI / 2
-	head.position.z = -0.085
-	root.add_child(head)
-	var chrome := StandardMaterial3D.new()
-	chrome.albedo_color = Color(0.55, 0.55, 0.58)
-	chrome.metallic = 0.9
-	chrome.roughness = 0.3
-	var bezel := _cyl(0.027, 0.027, 0.008, chrome)
-	bezel.rotation.x = PI / 2
-	bezel.position.z = -0.11
-	root.add_child(bezel)
-	var lens := _cyl(0.022, 0.022, 0.002, flat(Color(1.0, 0.92, 0.75), 0.5))
-	lens.name = "Lamp"
-	lens.rotation.x = PI / 2
-	lens.position.z = -0.115
-	root.add_child(lens)
-	MeshMerge.merge_children(root, ["Lamp"], "flashlight")
+	var root := _model("FlashlightModel", "flashlight")
+	root.add_child(_part("Lamp", flat(Color(1.0, 0.92, 0.75), 0.5), "flashlight_lamp"))
 	return root
 
 
-## A camcorder battery pack, 1989: a ribbed grey slab with an orange band,
-## brass contacts at one end and a little green charge light (the child
-## named "Led"). About 11 cm long, lying flat, contacts towards -Z.
+## A camcorder battery pack, lying flat, contacts towards -Z: the same one
+## the camcorder has on its back. Its charge light is the child named "Led".
 static func battery() -> Node3D:
-	var root := Node3D.new()
-	root.name = "BatteryModel"
-	var shell := StandardMaterial3D.new()
-	shell.albedo_color = Color(0.2, 0.22, 0.26)
-	shell.roughness = 0.45
-	shell.metallic = 0.15
-	var body := _box(Vector3(0.072, 0.032, 0.112), shell)
-	body.position.y = 0.016
-	root.add_child(body)
-	for i in 5:  # the grip ribs on top
-		var rib := _box(Vector3(0.062, 0.003, 0.005), flat(Color(0.27, 0.29, 0.33)))
-		rib.position = Vector3(0.0, 0.0335, 0.012 + i * 0.009)
-		root.add_child(rib)
-	var band := _box(Vector3(0.0735, 0.0335, 0.022), flat(Color(0.85, 0.5, 0.15), 0.08))
-	band.position = Vector3(0.0, 0.016, -0.022)
-	root.add_child(band)
-	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color(0.8, 0.65, 0.3)
-	brass.metallic = 0.9
-	brass.roughness = 0.3
-	for x: float in [-0.018, 0.018]:
-		var contact := _box(Vector3(0.01, 0.008, 0.004), brass)
-		contact.position = Vector3(x, 0.02, -0.057)
-		root.add_child(contact)
-	var led := _box(Vector3(0.006, 0.003, 0.006), flat(Color(0.3, 1.0, 0.45), 2.5))
-	led.name = "Led"
-	led.position = Vector3(0.025, 0.0335, 0.045)
-	root.add_child(led)
-	MeshMerge.merge_children(root, ["Led"], "battery")
+	var root := _model("BatteryModel", "battery")
+	root.add_child(_part("Led", flat(Color(0.3, 1.0, 0.45), 2.5), "battery_led"))
 	return root
 
 
-## A VHS cassette, lying flat: the black shell, the clear window on top
-## with its two white reels, the paper label on the spine (towards +Z).
+## A VHS cassette, lying flat, the label of its spine towards +Z.
 static func tape() -> Node3D:
-	var root := Node3D.new()
-	root.name = "TapeModel"
-	var plastic := StandardMaterial3D.new()
-	plastic.albedo_color = Color(0.05, 0.05, 0.055)
-	plastic.roughness = 0.4
-	var shell := _box(Vector3(0.188, 0.025, 0.104), plastic)
-	shell.position.y = 0.0125
-	root.add_child(shell)
-	var window := _box(Vector3(0.1, 0.002, 0.04), flat(Color(0.16, 0.16, 0.18)))
-	window.position = Vector3(0.0, 0.0255, 0.004)
-	root.add_child(window)
-	for x: float in [-0.03, 0.03]:
-		var reel := _cyl(0.014, 0.014, 0.003, flat(Color(0.85, 0.85, 0.82)))
-		reel.position = Vector3(x, 0.0262, 0.004)
-		root.add_child(reel)
-		var hub := _cyl(0.005, 0.005, 0.0035, flat(Color(0.1, 0.1, 0.1)))
-		hub.position = Vector3(x, 0.0265, 0.004)
-		root.add_child(hub)
-	var paper := StandardMaterial3D.new()
-	paper.albedo_texture = load("res://assets/textures/tape_label.png")
-	paper.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	paper.emission_enabled = true  # a faint glow: something there, in the dark
-	paper.emission_texture = paper.albedo_texture
-	paper.emission_energy_multiplier = 0.12
-	var top_label := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.16, 0.026)
-	top_label.mesh = quad
-	top_label.material_override = paper
-	top_label.rotation.x = -PI / 2
-	top_label.position = Vector3(0.0, 0.0258, -0.034)
-	root.add_child(top_label)
-	var spine := MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(0.15, 0.018)
-	spine.mesh = sq
-	spine.material_override = paper
-	spine.position = Vector3(0.0, 0.0125, 0.0525)
-	root.add_child(spine)
-	MeshMerge.merge_children(root, [], "tape")
-	return root
+	return _model("TapeModel", "tape")
 
 
-## A U-matic master (Canal 9): a big grey studio cassette, lying flat,
-## the reel window on top, the paper label along the spine.
+## A U-matic master (Canal 9): a big grey studio cassette, lying flat.
 static func umatic() -> Node3D:
-	var root := Node3D.new()
-	root.name = "UmaticModel"
-	var plastic := StandardMaterial3D.new()
-	plastic.albedo_color = Color(0.16, 0.16, 0.17)
-	plastic.roughness = 0.45
-	var shell := _box(Vector3(0.22, 0.032, 0.14), plastic)
-	shell.position.y = 0.016
-	root.add_child(shell)
-	var window := _box(Vector3(0.13, 0.002, 0.05), flat(Color(0.08, 0.08, 0.09)))
-	window.position = Vector3(0.0, 0.0325, 0.01)
-	root.add_child(window)
-	for x: float in [-0.04, 0.04]:
-		var reel := _cyl(0.02, 0.02, 0.003, flat(Color(0.75, 0.75, 0.72)))
-		reel.position = Vector3(x, 0.0332, 0.01)
-		root.add_child(reel)
-	var paper := StandardMaterial3D.new()
-	paper.albedo_texture = load("res://assets/textures/tape_label.png")
-	paper.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	paper.emission_enabled = true  # a faint glow: something there, in the dark
-	paper.emission_texture = paper.albedo_texture
-	paper.emission_energy_multiplier = 0.12
-	var top_label := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.18, 0.03)
-	top_label.mesh = quad
-	top_label.material_override = paper
-	top_label.rotation.x = -PI / 2
-	top_label.position = Vector3(0.0, 0.0328, -0.045)
-	root.add_child(top_label)
-	var spine := MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(0.17, 0.022)
-	spine.mesh = sq
-	spine.material_override = paper
-	spine.position = Vector3(0.0, 0.016, 0.0705)
-	root.add_child(spine)
-	MeshMerge.merge_children(root, [], "umatic")
-	return root
+	return _model("UmaticModel", "umatic")
 
 
-static func _box(size: Vector3, m: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	mi.mesh = b
-	mi.material_override = m
-	return mi
+## The right hand as it holds `item` ("flashlight", "camcorder", or "" to
+## reach for something), in the space of the item.
+static func hand_mesh(item: String) -> ArrayMesh:
+	return _piece("hand_" + (item if item != "" else "open"))
 
 
-static func _cyl(top: float, bottom: float, height: float, m: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = height
-	c.radial_segments = 8
-	c.rings = 1
-	mi.mesh = c
-	mi.material_override = m
-	return mi
+## A jacket's sleeve: the cuff at the origin, the arm back along +Z.
+static func sleeve_mesh() -> ArrayMesh:
+	return _piece("sleeve")
 
 
 ## Every MeshInstance3D under `node` (to set layers / shadows in bulk).

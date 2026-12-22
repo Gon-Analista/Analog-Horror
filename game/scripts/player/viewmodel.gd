@@ -12,14 +12,21 @@ extends Node3D
 
 const LAYER_MASK := 4  # visual layer 3
 const SLEEVE_TINT := Color(0.75, 0.75, 0.72)
+## The skin of each of the crew, in the order of Net.COLORS (gen_crew_3d.py).
+const SKINS := [Color8(222, 168, 138), Color8(178, 124, 92), Color8(236, 184, 152), Color8(138, 94, 68)]
 
 ## Poses in the RIGHT hand (the left one is the mirror image): position,
-## rotation and where the glove grips it. Held low and close to the body,
+## rotation, and where the sleeve starts and which way the forearm goes from
+## there (in the item's space, as the hands of hands.glb: gen_hands_3d.py prints them). Held low and close to the body,
 ## out to the sides: they frame the view instead of covering it.
 const POSES := {
-	"camcorder": [Vector3(0.27, -0.26, -0.24), Vector3(0.18, 0.6, -0.15), Vector3(0.0, -0.08, 0.05)],
-	"flashlight": [Vector3(0.26, -0.24, -0.25), Vector3(0.06, 0.14, -0.05), Vector3(0.0, -0.035, 0.12)],
+	"camcorder": [Vector3(0.27, -0.235, -0.31), Vector3(0.18, 0.6, -0.15), Vector3(0.0713, -0.0804, 0.0803), Vector3(0.245, -0.735, 0.633)],
+	"flashlight": [Vector3(0.25, -0.205, -0.33), Vector3(0.06, 0.14, -0.05), Vector3(0.0745, -0.0156, 0.1042), Vector3(0.441, -0.401, 0.803)],
+	"": [Vector3(0.24, -0.23, -0.3), Vector3(0.1, 0.3, 0.0), Vector3(0.0041, 0.0036, 0.125), Vector3(0.121, -0.202, 0.972)],
 }
+## What the hand brings up from the floor, in an empty hand and in a full one.
+const CARRY := Vector3(0.0, -0.034, -0.04)
+const CARRY_UNDER := Vector3(0.0, -0.067, -0.045)
 const CAM_UP := Vector3(0.03, -0.03, -0.16)
 const GRAB_TIME := 0.34
 const STOW_TIME := 0.2
@@ -27,7 +34,7 @@ const INSERT_TIME := 0.62
 
 var raise := 0.0
 var tint := SLEEVE_TINT
-## side -> {"node", "arm", "glove", "models": {item: Node3D}, "item", "carry"}
+## side -> {"node", "arm" (hand and sleeve), "models": {item: Node3D}, "item", "carry"}
 var _hands := {}
 var _sway := Vector2.ZERO
 var _bob := 0.0
@@ -44,18 +51,18 @@ func _ready() -> void:
 		var node := Node3D.new()
 		add_child(node)
 		var arm := _arm()
+		arm.scale.x = 1.0 if side == "right" else -1.0  # the hands are right hands
 		node.add_child(arm)
 		var models := {"camcorder": GearModels.camcorder(), "flashlight": GearModels.flashlight()}
 		for item: String in models:
 			node.add_child(models[item])
 		var carry := Node3D.new()  # what the hand brings up from the floor
 		carry.scale = Vector3.ONE * 0.75
-		carry.position = Vector3(0.0, -0.03, -0.04)
 		carry.visible = false  # only during a gesture; else it sits under the held item
 		node.add_child(carry)
 		carry.add_child(GearModels.battery())
 		carry.add_child(GearModels.tape())
-		_hands[side] = {"node": node, "arm": arm, "models": models, "item": "", "carry": carry}
+		_hands[side] = {"node": node, "arm": arm, "models": models, "item": "-", "carry": carry}
 	for m in GearModels.meshes(self):
 		m.layers = LAYER_MASK
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -69,23 +76,23 @@ func _ready() -> void:
 	set_hands("flashlight", "camcorder")
 
 
-## A gloved hand and a sleeve reaching back towards the shoulder.
+## The skin that goes with the jacket's colour.
+func _skin() -> Color:
+	var i := Net.COLORS.find(tint)
+	return SKINS[maxi(i, 0)]
+
+
+## A hand and a sleeve reaching back towards the shoulder.
 func _arm() -> Node3D:
 	var arm := Node3D.new()
 	var hand := MeshInstance3D.new()
-	hand.name = "Glove"
-	var hm := BoxMesh.new()
-	hm.size = Vector3(0.07, 0.05, 0.09)
-	hand.mesh = hm
-	hand.material_override = GearModels.flat(Color(0.18, 0.13, 0.1))
+	hand.name = "Hand"
+	hand.material_override = GearModels.hand_material(_skin())
 	arm.add_child(hand)
 	var sleeve := MeshInstance3D.new()
 	sleeve.name = "Sleeve"
-	var sm := BoxMesh.new()
-	sm.size = Vector3(0.09, 0.09, 0.32)
-	sleeve.mesh = sm
-	sleeve.material_override = GearModels.material("jacket", tint)
-	sleeve.rotation.x = 0.25
+	sleeve.mesh = GearModels.sleeve_mesh()
+	sleeve.material_override = GearModels.gear_material(tint)
 	arm.add_child(sleeve)
 	return arm
 
@@ -100,11 +107,13 @@ func set_hands(left: String, right: String) -> void:
 		h.item = item
 		for key: String in h.models:
 			(h.models[key] as Node3D).visible = key == item
-		# The glove where it grips this item (an empty hand rests low, open).
-		var grip: Vector3 = POSES[item][2] if POSES.has(item) else Vector3(0.0, -0.05, 0.08)
+		# The hand as it grips this item (an empty one is open, to reach).
+		var pose: Array = POSES.get(item, POSES[""])
 		var arm: Node3D = h.arm
-		arm.get_node("Glove").position = grip
-		arm.get_node("Sleeve").position = grip + Vector3(0.01, -0.02, 0.2)
+		(arm.get_node("Hand") as MeshInstance3D).mesh = GearModels.hand_mesh(item if POSES.has(item) else "")
+		(arm.get_node("Sleeve") as Node3D).transform = Transform3D(Basis.looking_at(-(pose[3] as Vector3)), pose[2])
+		# What it brings up from the floor goes under what it already holds.
+		(h.carry as Node3D).position = CARRY if item == "" else CARRY_UNDER
 
 
 ## Reaching down for something (Run, when a pickup is ours): "tape",
@@ -154,7 +163,7 @@ func animate(delta: float, p_raise: float, speed: float, look_delta: Vector2, fi
 		var node: Node3D = h.node
 		var sgn := 1.0 if side == "right" else -1.0
 		var item: String = h.item
-		var pose: Array = POSES.get(item, [Vector3(0.24, -0.34, -0.22), Vector3(0.1, 0.3, 0.0), Vector3.ZERO])
+		var pose: Array = POSES.get(item, POSES[""])
 		var pos: Vector3 = _mirror(pose[0], sgn)
 		var rot: Vector3 = _mirror_rot(pose[1], sgn)
 		if item == "camcorder":
@@ -232,8 +241,9 @@ func _gesture(side: String, sgn: float) -> Array:
 			if side != _act_side:
 				return none
 			var c := sin(PI * clampf(_act_t / GRAB_TIME, 0.0, 1.0))
-			# Forward and towards the middle, the hand turned down to the floor.
-			return [Vector3(-0.13 * sgn, -0.07, -0.12) * c, Vector3(-0.9, 0.25 * sgn, 0.0) * c]
+			# Forward and towards the middle, the hand turned down to the floor
+			# (not further: the forearm behind it would come up into view).
+			return [Vector3(-0.13 * sgn, -0.02, -0.12) * c, Vector3(-0.35, 0.25 * sgn, 0.0) * c]
 		"stow":
 			if side != _act_side:
 				return none

@@ -1,69 +1,34 @@
-"""Inventory icons (game/assets/textures/items.png): one 32x32 cell per
-item, in the order of Inventory.ICONS. Drawn big and reduced, then given a
-dark outline so they read on any background. Also the item sounds (grab,
-battery in, tape away) into game/assets/audio.
+"""The item sounds (grab, battery in, tape away, doors) into
+game/assets/audio. The inventory icons (game/assets/textures/items.png: one
+32x32 cell per item, in the order of Inventory.ICONS) are pictures of the
+models: gen_gear_3d.py takes them and sheet() reduces them, with a dark
+outline so they read on any background.
 
     python tools/gen_items.py
 """
-from pathlib import Path
-
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import gen_audio as A
 
-OUT = Path(__file__).resolve().parent.parent / "game" / "assets" / "textures" / "items.png"
 S = 32          # icon size
 B = S * 4       # drawn at 4x
 ORDER = ["hand", "flashlight", "camcorder", "battery", "tape"]
 
 
-def icon(name: str) -> Image.Image:
+def hand() -> Image.Image:
+    """An open hand, faint: "empty"."""
     im = Image.new("RGBA", (B, B), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    if name == "hand":  # an open glove, faint: "empty"
-        c = (150, 140, 128, 150)
-        d.rounded_rectangle((40, 58, 92, 110), 14, fill=c)
-        for i, x in enumerate((42, 55, 68, 81)):
-            d.rounded_rectangle((x, 22 + abs(i - 1.5) * 6, x + 10, 70), 5, fill=c)
-        d.rounded_rectangle((18, 62, 50, 76), 6, fill=c)
-    elif name == "flashlight":  # diagonal, lamp at the top right, a beam
-        d.polygon([(84, 30), (124, 6), (124, 54)], fill=(255, 230, 150, 34))
-        poly = [(22, 104), (34, 116), (82, 68), (70, 56)]
-        d.polygon(poly, fill=(28, 28, 32, 255))
-        for k in range(3):
-            a = 40 + k * 10
-            d.line([(a - 8, 100 - k * 10 + 8), (a + 4, 112 - k * 10 + 8)], fill=(60, 60, 66, 255), width=4)
-        d.polygon([(66, 52), (86, 72), (100, 50), (88, 38)], fill=(36, 36, 40, 255))
-        d.polygon([(86, 36), (102, 52), (108, 46), (92, 30)], fill=(190, 190, 196, 255))
-        d.polygon([(90, 34), (104, 48), (106, 44), (94, 32)], fill=(255, 236, 170, 255))
-    elif name == "camcorder":  # side view: body, lens, viewfinder, red light
-        d.rounded_rectangle((20, 46, 96, 96), 8, fill=(46, 46, 50, 255))
-        d.rectangle((96, 54, 118, 88), fill=(22, 22, 24, 255))
-        d.ellipse((108, 58, 124, 84), fill=(70, 90, 120, 255))
-        d.rectangle((34, 30, 80, 44), fill=(30, 30, 33, 255))
-        d.rectangle((10, 40, 32, 54), fill=(26, 26, 28, 255))
-        d.rectangle((30, 56, 62, 62), fill=(150, 150, 150, 255))
-        d.rectangle((66, 56, 76, 62), fill=(200, 40, 30, 255))
-        d.ellipse((82, 52, 90, 60), fill=(255, 40, 30, 255))
-        d.line([(28, 92), (88, 92)], fill=(70, 70, 76, 255), width=3)
-    elif name == "battery":  # camcorder pack: grey slab, orange band, contacts
-        d.rounded_rectangle((26, 30, 102, 104), 8, fill=(54, 58, 66, 255))
-        for y in range(42, 92, 10):
-            d.line([(34, y), (94, y)], fill=(70, 74, 84, 255), width=3)
-        d.rectangle((26, 58, 102, 76), fill=(220, 130, 40, 255))
-        d.rectangle((40, 22, 52, 32), fill=(210, 180, 90, 255))
-        d.rectangle((76, 22, 88, 32), fill=(210, 180, 90, 255))
-        d.ellipse((86, 86, 96, 96), fill=(90, 240, 120, 255))
-    elif name == "tape":  # a VHS cassette from the front: window, two reels, label
-        d.rounded_rectangle((8, 30, 120, 100), 6, fill=(24, 24, 26, 255))
-        d.rectangle((20, 38, 108, 58), fill=(225, 218, 196, 255))
-        for x in (26, 40, 54):
-            d.line([(x, 46), (x + 24, 46)], fill=(170, 40, 40, 255), width=3)
-        d.rounded_rectangle((30, 66, 98, 92), 6, fill=(60, 60, 66, 255))
-        for cx in (46, 82):
-            d.ellipse((cx - 10, 69, cx + 10, 89), fill=(220, 220, 220, 255))
-            d.ellipse((cx - 4, 75, cx + 4, 83), fill=(40, 40, 44, 255))
+    c = (150, 140, 128, 150)
+    d.rounded_rectangle((40, 58, 92, 110), 14, fill=c)
+    for i, x in enumerate((42, 55, 68, 81)):
+        d.rounded_rectangle((x, 22 + abs(i - 1.5) * 6, x + 10, 70), 5, fill=c)
+    d.rounded_rectangle((18, 62, 50, 76), 6, fill=c)
+    return im
+
+
+def reduce(im: Image.Image) -> Image.Image:
     small = im.resize((S, S), Image.BOX)
     # A dark outline: the alpha grown by a pixel, under the icon.
     a = small.split()[3].point(lambda v: 255 if v > 40 else 0)
@@ -71,6 +36,14 @@ def icon(name: str) -> Image.Image:
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     out.paste((8, 6, 6, 220), (0, 0), ring)
     out.alpha_composite(small)
+    return out
+
+
+def sheet(pictures: dict) -> Image.Image:
+    """The whole items.png, from a picture of each item (gen_gear_3d.py)."""
+    out = Image.new("RGBA", (S * len(ORDER), S), (0, 0, 0, 0))
+    for i, name in enumerate(ORDER):
+        out.paste(reduce(hand() if name == "hand" else pictures[name]), (i * S, 0))
     return out
 
 
@@ -145,14 +118,5 @@ def sounds() -> None:
     A.write("tinnitus", A.fade(A.normalize(ring, 0.3), 20))
 
 
-def main() -> None:
-    sheet = Image.new("RGBA", (S * len(ORDER), S), (0, 0, 0, 0))
-    for i, name in enumerate(ORDER):
-        sheet.paste(icon(name), (i * S, 0))
-    sheet.save(OUT)
-    print("items.png:", ", ".join(ORDER))
-    sounds()
-
-
 if __name__ == "__main__":
-    main()
+    sounds()

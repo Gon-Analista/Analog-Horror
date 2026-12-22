@@ -1550,19 +1550,20 @@ def bake_ao(pieces, size, samples):
     return px.reshape(size, size, 4)[::-1, :, 0].astype(float)
 
 
-def show_material():
-    m = bpy.data.materials.new("furniture")
+def show_material(name="furniture", folder=None):
+    folder = folder or TEX
+    m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
     t = nt.nodes.new("ShaderNodeTexImage")
-    t.image = bpy.data.images.load(str(TEX / "furniture.png"))
+    t.image = bpy.data.images.load(str(folder / f"{name}.png"))
     t.image.alpha_mode = "CHANNEL_PACKED"
     t.interpolation = "Closest"
     nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
     nt.links.new(t.outputs["Alpha"], b.inputs["Roughness"])
     q = nt.nodes.new("ShaderNodeTexImage")
-    q.image = bpy.data.images.load(str(TEX / "furniture_n.png"))
+    q.image = bpy.data.images.load(str(folder / f"{name}_n.png"))
     q.image.colorspace_settings.name = "Non-Color"
     q.interpolation = "Closest"
     n = nt.nodes.new("ShaderNodeNormalMap")

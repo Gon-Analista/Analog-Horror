@@ -50,6 +50,10 @@ func run_tour(main: Node, dir: String) -> void:
 		await crew_shots(main, dir)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--gear-only"):  # dev: the hands, the inventory, things on the floor
+		await gear_shots(main, dir)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--soot-only"):  # dev: just the soot
 		await soot_shots(main, dir)
 		get_tree().quit()
@@ -389,36 +393,7 @@ func run_tour(main: Node, dir: String) -> void:
 	for m in crew:
 		m.queue_free()
 
-	# The toolbar, the inventory, the hands swapped, reaching for a battery
-	# and putting it in, and a battery and a tape on the floor.
-	var inv_ui: InventoryUI = null
-	for child in main.get_node("UILayer").get_children():
-		if child is InventoryUI:
-			inv_ui = child
-	inv_ui._poke()
-	await _room_shot(player, level, "living", dir, "50_toolbar")
-	inv_ui._toggle(true)
-	await _wait(0.4)
-	await _shot(dir, "51_inventory")
-	inv_ui._toggle(false)
-	player.inventory.swap("left", "right")
-	await _wait(0.4)
-	await _shot(dir, "52_hands_swapped")
-	player.inventory.swap("left", "right")
-	await get_tree().process_frame
-	player.viewmodel.play_grab("battery")
-	await _wait(ViewModel.GRAB_TIME * 0.55)
-	await _shot(dir, "53_grab")
-	await _wait(ViewModel.GRAB_TIME * 0.45 + ViewModel.INSERT_TIME * 0.35)
-	await _shot(dir, "54_battery_insert")
-	await _wait(0.6)
-	var floor_at: Vector3 = ahead.call(1)
-	for k in 2:
-		var item := Pickup.create(Pickup.Kind.BATTERY if k == 0 else Pickup.Kind.TAPE)
-		level.add_child(item)
-		item.global_position = floor_at + Vector3(ld.y, 0, -ld.x) * (k * 0.35 - 0.17)
-	player.light_on = true
-	await _look_shot(player, level, start, floor_at, dir, "55_pickups")
+	await gear_shots(main, dir)
 
 	# Furniture from the front: the sofa (from the TV), a wardrobe, a counter.
 	for ch: String in ["s", "w", "k", "b"]:
@@ -1000,3 +975,43 @@ func crew_shots(main: Node, dir: String) -> void:
 	await _wait(0.6)
 	await _shot(dir, "crew_07_own_feet")
 	print("CREW shots done")
+
+
+## The toolbar, the inventory, the hands swapped, reaching for a battery and
+## putting it in, and a battery, a tape, a master and a camcorder on the floor.
+##   godot --path game -- --shots <dir> --gear-only
+func gear_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	var level: Level = main.run.level
+	var line := level.find_line(7)
+	var start: Vector3i = line[0]
+	var ld: Vector2i = line[1]
+	var ahead := func(n: int) -> Vector3: return level.center(start + Vector3i(ld.x * n, 0, ld.y * n))
+	var inv_ui: InventoryUI = null
+	for child in main.get_node("UILayer").get_children():
+		if child is InventoryUI:
+			inv_ui = child
+	inv_ui._poke()
+	await _room_shot(player, level, "living", dir, "50_toolbar")
+	inv_ui._toggle(true)
+	await _wait(0.4)
+	await _shot(dir, "51_inventory")
+	inv_ui._toggle(false)
+	player.inventory.swap("left", "right")
+	await _wait(0.4)
+	await _shot(dir, "52_hands_swapped")
+	player.inventory.swap("left", "right")
+	await get_tree().process_frame
+	player.viewmodel.play_grab("battery")
+	await _wait(ViewModel.GRAB_TIME * 0.55)
+	await _shot(dir, "53_grab")
+	await _wait(ViewModel.GRAB_TIME * 0.45 + ViewModel.INSERT_TIME * 0.35)
+	await _shot(dir, "54_battery_insert")
+	await _wait(0.6)
+	var floor_at: Vector3 = ahead.call(1)
+	for k in 4:
+		var item := Pickup.create([Pickup.Kind.BATTERY, Pickup.Kind.TAPE, Pickup.Kind.TAPE, Pickup.Kind.CAMERA][k], k == 2)
+		level.add_child(item)
+		item.global_position = floor_at + Vector3(ld.y, 0, -ld.x) * (k * 0.3 - 0.45)
+	player.light_on = true
+	await _look_shot(player, level, start, floor_at, dir, "55_pickups")

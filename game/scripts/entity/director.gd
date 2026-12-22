@@ -10,11 +10,17 @@ extends RefCounted
 ##           there first, to wait behind a corner of that place.
 ##   HINT    a vague nudge: "someone, somewhere around there" (a cell a few
 ##           steps from a player), which the entity goes to investigate.
+## And the other way round: it feels how long the entity has been on top of
+## the team (`menace`); when it is too much, the entity retreats
+## (Entity Mode.RETREAT) and the director only leaves traces of it about.
 ## Also, when a search comes up empty, it may guess where they went next.
 
 var entity: Entity
 var level: Level
 var _calm := 0.0
+## Seconds of harassment on the team (Tuning.MENACE_FULL: it retreats).
+var menace := 0.0
+var _trace_in := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -28,6 +34,93 @@ func setup(p_entity: Entity) -> void:
 ## Keep out of it for `seconds` (the house is quiet at first).
 func hold(seconds: float) -> void:
 	_calm = -seconds
+
+
+## How much the team has had of it: up while it is near someone (twice as
+## fast in a chase), slowly down while it is not.
+func feel(delta: float, alive: Array[Player]) -> void:
+	var near := false
+	for p in alive:
+		near = near or entity.steps_to(p.global_position) <= Tuning.MENACE_STEPS
+	if entity.mode in [Entity.Mode.CHASE, Entity.Mode.STALK, Entity.Mode.CORNER, Entity.Mode.PEEK]:
+		menace += delta * 2.0
+	elif near:
+		menace += delta
+	elif menace > 0.0:
+		menace = maxf(0.0, menace - delta * Tuning.MENACE_EASE)
+
+
+func enough() -> bool:
+	return menace >= Tuning.MENACE_FULL
+
+
+## It has just gone away: the first trace in a moment.
+func start_traces() -> void:
+	_trace_in = Tuning.TRACE_FIRST
+
+
+## While it is away: now and then something of it near someone, where
+## nobody is looking. Never where it is, and never a sound.
+func trace(delta: float, alive: Array[Player]) -> void:
+	_trace_in -= delta
+	if _trace_in > 0.0:
+		return
+	_trace_in = _rng.randf_range(Tuning.TRACE_MIN, Tuning.TRACE_MAX)
+	var p := pick(alive)
+	if p == null:
+		return
+	var walked := _unseen_walk(p, alive) if _rng.randf() < 0.5 else PackedVector3Array()
+	if not walked.is_empty():
+		entity.trace_steps.rpc(walked)
+		return
+	var lamp := _lamp_near(p)
+	if lamp >= 0:
+		entity.trace_lamp.rpc(lamp)
+
+
+## A lamp in the next room or so from `p` (its index in Level.lamps), or -1.
+func _lamp_near(p: Player) -> int:
+	var options: Array[int] = []
+	for i in level.lamps.size():
+		var off := level.lamps[i].global_position - p.global_position
+		var far := Vector2(off.x, off.z).length()
+		if off.y > 0.0 and off.y < Level.HEIGHT and far > 2.5 and far < 9.0 and (level.lamps[i].pendant or not level.lamps[i].dead):
+			options.append(i)
+	return options[_rng.randi() % options.size()] if not options.is_empty() else -1
+
+
+## A few cells in a row near `p`, all out of everyone's view right now:
+## they find the footprints later.
+func _unseen_walk(p: Player, alive: Array[Player]) -> PackedVector3Array:
+	var dist := level.layout.distances(level.nearest_walkable(level.cell_of(p.global_position)))
+	var starts: Array[Vector3i] = []
+	for c: Vector3i in dist.keys():
+		if int(dist[c]) >= 3 and int(dist[c]) <= 12 and not _in_view(c, alive):
+			starts.append(c)
+	starts.shuffle()
+	for from in starts.slice(0, 12):
+		var ends := starts.filter(func(c: Vector3i) -> bool: return c.y == from.y and absi(c.x - from.x) + absi(c.z - from.z) in [3, 4, 5, 6])
+		if ends.is_empty():
+			continue
+		var out := PackedVector3Array([level.center(from)])
+		for c in level.path(from, ends[_rng.randi() % ends.size()]):
+			if level.char_at(c) == "S" or _in_view(c, alive):
+				break
+			out.append(level.center(c))
+		if out.size() >= 3:
+			return out
+	return PackedVector3Array()
+
+
+func _in_view(c: Vector3i, alive: Array[Player]) -> bool:
+	var at := level.center(c)
+	for p in alive:
+		var eye := p.camera.global_position
+		if at.distance_to(eye) < 2.0:
+			return true
+		if entity.sees_floor(p, at):
+			return true
+	return false
 
 
 func tick(delta: float, alive: Array[Player]) -> void:

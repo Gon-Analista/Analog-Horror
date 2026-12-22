@@ -97,6 +97,12 @@ var _t := 0.0
 var shown_yaw := 0.0
 
 
+## How much its face shows by itself (0..1): the moment before it strikes
+## (Entity.face_clear), so the camcorder gets it and not a black smear.
+var face_light := 0.0
+const FACE_LIGHT := 0.2
+
+
 func _ready() -> void:
 	_rng.seed = 4242
 	# Its black: matte, like soot and tar; only the ridges catch a light.
@@ -414,7 +420,7 @@ func drive(delta: float, p: int, cycle: float, yaw: float, eye: Vector3, ceiling
 	var red := maxf(0.0, tint.r - maxf(tint.g, tint.b) * 1.2)
 	_skin_mat.emission = Color(red, red * 0.12, red * 0.08) * 0.6
 	_face_mat.albedo_color = Color(minf(1.0, 0.5 + tint.r * 1.2), minf(1.0, 0.5 + tint.g * 1.2), minf(1.0, 0.5 + tint.b * 1.2))
-	_face_mat.emission_energy_multiplier = 0.03 + tint.v * 0.12
+	_face_mat.emission_energy_multiplier = lerpf(0.03 + tint.v * 0.12, FACE_LIGHT, face_light)
 
 
 ## The wrongness between poses: the head snapping to an angle and holding
@@ -531,11 +537,11 @@ func reach_head(tip: Vector3, dir: Vector3, look: Vector3, size: float) -> void:
 	_rig.sync()
 
 
-func anchor_face(at: Vector3) -> void:
+func anchor_face(at: Vector3, weight := 1.0) -> void:
 	if at == Vector3.INF:
 		return
 	var face := _head.global_position + _head.global_transform.basis.y * 0.07
-	position += at - face  # (the entity itself is never turned nor scaled)
+	position += (at - face) * weight  # (the entity itself is never turned nor scaled)
 
 
 ## A lock of hair (or a rag) hanging from where it grows, half way to straight

@@ -30,6 +30,9 @@ extends Node3D
 ##   CORPSE       goes back for a body, drags it around laughing and throws it
 ##   CORNER       you are shut in a room with one way out: it goes to that
 ##                doorway, leans in to look at you, smiles... and lunges
+##   RETREAT      it has been on top of them long enough (Director.menace): it
+##                goes away for real, silent, to the far end of the house for
+##                a while; only traces of it (footprints, a lamp swinging)
 ## It only catches someone it can reach: close, on the same floor, nothing
 ## between (never through a wall or a corner), and not hidden, unless it
 ## checks the hiding place and has a reason to find you there.
@@ -43,7 +46,7 @@ signal moment(kind: String, who: Player)
 const LAYER_MASK := 2  # visual layer 2
 enum State { DORMANT, STALKING, FROZEN, FEEDING }
 enum Pose { STAND, REACH, TILT, PEEK, CROUCH, LUNGE, CRAWL, WALK, GALLOP, STRETCH, RUN }
-enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK, CORNER, NECK }
+enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK, CORNER, NECK, RETREAT }
 ## Mode.NECK, step by step: the neck going out, the head looking about at
 ## the end, coming back; found someone: the stare, the neck whipping back,
 ## then it charges from its body, grinning, as fast as it goes.
@@ -268,6 +271,18 @@ var grinning := false
 var _neck_out: EntityNeck
 ## Local: the one it just found with its head (their picture breaks up).
 var neck_glare := 0.0
+## Local: its face, clear on camera for the moment before it strikes (0..1:
+## the interference drops and the face lights up), see _face_moment.
+var face_clear := 0.0
+var _face_left := 0.0
+var _face_cool := 0.0
+var _stretched := 0.0
+## RETREAT (host): where it goes to be left alone, how long it has been on
+## its way, and whether it is there.
+var _lair := NO_CELL
+var _lair_check := 0.0
+var _retreating_for := 0.0
+var _in_lair := false
 var _corner_door := Vector3i(-1, -1, -1)
 var _corner_t := -1.0
 var _corner_cool := 0.0
@@ -868,7 +883,7 @@ func _too_close(c: Vector3i) -> bool:
 
 ## Busy with someone, or close to someone (the Director leaves it alone).
 func engaged(alive: Array[Player]) -> bool:
-	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.FLEE, Mode.STALK, Mode.CORNER, Mode.NECK] or _recover > 0.0:
+	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.FLEE, Mode.STALK, Mode.CORNER, Mode.NECK, Mode.RETREAT] or _recover > 0.0:
 		return true
 	for p in alive:
 		if _steps_to(p.global_position) <= 3:
@@ -1039,7 +1054,10 @@ func _think(delta: float) -> void:
 				global_position = level.center(_strategic_cell())
 				net_pos = global_position
 			gone = false
-			_comeback(alive)
+			if director and director.enough() and not enraged:
+				_start_retreat(true)
+			else:
+				_comeback(alive)
 		return
 	# Stunned by a flash (enraged): it reels where it stands.
 	if _stagger > 0.0:
@@ -1093,6 +1111,10 @@ func _think(delta: float) -> void:
 		_sense_in = SENSE_EVERY
 		_sense(alive)
 	_decide(alive, delta)
+	if director and not enraged and not hunt_only and mode != Mode.RETREAT:
+		director.feel(delta, alive)
+		if director.enough() and _can_retreat(alive):
+			_start_retreat()
 	if director and not enraged and not hunt_only:
 		director.tick(delta, alive)
 	match mode:
@@ -1120,6 +1142,8 @@ func _think(delta: float) -> void:
 			_corner(delta)
 		Mode.NECK:
 			_neck(delta)
+		Mode.RETREAT:
+			_retreat(delta, alive)
 	_camp = clampf(_camp + (delta if mode in [Mode.LURK, Mode.AMBUSH] else -delta * 0.5), 0.0, Tuning.CAMP_MAX * 2.0)
 	if mode != Mode.FOLLOW:
 		_stared = 0.0
@@ -1302,6 +1326,17 @@ func _decide(alive: Array[Player], delta: float) -> void:
 					who = q
 			_neck_found(who)
 			return
+	if mode == Mode.RETREAT:
+		_heard_new = false
+		if enraged:
+			_set_mode(Mode.WANDER, 0.0, "enfurecida: se acabó la retirada")
+		elif _in_lair:
+			for q in _seen:
+				if global_position.distance_to(q.global_position) < Tuning.RETREAT_CORNERED:
+					_note(events, "%s la encuentra en su rincón" % q.display_name)
+					_react(q, alive)
+					return
+		return
 	if mode == Mode.PEEK or mode == Mode.CORNER:
 		return  # leaning into a hiding place, or at the door of a room it has them shut in
 	# Someone it knows is shut in a room with one way out, and it is near
@@ -1498,6 +1533,10 @@ func _set_mode(m: Mode, seconds: float, why := "") -> void:
 	if m != Mode.CHASE:
 		_charge = 0.0
 		grinning = false
+	if mode == Mode.RETREAT and m != Mode.RETREAT:
+		quiet = false
+		if director:
+			director.menace = 0.0
 	mode = m
 	_mode_left = seconds
 	_ceiling = false
@@ -1990,6 +2029,97 @@ func _corner(delta: float) -> void:
 		_start_chase("encerrado: se asoma, sonríe y se lanza")
 
 
+# --- leaving them alone (Mode.RETREAT) ---------------------------------------------
+
+## Host: may it go now? Never in the middle of an attack (a chase, a stare,
+## its head at someone's face, a body in its hands): that ends first.
+func _can_retreat(alive: Array[Player]) -> bool:
+	if not mode in [Mode.WANDER, Mode.INVESTIGATE, Mode.SEARCH, Mode.LURK, Mode.AMBUSH, Mode.FOLLOW] or state != State.STALKING:
+		return false
+	if _found_out or _carrying() or _taking_away or _grace > 0.0 or _recover > 0.0:
+		return false
+	for p in alive:
+		if p.global_position.distance_to(global_position) < 2.5:
+			return false
+	return true
+
+
+## Host: enough: it leaves. `unseen`: it was gone (flashed), so it is
+## simply there already.
+func _start_retreat(unseen := false) -> void:
+	_set_mode(Mode.RETREAT, _rng.randf_range(Tuning.RETREAT_MIN, Tuning.RETREAT_MAX) * lerpf(1.0, Tuning.RETREAT_BOLD_MULT, aggression()),
+			"ya os ha acosado bastante: se retira")
+	quiet = true  # (no voice, no hum: it is not there)
+	pose = Pose.STAND
+	_fury = 0.0
+	_burst = 0.0
+	_lair = _farthest_cell()[0]
+	_lair_check = 0.0
+	_retreating_for = 0.0
+	_in_lair = false
+	if unseen and _lair.x >= 0:
+		global_position = level.center(_lair)
+		net_pos = global_position
+	director.start_traces()
+
+
+## Away from everyone, at the pace it always goes to a hiding place; there it
+## stays (its time counts from then), moving on if someone comes near.
+func _retreat(delta: float, alive: Array[Player]) -> void:
+	director.trace(delta, alive)
+	if _lair.x < 0:
+		_mode_left = 0.0
+	elif not _in_lair:
+		_retreating_for += delta
+		if _retreating_for < Tuning.RETREAT_WALK_MAX:
+			_mode_left += delta
+		_walk_to(level.center(_lair), speed() * 1.3 * delta, delta)
+		_in_lair = _flat(level.center(_lair) - global_position).length() < 0.4 and level.cell_of(global_position).y == _lair.y
+	else:
+		_lair_check -= delta
+		if _lair_check <= 0.0:
+			_lair_check = 2.0
+			for p in alive:
+				if steps_to(p.global_position) <= Tuning.RETREAT_KEEP_OFF:
+					var far := _farthest_cell()
+					if far[1] > Tuning.RETREAT_KEEP_OFF:
+						_lair = far[0]
+						_in_lair = false
+						_path.clear()
+						_repath = 0.0
+					break
+	if _mode_left <= 0.0:
+		_set_mode(Mode.WANDER, 0.0, "vuelve de su retirada")
+
+
+## Steps from it to `pos` through the house (as it last looked).
+func steps_to(pos: Vector3) -> int:
+	return _steps_to(pos)
+
+
+## Host: is the floor at `at` in `p`'s view right now (with some slack: they
+## turn), nothing in between?
+func sees_floor(p: Player, at: Vector3) -> bool:
+	var view := _view_of(p)
+	if (-view.basis.z).dot((at - view.origin).normalized()) < 0.35:
+		return false
+	return _clear(get_world_3d().direct_space_state, view.origin, at + Vector3.UP * 0.15)
+
+
+## Every machine: a line of its footprints where nobody was looking.
+@rpc("authority", "call_local", "reliable")
+func trace_steps(points: PackedVector3Array) -> void:
+	_soot.walk(points)
+
+
+## Every machine: a hanging lamp swings, as if it had just gone by under it
+## (a tube stutters).
+@rpc("authority", "call_local", "reliable")
+func trace_lamp(index: int) -> void:
+	if index >= 0 and index < level.lamps.size():
+		level.lamps[index].brushed()
+
+
 # --- the neck (Mode.NECK) ---------------------------------------------------------
 
 ## Where its head is, out on its neck (Vector3.INF: on its body).
@@ -2355,6 +2485,8 @@ func _free_corpse() -> Corpse:
 func _try_catch(alive: Array[Player]) -> void:
 	if _taking_away:
 		return  # busy carrying off the last one
+	if mode == Mode.RETREAT:
+		return  # leaving: it lets them be
 	if on_ceiling:
 		return  # up there, out of reach (it drops first)
 	var space := get_world_3d().direct_space_state
@@ -2510,11 +2642,22 @@ func _burn_fx() -> void:
 ## wherever the broadcast left them, not at the door): the walkable cell
 ## whose nearest player is the most steps away.
 func _far_from_everyone() -> void:
+	var far := _farthest_cell()
+	if far[1] < 0:
+		return
+	global_position = level.center(far[0])
+	net_pos = global_position
+	_note(events, "aparece a %d pasos del más cercano" % far[1])
+
+
+## [the cell furthest from everyone, its steps to the nearest of them] (-1:
+## nobody to be far from).
+func _farthest_cell() -> Array:
 	var maps: Array[Dictionary] = []
 	for p in _alive():
 		maps.append(level.layout.distances(level.nearest_walkable(level.cell_of(p.global_position))))
 	if maps.is_empty():
-		return
+		return [NO_CELL, -1]
 	var best := level.nearest_walkable(level.cell_of(global_position))
 	var best_d := -1
 	for c: Vector3i in maps[0].keys():
@@ -2524,9 +2667,7 @@ func _far_from_everyone() -> void:
 		if d > best_d:
 			best_d = d
 			best = c
-	global_position = level.center(best)
-	net_pos = global_position
-	_note(events, "aparece a %d pasos del más cercano" % best_d)
+	return [best, best_d]
 
 
 ## Every machine: the cry when it comes in, from where it is (far away),
@@ -2623,7 +2764,7 @@ func _present(delta: float) -> void:
 
 	# Footsteps from how far it actually moved (so every machine hears them).
 	# Stalking someone, it treads softly.
-	var sneaking := mode in [Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.STALK, Mode.NECK] and not enraged
+	var sneaking := mode in [Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.STALK, Mode.NECK, Mode.RETREAT] and not enraged
 	var step_len := _flat(global_position - _last_pos).length()
 	_stride += step_len
 	_gait_speed = lerpf(_gait_speed, step_len / maxf(delta, 0.001), minf(1.0, delta * 8.0))
@@ -2637,6 +2778,7 @@ func _present(delta: float) -> void:
 				steps.volume_db -= 16.0  # (its own, in its ears)
 			steps.play()
 	_last_pos = global_position
+	_face_moment(delta, on_cam)
 
 	_sting_cooldown -= delta
 	_boil_t += delta * (1.8 if enraged else 1.0)
@@ -2728,6 +2870,7 @@ func _present(delta: float) -> void:
 	if is_3d():
 		_present_model(shown_pose, running, shown, delta)
 	var here := state != State.DORMANT and not gone
+	_soot.part(face_clear)
 	_soot.drive(delta, global_position, here and not piloted_here, here and not vanishing, state == State.FROZEN,
 			shown_pose in [Pose.CRAWL, Pose.GALLOP], on_ceiling, enraged, sneaking, _model if is_3d() else null)
 	if on_ceiling:
@@ -2843,6 +2986,12 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 	var snap := mode == Mode.PEEK or state == State.FEEDING or _scare > 0.0
 	_model_yaw = want if snap else lerp_angle(_model_yaw, want, minf(1.0, delta * (14.0 if running else 6.0)))
 	var pose_now: int = Pose.LUNGE if _scare > 0.0 else shown_pose
+	# The moment before it strikes, up close: bent down at you (its head
+	# would be over the top of the picture).
+	var bent := face_clear > 0.0 and mode in [Mode.CHASE, Mode.STALK] and state == State.STALKING and viewer != null \
+			and _flat(eye - global_position).length() < Tuning.FACE_BEND
+	if bent:
+		pose_now = Pose.LUNGE
 	var size := PEEK_LOW_SCALE if mode == Mode.PEEK and peek_low else (1.12 if enraged else 1.0)
 	if _scare > 0.0:
 		size *= 1.35 if int(_scare * 14.0) % 2 == 0 else 1.0  # (the screamer's cuts)
@@ -2850,6 +2999,7 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 		size *= 1.0 + _rng.randf_range(-0.15, 0.25)
 	var talking := voice.playing
 	_model.grin = grinning
+	_model.face_light = face_clear
 	model_args = [pose_now, _stride, _model_yaw, on_ceiling, _sprite.modulate, size, running, aware, talking]
 	_model.drive(delta, pose_now, _stride, _model_yaw, eye, on_ceiling, _sprite.modulate, size, running, aware, talking)
 	_present_neck(delta, size, shown)
@@ -2864,7 +3014,10 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 		face_at = LUNGE_FACE_HEIGHT
 	elif mode == Mode.PEEK:
 		face_at = PEEK_FACE_HEIGHT * (PEEK_LOW_SCALE if peek_low else 1.0)
-	_model.anchor_face(global_position + Vector3.UP * face_at if face_at > 0.0 else Vector3.INF)
+	if bent:
+		_model.anchor_face(Vector3(global_position.x, eye.y, global_position.z), face_clear)
+	else:
+		_model.anchor_face(global_position + Vector3.UP * face_at if face_at > 0.0 else Vector3.INF)
 
 
 ## Its long neck (Mode.NECK) and its head on the end of it; or neither
@@ -2893,6 +3046,30 @@ func _present_neck(delta: float, size: float, shown: bool) -> void:
 	_model.reach_head(tip, EntityNeck.dir_at(_neck_curve, maxf(0.0, reach - 0.8)), look, size)
 
 
+## Every machine, for whoever watches there: filming it, the picture clears
+## for the instant before it strikes and its face is seen (user 2026-12-22:
+## it was a black smear in the static). Only on camera, as always.
+##   running at you     about to reach you, once per rush (FACE_TIME)
+##   up behind you      you have turned round and it is there
+##   staring (found out, or leaning in at your door)   the end of the stare
+##   its head on its neck, at your face                while it stares
+func _face_moment(delta: float, on_cam: bool) -> void:
+	_face_cool = maxf(0.0, _face_cool - delta)
+	_face_left = maxf(0.0, _face_left - delta)
+	_stretched = _stretched + delta if pose == Pose.STRETCH and mode != Mode.NECK else 0.0
+	if on_cam and state == State.STALKING and not vanishing:
+		var d := _flat(viewer.camera.global_position - global_position).length()
+		if mode == Mode.CHASE and _face_cool <= 0.0 \
+				and d < minf(Tuning.FACE_REACH, Tuning.ENTITY_KILL_RANGE + maxf(_gait_speed, Tuning.CHASE_MIN_SPEED) * Tuning.FACE_TIME):
+			_face_left = Tuning.FACE_TIME
+			_face_cool = Tuning.FACE_COOLDOWN
+		elif (mode == Mode.STALK and d < 1.6) or _stretched > 0.7 or (mode == Mode.NECK and neck_phase == Neck.STARE):
+			_face_left = 0.15
+	elif state == State.DORMANT or vanishing or gone or not on_cam:
+		_face_left = 0.0
+	face_clear = move_toward(face_clear, 1.0 if _face_left > 0.0 else 0.0, delta * 9.0)
+
+
 ## 0 normally; while it comes apart (the flash), how far along (0..1).
 func _coming_apart(delta: float) -> float:
 	if not vanishing:
@@ -2907,7 +3084,7 @@ func _coming_apart(delta: float) -> float:
 ## body), it comes apart and comes back from where it chooses.
 func _watch_stuck(delta: float) -> void:
 	if global_position.distance_to(_still_at) > 0.5 or mode in [Mode.LURK, Mode.AMBUSH, Mode.PEEK, Mode.CORPSE, Mode.NECK] \
-			or _found_out or _wander_pause > 0.0 or _pause > 0.0:
+			or (mode == Mode.RETREAT and _in_lair) or _found_out or _wander_pause > 0.0 or _pause > 0.0:
 		_still_at = global_position
 		_still_for = 0.0
 		return

@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 		_panel_text.visible = text_mode
 		if text_mode:
 			_panel_text.text = _tv.text()
-			_panel_style.bg_color = TvBroadcast.BG_CORRUPT if _tv.state == TvBroadcast.State.CORRUPT else BROADCAST_BG
+			_panel_style.bg_color = BROADCAST_BG
 		else:
 			_picture.texture = _tv.screen_texture()
 			_panel_style.bg_color = Color.BLACK

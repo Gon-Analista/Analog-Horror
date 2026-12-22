@@ -135,9 +135,29 @@ const SEARCH_SPEED_MULT := 0.85
 const DIRECTOR_PATIENCE := 9.0  # seconds without it near anyone before the director steps in...
 const DIRECTOR_PATIENCE_MIN := 5.0  # ...down to this with the last tapes
 const CORNER_PATIENCE := 7.0
+# Letting them breathe (Director.menace, Entity Mode.RETREAT, user 2026-12-22):
+# after a while on top of the team it goes away for real, silent, to the far
+# end of the house, and leaves only traces.
+const MENACE_FULL := 30.0        # this many seconds near someone (a chase counts double) and it retreats
+const MENACE_STEPS := 8          # "near": within this many steps through the house
+const MENACE_EASE := 0.15        # far from everyone, it goes down this much a second
+const RETREAT_MIN := 30.0        # it stays away this long, from when it gets there...
+const RETREAT_MAX := 45.0
+const RETREAT_BOLD_MULT := 0.65  # ...(this much of it with the last tapes)
+const RETREAT_WALK_MAX := 40.0   # getting there takes this long at most
+const RETREAT_KEEP_OFF := 9      # someone comes this near (steps) its lair: it moves on
+const RETREAT_CORNERED := 4.0    # ...but walked in on, this close and in sight, it hunts again
+const TRACE_FIRST := 7.0         # meanwhile: the first trace after this long...
+const TRACE_MIN := 9.0           # ...and then one every this long
+const TRACE_MAX := 15.0
 const HIDE_MIN_DIST := 3.5       # it never sets up to wait closer than this to anyone
 const CEILING_WALK_CHANCE := 0.3 # each stretch it roams, the chance it does it on the ceiling     # lying in wait this long with nobody coming: it moves closer
 const FOUND_OUT_STARE := 2.0     # caught on camera lying in wait: it stares this long, then shrieks...
+const FACE_TIME := 0.6            # on camera, just before it strikes, the picture clears and its face is seen, this long...
+const FACE_REACH := 7.0          # ...from no further than this...
+const FACE_BEND := 2.6           # ...(nearer than this it bends down, its face level with yours)...
+const FACE_COOLDOWN := 4.0       # ...and not again before this
+const FACE_STATIC := 0.1         # how much of the interference is left meanwhile
 const FURY_TIME := 8.0           # ...and comes for you this long...
 const FURY_SPEED_MULT := 1.35    # ...this much faster
 const BURST_TIME := 1.5          # and the first moments of that charge...
@@ -183,7 +203,7 @@ const VOICE_LURE_MULT := 0.55    # ...as if they were this much closer
 
 # Run
 const TAPES_DEFAULT := 5         # the host picks 5-12 in the lobby (HouseGenerator)
-const TV_CORRUPT_AT := 3         # tapes taken when the broadcast turns
+const TV_CORRUPT_AT := 3         # tapes taken when the notice comes back with a false rule
 const RAGE_HOLD := 1.2           # with all the tapes taken, filming only holds it this long
 const RAGE_SPEED_MULT := 1.2     # ...and then it comes a little faster
 const BLACKOUT_AT := 2           # tapes taken when the power goes (all but the exit's lamp)

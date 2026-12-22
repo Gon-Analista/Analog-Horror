@@ -34,6 +34,7 @@ const NODES := {
 	Entity.Mode.STALK: Vector2(0, 52),
 	Entity.Mode.CORNER: Vector2(0, 104),
 	Entity.Mode.NECK: Vector2(104, 104),
+	Entity.Mode.RETREAT: Vector2(104, 0),
 }
 const CATCH := Vector2(52, 102)
 ## The transitions it can make (Entity._decide and the modes).
@@ -53,12 +54,13 @@ const EDGES := [
 	[Entity.Mode.CHASE, Entity.Mode.CORNER], [Entity.Mode.CORNER, Entity.Mode.CHASE], [Entity.Mode.CORNER, Entity.Mode.FLEE],
 	[Entity.Mode.WANDER, Entity.Mode.NECK], [Entity.Mode.SEARCH, Entity.Mode.NECK], [Entity.Mode.INVESTIGATE, Entity.Mode.NECK],
 	[Entity.Mode.NECK, Entity.Mode.CHASE], [Entity.Mode.NECK, Entity.Mode.WANDER], [Entity.Mode.NECK, Entity.Mode.FLEE],
+	[Entity.Mode.WANDER, Entity.Mode.RETREAT], [Entity.Mode.RETREAT, Entity.Mode.WANDER],
 ]
 const NAMES := {
 	Entity.Mode.WANDER: "MERODEA", Entity.Mode.INVESTIGATE: "INVESTIGA", Entity.Mode.SEARCH: "BUSCA",  # i18n
 	Entity.Mode.CHASE: "PERSIGUE", Entity.Mode.FOLLOW: "SIGUE", Entity.Mode.LURK: "ACECHA",  # i18n
 	Entity.Mode.AMBUSH: "EMBOSCADA", Entity.Mode.CORPSE: "CADÁVER", Entity.Mode.FLEE: "HUYE", Entity.Mode.STALK: "SIGILO",  # i18n
-	Entity.Mode.PEEK: "SE ASOMA", Entity.Mode.CORNER: "ENCERRADO", Entity.Mode.NECK: "CUELLO",  # i18n
+	Entity.Mode.PEEK: "SE ASOMA", Entity.Mode.CORNER: "ENCERRADO", Entity.Mode.NECK: "CUELLO", Entity.Mode.RETREAT: "SE RETIRA",  # i18n
 }
 ## Every sound it makes, to listen to one by one.
 const SOUNDS := ["chase_scream", "chase_scream2", "chase_scream3", "voice_hunger", "voice_hunger2", "voice_agony", "voice_agony2", "flash_fire", "voice_line", "voice_line2", "voice_where", "voice_where2", "voice_where3",

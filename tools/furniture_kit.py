@@ -357,8 +357,10 @@ def uvs(piece, size):
 class Painter:
     """Colour, relief and roughness of every chart, by what it is made of."""
 
-    def __init__(self, size, density):
+    def __init__(self, size, density, swatch=None):
+        """`swatch`: a Swatch with more materials (gen_gear_3d.py)."""
         self.size, self.density = size, density
+        self.swatch = swatch or Swatch
         self.rgb = np.zeros((size, size, 3), np.float32)
         self.rough = np.ones((size, size), np.float32)
         self.normal = np.zeros((size, size, 3), np.float32)
@@ -372,7 +374,7 @@ class Painter:
         col = np.array(c["color"], float) / 255
         rgb = np.broadcast_to(col, (h, w, 3)).copy()
         d = self.density * c.get("fine", 1.0)
-        S = Swatch(rng, w, h, d, c)
+        S = self.swatch(rng, w, h, d, c)
         height = np.zeros((h, w))
         rough = np.full((h, w), 0.8)
         rgb, height, rough = getattr(S, "k_" + kind)(rgb, height, rough)

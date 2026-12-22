@@ -10,7 +10,7 @@ signal changed
 
 const BAG_SIZE := 6
 const HANDS: Array[String] = ["left", "right"]
-## Icon cell in items.png (tools/gen_items.py) for each item.
+## Icon cell in items.png (tools/gen_gear_3d.py) for each item.
 const ICONS := {"": 0, "flashlight": 1, "camcorder": 2, "battery": 3, "tape": 4}
 const ICON_SIZE := 32
 

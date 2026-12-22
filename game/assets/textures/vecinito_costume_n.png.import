@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bh1h74oi3ucp2"
-path="res://.godot/imported/husk_eye.png-b447d1ca2c439cdc5621441e0a11b0b8.ctex"
+uid="uid://cdftswymks1dr"
+path="res://.godot/imported/vecinito_costume_n.png-3c8acded69ee52bdb9cefe7a8cfd997c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/husk_eye.png"
-dest_files=["res://.godot/imported/husk_eye.png-b447d1ca2c439cdc5621441e0a11b0b8.ctex"]
+source_file="res://assets/textures/vecinito_costume_n.png"
+dest_files=["res://.godot/imported/vecinito_costume_n.png-3c8acded69ee52bdb9cefe7a8cfd997c.ctex"]
 
 [params]
 

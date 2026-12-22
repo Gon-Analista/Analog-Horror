@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddij5xdxyc3s1"
-path="res://.godot/imported/husk_muzzle.png-3559ebbad5eb9b6c5b301b374050c195.ctex"
+uid="uid://btudf140fem71"
+path="res://.godot/imported/vecinito_plush.png-c85de26ccb2b983a327375b3426827d5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/husk_muzzle.png"
-dest_files=["res://.godot/imported/husk_muzzle.png-3559ebbad5eb9b6c5b301b374050c195.ctex"]
+source_file="res://assets/textures/vecinito_plush.png"
+dest_files=["res://.godot/imported/vecinito_plush.png-c85de26ccb2b983a327375b3426827d5.ctex"]
 
 [params]
 

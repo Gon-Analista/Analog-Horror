@@ -351,7 +351,7 @@ func _begin() -> void:
 	_root.name = "ReplayStage"
 	world.add_child(_root)
 	_camera = Camera3D.new()
-	_camera.cull_mask = run.local_player.camera.cull_mask & ~(ViewModel.LAYER_MASK | PlayerAvatar.SELF_LAYER | HuskModel.NAKED_LAYER)
+	_camera.cull_mask = run.local_player.camera.cull_mask & ~(ViewModel.LAYER_MASK | PlayerAvatar.SELF_LAYER)
 	_camera.near = 0.05
 	_root.add_child(_camera)
 	_camera.current = true

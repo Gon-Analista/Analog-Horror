@@ -31,6 +31,8 @@ const INTERRUPT_TIME := 1.1
 const BG := Color(0.04, 0.1, 0.48)
 const LIGHT_SHOW := Color(0.95, 0.85, 0.7)
 const LIGHT_FEED := Color(0.75, 0.82, 0.95)
+const FIGURE_TINT := Color(0.45, 0.45, 0.45)
+const FIGURE_SIZE := 0.84  # (stooped to fit the picture, its face over your shoulder)
 const LIGHT_ALERT := Color(0.45, 0.55, 1.0)
 const LIGHT_CORRUPT := Color(1.0, 0.35, 0.3)
 
@@ -77,7 +79,11 @@ var _disturb_mat: ShaderMaterial
 var _feed_vp: SubViewport
 var _feed_cam: Camera3D
 var _feed: Control
-var _figure: Sprite3D
+## What stands behind you on that picture (the Visita, on FEED_LAYER), and
+## the little light the set throws on it, on nothing else.
+var _figure: Node3D
+var _figure_model: EntityModel
+var _figure_light: OmniLight3D
 var _rig: Node3D
 var _rig_tally: Node3D
 var _rig_flashed := false
@@ -229,6 +235,7 @@ func _apply_state() -> void:
 			_alert.visible = false
 		State.INTERRUPT:
 			_set_feed(false)
+			_drop_figure()
 			_caption.text = ""
 			_audio.stream = Sfx.get_stream("static", true)
 			_audio.volume_db = -6.0
@@ -239,11 +246,19 @@ func _apply_state() -> void:
 			_show_rules(state == State.CORRUPT)
 
 
+## The programme never comes back: what it needed goes.
+func _drop_figure() -> void:
+	if _figure:
+		_figure.queue_free()
+		_figure = null
+
+
 func _show_rules(p_corrupted: bool) -> void:
 	if p_corrupted and not powered:
 		powered = true
 		_screen.visible = true
 	_set_feed(false)
+	_drop_figure()
 	_show.visible = false
 	_caption.text = ""
 	_bug.visible = false
@@ -350,7 +365,8 @@ func _set_feed(on: bool) -> void:
 		return
 	_feed.visible = on
 	_show.visible = not on
-	_figure.visible = on
+	if _figure:
+		_figure.visible = on
 	if _rig_tally:
 		_rig_tally.visible = on
 	_feed_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
@@ -402,10 +418,6 @@ func _place_figure(p: float) -> void:
 			_rig_flashed = true
 			_rig_flash()
 		dist = 0.55 + (p - 0.9) * 60.0
-	_figure.modulate = Color(1.3, 0.25, 0.2) if fleeing else Color(0.8, 0.8, 0.8)
-	_figure.frame = (Entity.Pose.RUN if fleeing else Entity.Pose.REACH) * Entity.sheet_columns() + (int(_t * 10.0) % Entity.sheet_columns() if fleeing else 0)
-	if int(Entity.Pose.RUN) >= Entity.sheet_rows():
-		_figure.frame = Entity.Pose.REACH * Entity.sheet_columns()
 	var dir := away.normalized() if away.length() > 0.1 else -global_transform.basis.z
 	var space := get_world_3d().direct_space_state
 	var from := viewer.global_position + Vector3.UP
@@ -415,6 +427,12 @@ func _place_figure(p: float) -> void:
 	if not hit.is_empty():
 		to = from + dir * maxf(0.3, from.distance_to(hit.position) - 0.3)
 	_figure.global_position = Vector3(to.x, viewer.global_position.y, to.z)
+	# Turned to the camera; running, it goes the other way.
+	var to_cam := _feed_cam.global_position - _figure.global_position
+	var yaw := atan2(-to_cam.x, -to_cam.z) + (PI if fleeing else 0.0)
+	_figure_model.drive(get_process_delta_time(), Entity.Pose.RUN if fleeing else Entity.Pose.REACH, _t * 5.0 if fleeing else 0.0, yaw,
+			Vector3.INF if fleeing else _feed_cam.global_position, false, Color(1.0, 0.2, 0.15) if fleeing else FIGURE_TINT, FIGURE_SIZE, fleeing, not fleeing)
+	_figure_light.global_position = _feed_cam.global_position + Vector3.UP * 0.5
 
 
 ## The emergency broadcast (the energy of the glow).
@@ -615,23 +633,23 @@ func _build() -> void:
 	_feed.add_child(cam_label)
 
 	# What stands behind you, on that picture only.
-	_figure = Sprite3D.new()
-	_figure.texture = load(Entity.sheet())
-	_figure.hframes = Entity.sheet_columns()
-	_figure.vframes = Entity.sheet_rows()
-	_figure.frame = Entity.Pose.REACH * Entity.sheet_columns()
-	_figure.pixel_size = Entity.HEIGHT / Entity.frame_size().y
-	_figure.offset = Vector2(0, Entity.frame_size().y * 0.5)
-	_figure.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	_figure.shaded = false
-	_figure.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_figure.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_figure.modulate = Color(0.8, 0.8, 0.8)
-	_figure.layers = FEED_LAYER
-	_figure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_figure = Node3D.new()
 	_figure.top_level = true
 	_figure.visible = false
 	add_child(_figure)
+	_figure_model = EntityModel.new()
+	_figure.add_child(_figure_model)
+	_figure_model.set_layers(FEED_LAYER)
+	_figure_model.set_shadows(false)
+	_figure_model.face_light = 1.0
+	_figure_light = OmniLight3D.new()
+	_figure_light.light_cull_mask = FEED_LAYER
+	_figure_light.light_color = LIGHT_FEED
+	_figure_light.light_energy = 1.6
+	_figure_light.light_volumetric_fog_energy = 0.0
+	_figure_light.omni_range = 9.0
+	_figure_light.top_level = true
+	_figure.add_child(_figure_light)
 
 	# The station's mark and the captions, over the programme.
 	_bug = _label(14, Color(1, 1, 1, 0.55))

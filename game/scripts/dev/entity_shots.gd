@@ -1,7 +1,7 @@
 extends Node3D
-## Dev: the two entities on a bare floor under one lamp, every pose, without
+## Dev: the two entities (and the bear's costume and plush) on a bare floor under one lamp, every pose, without
 ## the house nor the tape:
-##   godot --path game res://scenes/dev/entity_shots.tscn -- --out <dir> [--who visita|presenter] [--only <name>]
+##   godot --path game res://scenes/dev/entity_shots.tscn -- --out <dir> [--who visita|presenter|vecinito] [--only <name>]
 ## --reel saves a few seconds of each moving instead, frame by frame (20 a second).
 
 const STEP := 1.0 / 30.0
@@ -46,9 +46,11 @@ func _ready() -> void:
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	add_child(_camera)
 	add_child(_holder)
-	if who != "presenter":
+	if who in ["", "vecinito"]:
+		await _vecinito()
+	if who in ["", "visita"]:
 		await _visita(args.has("--reel"))
-	if who != "visita":
+	if who in ["", "presenter"]:
 		await _presenter(args.has("--reel"))
 	get_tree().quit()
 
@@ -142,3 +144,19 @@ func _presenter(reel: bool) -> void:
 			_frame(Vector3(1.0, 1.4, -4.2), Vector3(0, 1.08, 0), 38.0)
 		await _save(name)
 	model.queue_free()
+
+
+func _vecinito() -> void:
+	for kind: String in ["costume", "plush"]:
+		var m := Vecinito.make(kind)
+		_holder.add_child(m)
+		var tall := m.mesh.get_aabb().end.y
+		print("%s: %d triangles, %d surfaces, %.2f m" % [kind, m.mesh.get_faces().size() / 3, m.mesh.get_surface_count(), tall])
+		for turn: int in [0, 35, 180]:
+			m.rotation.y = deg_to_rad(turn)
+			_frame(Vector3(0, tall * 0.62, -tall * 2.1), Vector3(0, tall * 0.5, 0), 34.0)
+			for i in 3:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_out.path_join("vecinito_%s_%d.png" % [kind, turn]))
+		m.free()

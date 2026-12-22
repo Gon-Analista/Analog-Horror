@@ -386,7 +386,7 @@ func _check_generation() -> void:
 func _check_build(level: Level) -> void:
 	var costumes := 0
 	for child in level.get_children():
-		if child is HuskModel:
+		if child.name.begins_with("Costume"):
 			costumes += 1
 	var lit := level.lamps.filter(func(l: FlickerLight) -> bool: return not l.dead).size()
 	_check("built: %d costumes, %d lamps (%d lit), %d hiding places, %d doors" % [costumes, level.lamps.size(), lit, level.hide_spots.size(), level.doors.size()],

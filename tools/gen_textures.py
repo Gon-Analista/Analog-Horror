@@ -600,20 +600,6 @@ def dressform() -> np.ndarray:
     return posterize(img, 20)
 
 
-def plush() -> np.ndarray:
-    """The bear's mustard fur: short tufts, matted and greyed where it was
-    held."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    img = rgb((0.70, 0.52, 0.16), h, w)
-    img = shade(img, 0.82 + 0.25 * (rng.random((h, w)) > 0.5) * (0.5 + 0.5 * np.sin(x * 2.1 + y * 1.3)))
-    matted = fbm(h, w, 3, 3)
-    img = img * (1 - np.clip(matted - 0.6, 0, 1)[..., None] * 1.2) + np.clip(matted - 0.6, 0, 1)[..., None] * 0.25
-    img += grain(h, w, 0.05)[..., None]
-    return posterize(img, 18)
-
-
-
 def stretched_noise(h: int, w: int, sx: int, cells: int = 6, octaves: int = 3) -> np.ndarray:
     """Tileable noise stretched `sx` times along x (wood fibres, brushed metal)."""
     n = fbm(h, max(1, w // sx), cells, octaves)
@@ -827,7 +813,6 @@ def window_cookie2() -> np.ndarray:
 LATER = {
     "books": books,
     "enamel": enamel,
-    "plush": plush,
     "dressform": dressform,
     "wallpaper_study": lambda: wallpaper((0.17, 0.25, 0.21), (0.52, 0.44, 0.25), "stripes"),
     # The windows (real openings since 2026-11-20) and the night outside.

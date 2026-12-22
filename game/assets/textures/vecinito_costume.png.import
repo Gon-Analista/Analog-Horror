@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8e4ikjnsnnba"
-path="res://.godot/imported/plush.png-2df2a4afc9d3e5bea11eb7ffe148f089.ctex"
+uid="uid://byi0cpjpghkvk"
+path="res://.godot/imported/vecinito_costume.png-659319ccbdfa552651837c261bc838b7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/plush.png"
-dest_files=["res://.godot/imported/plush.png-2df2a4afc9d3e5bea11eb7ffe148f089.ctex"]
+source_file="res://assets/textures/vecinito_costume.png"
+dest_files=["res://.godot/imported/vecinito_costume.png-659319ccbdfa552651837c261bc838b7.ctex"]
 
 [params]
 

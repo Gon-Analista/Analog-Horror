@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mqxjxyrim50f"
-path="res://.godot/imported/husk_felt.png-29096b4afc44a4fa15106c6c17d0850d.ctex"
+uid="uid://csf7knhbw15nn"
+path="res://.godot/imported/vecinito_plush_n.png-64aea816fe2b39210a9dd0dcbb37b909.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/husk_felt.png"
-dest_files=["res://.godot/imported/husk_felt.png-29096b4afc44a4fa15106c6c17d0850d.ctex"]
+source_file="res://assets/textures/vecinito_plush_n.png"
+dest_files=["res://.godot/imported/vecinito_plush_n.png-64aea816fe2b39210a9dd0dcbb37b909.ctex"]
 
 [params]
 

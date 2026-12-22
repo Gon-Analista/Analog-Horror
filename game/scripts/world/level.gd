@@ -51,7 +51,6 @@ const MATERIAL_LOOK := {
 	"sofa": [1.0, 2.0],
 	"bed": [1.0, 1.6],
 	"linen": [1.0, 1.4],
-	"plush": [1.0, 2.0],
 	"rug": [1.0, 2.6],
 	"cardboard": [0.9, 1.6],
 	"books": [0.8, 1.4],
@@ -69,7 +68,6 @@ const MATERIAL_LOOK := {
 	"locker": [0.45, 1.2],
 	"metal": [0.42, 1.0],
 	"door_dock": [0.45, 1.4],
-	"husk_*": [1.0, 2.2],
 }
 
 var layout: HouseLayout
@@ -102,7 +100,7 @@ var _furniture_body: StaticBody3D
 ## boards' layer: looks and flashes go through it.
 var _bump_body: StaticBody3D
 ## While on, what is drawn goes into surfaces left out of the collision
-## mesh (looks and flashes pass through it): the dress forms, the bear.
+## mesh (looks and flashes pass through it): the dress forms.
 var _loose := false
 const LOOSE := "~loose"
 var _boards_body: StaticBody3D
@@ -969,7 +967,7 @@ func _furniture_piece(ch: String, r: Rect2i, f: int) -> void:
 			# nothing that stops a flash.)
 			_loose = true
 			for c in _cells_of(r, f):
-				if bear:
+				if bear:  # (a mesh of its own)
 					_bear(center(c), _toward_middle(c))
 				else:
 					_dress_form(center(c))
@@ -1106,26 +1104,13 @@ func _appliance(c: Vector3, front: Vector3, fridge: bool) -> void:
 
 
 ## Vecinito as a big plush toy, the show's bear, slumped where a child left
-## it: mustard fur, a pale snout, one button eye. The other is gone; a few
-## threads hang where it was.
+## it, one button eye gone.
 func _bear(c: Vector3, face: Vector3) -> void:
-	var side := Vector3(absf(face.z), 0, absf(face.x))
-	var lean := side * _decor.randf_range(-0.06, 0.06)
-	_box("plush", c + Vector3.UP * 0.25 - face * 0.05, _sized(side, 0.48, 0.42, 0.46))  # the body
-	_box("linen", c + Vector3.UP * 0.27 - face * 0.05 + face * 0.212, _sized(side, 0.3, 0.01, 0.3))  # the tummy
-	for k: int in [-1, 1]:
-		_box("plush", c + Vector3.UP * 0.09 + face * 0.2 + side * 0.13 * k, _sized(side, 0.16, 0.34, 0.16))  # the legs
-		_box("linen", c + Vector3.UP * 0.09 + face * 0.372 + side * 0.13 * k, _sized(side, 0.12, 0.01, 0.12))  # the pads
-		_box("plush", c + Vector3.UP * 0.3 + face * 0.02 + side * 0.3 * k, _sized(side, 0.12, 0.16, 0.34))  # the arms, limp
-	var head := c + Vector3.UP * 0.66 + lean
-	_box("plush", head, _sized(side, 0.42, 0.36, 0.36))
-	for k: int in [-1, 1]:
-		_box("plush", head + Vector3.UP * 0.22 + side * 0.16 * k, _sized(side, 0.12, 0.08, 0.12))  # the ears
-	_box("linen", head + face * 0.2 + Vector3.DOWN * 0.07, _sized(side, 0.18, 0.06, 0.12))  # the snout
-	_box("plastic", head + face * 0.235 + Vector3.DOWN * 0.04, _sized(side, 0.06, 0.012, 0.04))  # the nose
-	_box("plastic", head + face * 0.185 + side * 0.1 + Vector3.UP * 0.05, _sized(side, 0.06, 0.02, 0.06))  # the eye left
-	for k in 3:  # where the other eye was
-		_box("linen", head + face * 0.183 - side * (0.09 + k * 0.015) + Vector3.UP * (0.03 - k * 0.025), _sized(side, 0.008, 0.008, 0.05))
+	var m := Vecinito.make("plush")
+	m.name = "Bear"
+	m.position = c
+	m.rotation.y = atan2(-face.x, -face.z) + _decor.randf_range(-0.2, 0.2)
+	add_child(m)
 
 
 ## A tailor's dress form on a tripod: hips, waist, bust and shoulders in
@@ -2050,9 +2035,8 @@ func _rack(p: Vector3, front: Vector3) -> void:
 
 ## A costume of Vecinito hung on its hook, empty: a plain prop.
 func _costume(c: Vector3i) -> void:
-	var m := HuskModel.new()
+	var m := Vecinito.make("costume")
 	m.name = "Costume%d_%d" % [c.x, c.z]
-	m.setup(HuskModel.Pose.SLUMP, false)
 	m.position = center(c)
 	var face := _toward_middle(c)
 	m.rotation.y = atan2(-face.x, -face.z) + _decor.randf_range(-0.15, 0.15)

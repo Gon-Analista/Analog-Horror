@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwfo3anhl840u"
-path="res://.godot/imported/crew_heads.png-b3257329f56f96f9c51de135b5bdf6c2.ctex"
+uid="uid://dwq7q0b2chx24"
+path="res://.godot/imported/crew_0_body_n.png-330826eaa7209e06fc84aec6fd3f4e96.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/crew_heads.png"
-dest_files=["res://.godot/imported/crew_heads.png-b3257329f56f96f9c51de135b5bdf6c2.ctex"]
+source_file="res://assets/textures/crew_0_body_n.png"
+dest_files=["res://.godot/imported/crew_0_body_n.png-330826eaa7209e06fc84aec6fd3f4e96.ctex"]
 
 [params]
 

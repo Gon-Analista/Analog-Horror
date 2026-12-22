@@ -32,15 +32,15 @@ SKIN = np.array([240, 231, 226]) / 255
 # In the hand's own space: x towards the thumb, y towards the fingers, z out
 # of the palm; the wrist at the origin. Index, middle, ring, little finger:
 KNUCKLE = [(0.0265, 0.0890, -0.0010), (0.0060, 0.0905, -0.0030), (-0.0135, 0.0850, -0.0020), (-0.0300, 0.0760, 0.0015)]
-BONES = [(0.0430, 0.0260, 0.0215), (0.0475, 0.0300, 0.0225), (0.0440, 0.0280, 0.0225), (0.0345, 0.0205, 0.0200)]
+BONES = [(0.0390, 0.0235, 0.0205), (0.0425, 0.0265, 0.0215), (0.0395, 0.0250, 0.0210), (0.0315, 0.0190, 0.0190)]
 THICK = [1.0, 1.02, 0.96, 0.84]
 SPREAD = [4.0, 0.0, -4.0, -9.0]  # degrees
-LIMIT = [(-22, 82), (4, 104), (3, 62)]
+LIMIT = [(-10, 82), (8, 100), (5, 48)]
 # Half widths along a finger: at each joint and half way to the next.
-WIDTH = [0.0090, 0.0082, 0.0081, 0.0073, 0.0071, 0.0068, 0.0054]
+WIDTH = [0.0096, 0.0091, 0.0088, 0.0083, 0.0080, 0.0076, 0.0062]
 THUMB_ROOT = (0.0215, 0.0200, 0.0060)
 THUMB = (0.0440, 0.0330, 0.0275)
-THUMB_WIDTH = [0.0125, 0.0104, 0.0098, 0.0089, 0.0088, 0.0088, 0.0064]
+THUMB_WIDTH = [0.0132, 0.0116, 0.0107, 0.0101, 0.0097, 0.0096, 0.0072]
 
 
 def unit(v):
@@ -55,7 +55,7 @@ class Grip:
     `solid(p)`: how far outside the thing a point is; `thumb`: the points its
     three bones head for."""
 
-    def __init__(self, y, z, palm, at, arm, solid, thumb, close=1.0):
+    def __init__(self, y, z, palm, at, arm, solid, thumb, close=1.0, spread=0.6):
         z = unit(z)
         y = np.asarray(y, float)
         y = unit(y - z * (y @ z))
@@ -65,6 +65,7 @@ class Grip:
         self.solid = lambda p: solid(self.out(p))
         self.thumb = [self.into(q) for q in thumb]
         self.close = close
+        self.spread = spread
 
     def out(self, p):
         return np.asarray(p) @ self.m.T + self.wrist
@@ -93,7 +94,7 @@ GRIPS = {
                             [(0.027, 0.008, 0.012), (0.0145, 0.0205, -0.014), (0.003, 0.0240, -0.045)]),
     # Between the camcorder and its strap: the fingers over the top edge.
     "hand_camcorder": Grip((0.0, 0.80, -0.60), (-1.0, 0.0, 0.0), (0.0505, 0.007, 0.012), (0.000, 0.078), (0.24, -0.72, 0.62),
-                           block((-0.043, -0.054, -0.094), (0.0505, 0.046, 0.102)), [(0.064, -0.010, 0.074), (0.062, 0.014, 0.094), (0.054, 0.034, 0.108)]),
+                           block((-0.043, -0.054, -0.094), (0.0505, 0.046, 0.102)), [(0.064, -0.010, 0.074), (0.062, 0.014, 0.094), (0.054, 0.034, 0.108)], spread=-0.35),
     # Palm down over something flat (its top at y = -0.0095).
     "hand_open": Grip((0.0, -0.10, -1.0), (0.0, -1.0, 0.0), (0.0, -0.002, 0.014), (0.000, 0.078), (0.12, -0.20, 0.96),
                       block((-0.030, -0.034, -0.082), (0.030, -0.0095, 0.002)), [(-0.040, -0.004, 0.036), (-0.043, -0.018, 0.008), (-0.038, -0.024, -0.018)], close=0.8),
@@ -103,7 +104,7 @@ GRIPS = {
 def bend(g, k):
     """The joints of a finger, closed on the thing: points and, per bone,
     its direction and its back (away from the palm)."""
-    s = math.radians(SPREAD[k]) * 0.6
+    s = math.radians(SPREAD[k]) * g.spread
     fwd = np.array([math.sin(s), math.cos(s), 0.0])
     palm = np.array([0, 0, 1.0])
     p, a = [np.array(KNUCKLE[k])], 0.0
@@ -145,22 +146,28 @@ def lay_thumb(g):
 
 
 def bones_of(clay, p, backs, width, thick, k):
-    """Straight between the joints, narrower half way and a little square:
-    a finger, not a sausage."""
+    """One soft curve through the joints, tapering to the tip. The joints are
+    rounded off and no bone shows: with knuckles standing out it looked like
+    an alien's hand."""
+    end = p[3] - unit(p[3] - p[2]) * width[6] * thick * 0.9
+    q = [p[0], p[1], p[2], end]
+    line, wide = [], []
     for i in range(3):
-        a, b = p[i], p[i + 1]
-        w0, w1, w2 = (w * thick for w in width[2 * i:2 * i + 3])
-        end = b - unit(b - a) * w2 * 0.9 if i == 2 else b
-        mid = (a + end) / 2
-        side = unit(np.cross(b - a, backs[i]))
-        for s in (-1, 1):  # two rods side by side: flat back and pad
-            o = side * s * 0.13
-            clay.bone(a + o * w0, mid + o * w1, w0 * 0.9, w1 * 0.9, k if i == 0 and s < 0 else 0.0022)
-            clay.bone(mid + o * w1, end + o * w2, w1 * 0.9, w2 * 0.9, 0.0022)
-        # The pad of flesh between the folds.
-        clay.ball(mid - backs[i] * w1 * 0.28, w1 * (0.84 if i < 2 else 0.92), 0.005)
-        if i > 0:  # the knuckle, on the back of the joint
-            clay.ball(a + backs[i] * w0 * 0.09 + backs[i - 1] * w0 * 0.09, w0 * 0.86, 0.002)
+        t = np.linspace(0.0, 1.0, 7)[:-1] if i < 2 else np.linspace(0.0, 1.0, 7)
+        for u in t:
+            at = q[i] + (q[i + 1] - q[i]) * u
+            for j in (1, 2):  # round the corner at this joint
+                far = (i + u - j) / 0.4
+                if abs(far) < 1:
+                    into = unit(q[j - 1] - q[j]) * np.linalg.norm(q[j] - q[j - 1]) + unit(q[j + 1] - q[j]) * np.linalg.norm(q[j + 1] - q[j])
+                    at = at + into * 0.1 * (1 - abs(far)) ** 2
+            line.append(at)
+            wide.append(np.interp((i + u) * 2, range(7), width) * thick)
+    for n in range(len(line) - 1):
+        clay.bone(line[n], line[n + 1], wide[n], wide[n + 1], k if n == 0 else 0.0015)
+    for i in range(3):  # the soft pads inside
+        w = width[2 * i + 1] * thick
+        clay.ball((q[i] + q[i + 1]) / 2 - backs[i] * w * 0.2, w * 0.92, 0.006)
 
 
 def sculpt(g):
@@ -172,7 +179,7 @@ def sculpt(g):
     for s in (-1, 1):
         o = side * s
         c.chain([o * 0.0125 + [0, 0.012, -0.001], o * 0.0115 + a * 0.012, o * 0.0105 + a * 0.045, o * 0.0115 + a * 0.095], [0.0150, 0.0152, 0.0165, 0.0195], 0.012)
-    c.ball(np.array([-0.0215, 0, -0.007]) + a * 0.014, 0.0085, 0.010)  # the wrist bone
+    c.ball(np.array([-0.0215, 0, -0.007]) + a * 0.014, 0.0065, 0.014)  # the wrist bone
     # The palm: one bone per finger, then flesh at its two sides.
     for i, q in enumerate(KNUCKLE):
         q = np.array(q)
@@ -180,12 +187,11 @@ def sculpt(g):
     c.bone([0.0195, 0.024, 0.006], [0.0225, 0.056, 0.006], 0.0135, 0.0105, 0.012)
     c.bone([-0.0195, 0.018, 0.0055], [-0.0245, 0.056, 0.004], 0.0128, 0.0105, 0.012)
     c.bone([-0.018, 0.076, 0.004], [0.018, 0.081, 0.004], 0.0085, 0.0085, 0.008)
+    c.bone([0.004, 0.035, -0.0020], [0.000, 0.074, -0.0020], 0.0118, 0.0108, 0.012)  # flesh over the bones of the back
     fingers = [bend(g, k) for k in range(4)]
     for k, (p, _d, backs) in enumerate(fingers):
-        bones_of(c, p, backs, WIDTH, THICK[k], 0.007)
-        c.ball(p[0] + [0, 0, -0.0035], 0.0086 * THICK[k], 0.006)  # its knuckle
-        # The tendon that lifts it.
-        c.bone([p[0][0] * 0.42, 0.022, -0.0125], p[0] + [0, -0.006, -0.0103], 0.0014, 0.0020, 0.006)
+        bones_of(c, p, backs, WIDTH, THICK[k], 0.009)
+        c.ball(p[0] + [0, -0.002, -0.0012], 0.0098 * THICK[k], 0.012)  # its knuckle, under the flesh
     thumb = lay_thumb(g)
     p, _d, backs = thumb
     bones_of(c, p, backs, THUMB_WIDTH, 1.0, 0.012)
@@ -256,8 +262,8 @@ def paint(pos, ao, curve, hands, used):
             red = np.maximum(red, 0.8 * np.exp(-(tip / 0.010) ** 2))
         on, fold = nail_mask(v, nails)
         col = skin[here]
-        col = col * (1 - red[:, None] * [0.0, 0.065, 0.065])
-        col = col * (1 - line[:, None] * [0.13, 0.22, 0.23])
+        col = col * (1 - red[:, None] * [0.0, 0.04, 0.04])
+        col = col * (1 - line[:, None] * [0.08, 0.14, 0.15])
         col = col * (1 - 0.35 * fold[:, None] * [0.12, 0.24, 0.24])
         nail = SKIN * [1.04, 0.98, 0.97]
         for c, along, _back, _across, w in nails:  # a thin pale edge

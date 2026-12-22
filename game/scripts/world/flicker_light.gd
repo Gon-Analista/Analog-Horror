@@ -52,6 +52,13 @@ func nudge(strength: float) -> void:
 		_swing_v += Vector2(cos(a), sin(a)) * strength
 
 
+## Something went by under it a moment ago (a trace of the Visita): it is
+## left swinging; a tube stutters.
+func brushed() -> void:
+	nudge(0.9)
+	_stutter = 1.2
+
+
 func _swing_step(delta: float) -> void:
 	# Something going by underneath brushes it, harder the closer it is.
 	if disturbance > 0.05 and _rng.randf() < delta * 3.0:

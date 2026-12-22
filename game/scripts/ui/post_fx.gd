@@ -57,6 +57,8 @@ func _process(_delta: float) -> void:
 		near = pow(clampf(1.0 - d / Tuning.STATIC_RANGE, 0.0, 1.0), 2.0) * 0.38  # interference near it (a little less than before)
 	# Fewer flashes (Settings): the bursts of static and the hits toned down.
 	var calm := Settings.flash_scale()
+	# The moment before it strikes, the tape clears: you see its face.
+	calm *= lerpf(1.0, Tuning.FACE_STATIC, _entity.face_clear) if not hit else 1.0
 	_mat.set_shader_parameter("vhs", vhs)
 	# Its head on the end of its neck has just found you: the picture breaks
 	# up (to the naked eye too: you feel it looking).

@@ -12,7 +12,7 @@ signal reload_requested
 ## Local: something in the hands was used (the toolbar shows itself).
 signal used
 
-const EYE_HEIGHT := 1.45  # matches the avatar (PlayerAvatar.SIZE)
+const EYE_HEIGHT := 1.45  # about where the crew's own eyes are (tools/gen_crew_3d.py)
 const NAMEPLATE_RANGE := 7.0
 
 @onready var head: Node3D = $Head
@@ -341,7 +341,7 @@ func _process(delta: float) -> void:
 	avatar.lying = spot != null and spot.kind != HideSpot.Kind.WARDROBE and not avatar.dying
 	if avatar.lying:
 		# The head just at the edge of the furniture, looking out.
-		avatar.lie_back = PlayerAvatar.LYING_LENGTH - (spot.depth * 0.5 + 0.12)
+		avatar.lie_back = avatar.lying_length() - (spot.depth * 0.5 + 0.12)
 	if avatar.lying:
 		crouch_amount = 0.0
 	avatar.set_has_camera(holds("camcorder"))

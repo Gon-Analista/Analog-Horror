@@ -44,7 +44,6 @@ var _angle_out := 0.0
 var _can_open_out := false
 var _leaf_shape: CollisionShape3D
 var _audio: AudioStreamPlayer3D
-static var _mats := {}
 
 
 func setup(p_cell: Vector3i, p_axis: Vector2i, p_face: int, p_hinge: int, p_transom: bool, start_open: bool) -> void:
@@ -105,7 +104,7 @@ func _ready() -> void:
 	bshape.position = closed_dir * WIDTH * 0.5 + Vector3.UP * h * 0.5
 	body.add_child(bshape)
 	_leaf_shape = bshape
-	_build_panel(level, body, closed_dir, n, h)
+	_build_panel(level, body, closed_dir)
 	_audio = AudioStreamPlayer3D.new()
 	_audio.bus = "Effects"
 	_audio.unit_size = 3.0
@@ -114,37 +113,15 @@ func _ready() -> void:
 	_apply()
 
 
-## The leaf: a frame of rails and stiles round two sunk panels, brass
-## knobs on both sides.
-func _build_panel(level: Level, body: Node3D, along: Vector3, n: Vector3, h: float) -> void:
-	var mid := along * WIDTH * 0.5
-	var out := n
-	_part(level, body, "wood_dark", mid + Vector3.UP * h * 0.5, _sized(along, WIDTH, THICK, h))
-	var panels: Array[Vector2] = [Vector2(0.12, 0.95), Vector2(1.08, h - 0.12)]
-	for side: float in [1.0, -1.0]:
-		for pr in panels:
-			var c := mid + Vector3.UP * (pr.x + pr.y) * 0.5 + out * side * (THICK * 0.5 + 0.004)
-			_part(level, body, "wood_trim", c, _sized(along, WIDTH - 0.2, 0.008, pr.y - pr.x))
-		var knob := along * (WIDTH - 0.08) + Vector3.UP * 0.95 + out * side * (THICK * 0.5 + 0.03)
-		_part(level, body, "brass", knob, Vector3(0.05, 0.05, 0.05))
-	# One mesh per leaf (three materials), shared by the leaves of the same
-	# size and orientation.
-	MeshMerge.merge_children(body, [], "door %s %s %.2f" % [along.round(), out.round(), h], "Leaf")
-
-
-func _part(level: Level, parent: Node3D, key: String, at: Vector3, size: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	if not _mats.has(key):  # the house's material, mapped in world space (it moves)
-		var m := level.mat(key).duplicate() as StandardMaterial3D
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		_mats[key] = m
-	mi.material_override = _mats[key]
-	mi.position = at
-	parent.add_child(mi)
+## The leaf (FurnitureKit): panelled wood in the house, steel in the
+## station. The mesh hangs from its hinge towards +x; every leaf shares it.
+func _build_panel(level: Level, body: Node3D, along: Vector3) -> void:
+	var leaf := MeshInstance3D.new()
+	leaf.name = "Leaf"
+	leaf.mesh = FurnitureKit.piece("door_station" if level.is_station() else ("door_house_low" if transom else "door_house"))
+	leaf.material_override = FurnitureKit.material()
+	leaf.rotation.y = atan2(-along.z, along.x)
+	body.add_child(leaf)
 
 
 func _sized(along: Vector3, l: float, d: float, h: float) -> Vector3:

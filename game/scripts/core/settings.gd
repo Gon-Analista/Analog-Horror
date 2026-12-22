@@ -34,6 +34,8 @@ var invert_y := false
 var reduce_flashes := false
 ## The flashing-lights notice on the first start has been shown.
 var photosensitivity_seen := false
+## The false rule of the last night's notice (TvBroadcast): not twice running.
+var last_false_rule := -1
 const SENS_MIN := 0.25
 const SENS_MAX := 2.5
 ## Field of view, looking with your own eyes (degrees, vertical). The
@@ -224,6 +226,7 @@ func save() -> void:
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("display", "reduce_flashes", reduce_flashes)
 	cfg.set_value("display", "photosensitivity_seen", photosensitivity_seen)
+	cfg.set_value("game", "last_false_rule", last_false_rule)
 	cfg.save(PATH)
 
 
@@ -245,6 +248,7 @@ func _load() -> void:
 	invert_y = bool(cfg.get_value("controls", "invert_y", false))
 	reduce_flashes = bool(cfg.get_value("display", "reduce_flashes", false))
 	photosensitivity_seen = bool(cfg.get_value("display", "photosensitivity_seen", false))
+	last_false_rule = int(cfg.get_value("game", "last_false_rule", -1))
 	if player_name != "":
 		Net.my_name = player_name
 

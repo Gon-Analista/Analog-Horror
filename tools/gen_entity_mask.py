@@ -1,4 +1,4 @@
-"""The Visita's mask for the 3D puppet: not a drawing, a thing. An old
+"""The Visita's mask, painted: not a drawing, a thing. An old
 plaster mask of a bear-child face (the two ear bumps are what is left of
 the bear), almost right: the features sculpted a little too human, cast
 in a mould that was not quite cleaned; cracked, chipped, grey with
@@ -7,25 +7,17 @@ ran out of the eyes and the mouth. The eyes are holes onto the dark
 behind (in the lunge, a pinprick of light), the mouth a hole or a slit,
 with small human teeth in it. Each expression is the same mask broken a different way.
 
-Writes, one cell per expression x 2 boil frames (the cracks and stains
-shift a hair between them), 256x416 px each, the mask's layout in
-EntityModel.MASK (eyes at (+-0.4, -0.3) of the half width, mouth below):
-
-  game/assets/textures/entity3d_faces.png        colour, alpha = the mask
-      with its holes
-  game/assets/textures/entity3d_faces_normal.png its relief (OpenGL, Y+):
-      brow, sockets, nose, cheekbones, lips, cracks
-
-    python tools/gen_entity_mask.py   (also run by gen_entity_3d.py)
+The 3D puppet wears a sculpted one now (tools/gen_visita_3d.py); this
+painted one is what the drawn Visita wears: face_cell(expression, frame)
+gives its colour and its relief to tools/gen_entity_v2.py. The boil
+frames differ by a hair in the cracks and stains.
 """
 import math
-from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, binary_dilation
 
-TEX = Path(__file__).resolve().parent.parent / "game" / "assets" / "textures"
 FACES = ["smile", "happy", "grin", "beam", "sad", "scream", "open"]
 CW, CH = 256, 416
 K = 2                       # drawn at 2x
@@ -274,20 +266,3 @@ def face_cell(face: str, frame: int):
     a[..., 3] = np.where(a[..., 3] > 120, 255, 0)
     nimg = Image.fromarray((nrm_img * 255).astype(np.uint8), "RGB").resize((CW, CH), Image.LANCZOS)
     return Image.fromarray(a, "RGBA"), nimg
-
-
-def main() -> None:
-    sheet = Image.new("RGBA", (CW * len(FACES), CH * 2), (0, 0, 0, 0))
-    nsheet = Image.new("RGB", (CW * len(FACES), CH * 2), (128, 128, 255))
-    for i, f in enumerate(FACES):
-        for frame in range(2):
-            c, nmap = face_cell(f, frame)
-            sheet.paste(c, (i * CW, frame * CH))
-            nsheet.paste(nmap, (i * CW, frame * CH))
-        print("  mask", f)
-    sheet.save(TEX / "entity3d_faces.png")
-    nsheet.save(TEX / "entity3d_faces_normal.png")
-
-
-if __name__ == "__main__":
-    main()

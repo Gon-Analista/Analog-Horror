@@ -27,6 +27,7 @@ const HAND_SIZE := Vector3(0.6, 1.0, 0.75)
 const SCORCH_SIZE := Vector3(1.5, 1.0, 1.5)
 const POOL_SIZE := 1.9
 const MARK_ALPHA := 1.0
+const DENSITY := 1.6  # of the smoke (see the shader)
 const UPDATE_EVERY := 0.1  # marks fade in steps (cheap), the aura is the GPU's
 ## Decal albedo goes in linear: the textures' soot colour, darkened to
 ## read as soot and not as a grey shadow (alpha set as it settles).
@@ -283,6 +284,27 @@ func drive(delta: float, at: Vector3, aura: bool, marks: bool, frozen: bool, cra
 func scorch(at: Vector3) -> void:
 	var fwd := Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU)
 	_mark(TEX_SCORCH, SCORCH_SIZE * _rng.randf_range(0.85, 1.1), at, fwd, 0.0, 1.0, 0.0)
+
+
+## The smoke thins out (0..1) so its face shows through (Entity.face_clear).
+func part(amount: float) -> void:
+	_smoke_mat.set_shader_parameter("density", DENSITY * (1.0 - 0.9 * amount))
+
+
+## A trace of it: footprints along `points`, already settled when found.
+func walk(points: PackedVector3Array) -> void:
+	var side := 1.0
+	for i in points.size() - 1:
+		var leg := points[i + 1] - points[i]
+		leg.y = 0.0
+		if leg.length() < 0.01:
+			continue
+		var fwd := leg.normalized()
+		var steps := maxi(1, roundi(leg.length() / Tuning.SOOT_STEP))
+		for k in steps:
+			side = -side
+			var at := points[i].lerp(points[i + 1], (k + 0.5) / steps) + fwd.cross(Vector3.UP) * side * 0.1
+			_mark(TEX_FOOT, FOOT_SIZE, at, fwd, _rng.randf_range(-0.18, 0.18) + side * 0.06, MARK_ALPHA, 0.0)
 
 
 func _mark(tex: String, size: Vector3, at: Vector3, fwd: Vector3, turn: float, alpha: float, settle: float) -> void:

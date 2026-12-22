@@ -11,11 +11,11 @@ extends RefCounted
 ##   opening above it) · k counter · t table · s sofa · b bed · w wardrobe
 ##   V television · c boxes · h bookcase / shelves · a bath · m fridge or
 ##   washer · n figure (a dress form; the show's bear in the playroom)
-##   q studio camera on its pedestal (the station)
+##   q studio camera on its pedestal (the station) · o toilet
 ##   L lamp · l dead lamp · T tape · B battery · P player · E entity
 ## Cells are Vector3i(x, floor, z).
 
-const FURNITURE_CHARS := "kstbwVchamnq"
+const FURNITURE_CHARS := "kstbwVchamnqo"
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 ## What was generated: "house" (HouseGenerator, the first night) or

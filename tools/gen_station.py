@@ -1,10 +1,9 @@
-"""Textures of the second night: Canal 9's studios (the station) and The
-Husk (the empty Vecinito costume), in the same pixel-art style and density
-as the house (128 px per metre, tools/gen_textures.py, whose helpers this
-uses). Deterministic: each texture from its own seed.
+"""Textures of the second night: Canal 9's studios (the station), in the
+same pixel-art style and density as the house (128 px per metre,
+tools/gen_textures.py, whose helpers this uses). Deterministic: each texture from its own seed.
 
     python tools/gen_station.py              (all)
-    python tools/gen_station.py husk_fur ... (only these)
+    python tools/gen_station.py wall_block ... (only these)
 """
 import sys
 
@@ -316,145 +315,6 @@ def door_dock() -> np.ndarray:
     return posterize(img, 20)
 
 
-# --- The Husk: the costume ---------------------------------------------------------------
-
-def husk_fur() -> np.ndarray:
-    """The costume's fur: the show's mustard, matted into clumps and gone
-    brown-grey with years of hands and damp; bald patches showing the
-    backing mesh; dark stains that ran down from the neck."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    rng = _rng()
-    img = rgb((0.58, 0.42, 0.13), h, w)
-    clump = fbm(h, w, 10, 3)
-    strand = np.sin(x * 1.9 + np.sin(y * 0.7) * 2.0 + clump * 14)
-    img = shade(img, 0.72 + 0.3 * (strand > 0.2) + 0.1 * clump)
-    tips = rng.random((h, w)) > 0.86
-    img[tips] *= 1.25
-    roots = rng.random((h, w)) > 0.9
-    img[roots] *= 0.6
-    grime = fbm(h, w, 3, 4)[..., None]
-    img = img * (1 - 0.55 * np.clip(grime - 0.45, 0, 1) * 2) + np.array([0.20, 0.16, 0.10]) * 0.55 * np.clip(grime - 0.45, 0, 1) * 2
-    bald = fbm(h, w, 5, 3) > 0.8
-    mesh = bald & (((x // 2) + (y // 2)) % 2 == 0)
-    img[bald] = (0.30, 0.26, 0.18)
-    img[mesh] = (0.16, 0.13, 0.09)
-    stain = np.clip(fbm(h, w, 4, 4) - 0.6, 0, 1)[..., None] * 2.0
-    img = img * (1 - stain * 0.7) + np.array([0.10, 0.06, 0.04]) * stain * 0.7
-    img += grain(h, w, 0.06)[..., None]
-    return posterize(np.clip(img, 0, 1), 18)
-
-
-def husk_muzzle() -> np.ndarray:
-    """The snout and the mouth (128 x 64, the front of the snout): pale
-    cream fur gone yellow, a wide smile sewn shut with thick black thread
-    (cross stitches, a few broken and hanging), the corners pulled up too
-    far, and dark seeping from between the stitches."""
-    h, w = 64, 128
-    y, x = grid(h, w)
-    rng = _rng()
-    img = rgb((0.74, 0.66, 0.46), h, w)
-    img = shade(img, 0.8 + 0.25 * (rng.random((h, w)) > 0.5) * (0.5 + 0.5 * np.sin(x * 2.3 + y * 1.1)))
-    img = shade(img, 0.85 + 0.2 * fbm(h, w, 4, 3))
-    # The smile: a curve from corner to corner, pulled up at the ends.
-    t = (x - 64) / 52.0
-    curve = 30 + 12 * (1 - t * t) - 6 * np.abs(t) ** 3 * 0  # (the low middle)
-    curve = 34 + 10 * (1 - t * t) - 14 * np.clip(np.abs(t) - 0.75, 0, 1) * 4
-    inside = (np.abs(t) <= 1.0)
-    lip = inside & (np.abs(y - curve) < 1.6)
-    seep = inside & (y > curve) & (y < curve + 6 + 4 * fbm(h, w, 8, 2) * 4)
-    img[seep] = img[seep] * 0.55 + np.array([0.18, 0.10, 0.06]) * 0.45
-    img[lip] = (0.10, 0.06, 0.05)
-    for k in range(-50, 51, 7):  # the cross stitches
-        cx = 64 + k
-        cy = 34 + 10 * (1 - (k / 52) ** 2) - 14 * max(0.0, abs(k / 52) - 0.75) * 4
-        if rng.random() < 0.15:  # a broken one, the thread hanging
-            for i in range(9):
-                yy, xx = int(cy + i), int(cx + (i % 3) - 1)
-                if 0 <= yy < h and 0 <= xx < w:
-                    img[yy, xx] = (0.05, 0.04, 0.04)
-            continue
-        for i in range(-4, 5):
-            for yy, xx in ((int(cy + i), int(cx + i * 0.8)), (int(cy + i), int(cx - i * 0.8))):
-                if 0 <= yy < h and 0 <= xx < w:
-                    img[yy, xx] = (0.04, 0.03, 0.03)
-    img += grain(h, w, 0.04)[..., None]
-    return posterize(np.clip(img, 0, 1), 18)
-
-
-def husk_eye() -> np.ndarray:
-    """One of its plastic eyes (64 x 64, the front of a sphere): the white
-    gone the yellow of old varnish and crazed with fine cracks, a black
-    pupil set off-centre, scratched, a hard highlight painted on."""
-    h, w = 64, 64
-    y, x = grid(h, w)
-    rng = _rng()
-    img = rgb((0.86, 0.80, 0.56), h, w)
-    img = shade(img, 0.85 + 0.2 * fbm(h, w, 4, 3))
-    cx, cy = 37, 35
-    d = np.hypot(x - cx, y - cy)
-    img[d < 14] = (0.42, 0.30, 0.10)  # the iris, cheap amber
-    img[d < 9] = (0.03, 0.03, 0.03)
-    img[(d >= 13) & (d < 14.5)] = (0.12, 0.08, 0.04)
-    img[np.hypot(x - cx + 4, y - cy + 4) < 2.5] = (0.95, 0.95, 0.9)
-    for _ in range(26):  # crazing
-        px, py = float(rng.integers(0, w)), float(rng.integers(0, h))
-        a = rng.uniform(0, 6.28)
-        for _ in range(int(rng.integers(6, 18))):
-            ix, iy = int(px) % w, int(py) % h
-            img[iy, ix] *= 0.7
-            a += rng.normal(0, 0.6)
-            px += np.cos(a)
-            py += np.sin(a)
-    img += grain(h, w, 0.03)[..., None]
-    return posterize(np.clip(img, 0, 1), 20)
-
-
-def husk_glove() -> np.ndarray:
-    """The costume's gloves: white cotton gone grey, black at the fingertips
-    and the palms, the seams pulled."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    img = rgb((0.78, 0.76, 0.70), h, w)
-    img = shade(img, 0.94 + 0.06 * (((x // 2) + (y // 2)) % 2))
-    dirt = fbm(h, w, 3, 4)[..., None]
-    img = img * (1 - 0.7 * np.clip(dirt - 0.4, 0, 1) * 2) + np.array([0.22, 0.20, 0.17]) * 0.7 * np.clip(dirt - 0.4, 0, 1) * 2
-    seam = (x % (10 * K)) < 1
-    img[seam] *= 0.6
-    img += grain(h, w, 0.03)[..., None]
-    return posterize(np.clip(img, 0, 1), 20)
-
-
-def husk_felt() -> np.ndarray:
-    """The bow tie's red felt, faded and pilled, a burn hole."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    rng = _rng()
-    img = rgb((0.55, 0.10, 0.08), h, w)
-    img = shade(img, 0.86 + 0.2 * fbm(h, w, 12, 2))
-    pills = rng.random((h, w)) > 0.95
-    img[pills] *= 1.3
-    fade = fbm(h, w, 2, 3)[..., None]
-    img = img * (1 - 0.3 * fade) + np.array([0.45, 0.32, 0.28]) * 0.3 * fade
-    img += grain(h, w, 0.03)[..., None]
-    return posterize(np.clip(img, 0, 1), 20)
-
-
-def husk_inside() -> np.ndarray:
-    """What is inside the costume, through the open zip and the neck: dark
-    lining, tufts of grey stuffing, and something wet and dark."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    rng = _rng()
-    img = rgb((0.04, 0.035, 0.03), h, w)
-    tufts = fbm(h, w, 8, 3) > 0.72
-    img[tufts] = np.array([0.30, 0.29, 0.27]) * (0.6 + 0.6 * fbm(h, w, 20, 1)[tufts])[..., None]
-    wet = fbm(h, w, 5, 3) > 0.75
-    img[wet] = (0.09, 0.03, 0.025)
-    img += grain(h, w, 0.03)[..., None]
-    return posterize(np.clip(img, 0, 1), 16)
-
-
 TEXTURES = {
     "wall_block": wall_block,
     "wall_studio": wall_studio,
@@ -466,12 +326,6 @@ TEXTURES = {
     "locker": locker,
     "metal": metal,
     "door_dock": door_dock,
-    "husk_fur": husk_fur,
-    "husk_muzzle": husk_muzzle,
-    "husk_eye": husk_eye,
-    "husk_glove": husk_glove,
-    "husk_felt": husk_felt,
-    "husk_inside": husk_inside,
 }
 
 

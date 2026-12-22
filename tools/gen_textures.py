@@ -600,20 +600,6 @@ def dressform() -> np.ndarray:
     return posterize(img, 20)
 
 
-def plush() -> np.ndarray:
-    """The bear's mustard fur: short tufts, matted and greyed where it was
-    held."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    img = rgb((0.70, 0.52, 0.16), h, w)
-    img = shade(img, 0.82 + 0.25 * (rng.random((h, w)) > 0.5) * (0.5 + 0.5 * np.sin(x * 2.1 + y * 1.3)))
-    matted = fbm(h, w, 3, 3)
-    img = img * (1 - np.clip(matted - 0.6, 0, 1)[..., None] * 1.2) + np.clip(matted - 0.6, 0, 1)[..., None] * 0.25
-    img += grain(h, w, 0.05)[..., None]
-    return posterize(img, 18)
-
-
-
 def stretched_noise(h: int, w: int, sx: int, cells: int = 6, octaves: int = 3) -> np.ndarray:
     """Tileable noise stretched `sx` times along x (wood fibres, brushed metal)."""
     n = fbm(h, max(1, w // sx), cells, octaves)
@@ -827,7 +813,6 @@ def window_cookie2() -> np.ndarray:
 LATER = {
     "books": books,
     "enamel": enamel,
-    "plush": plush,
     "dressform": dressform,
     "wallpaper_study": lambda: wallpaper((0.17, 0.25, 0.21), (0.52, 0.44, 0.25), "stripes"),
     # The windows (real openings since 2026-11-20) and the night outside.
@@ -843,80 +828,7 @@ LATER = {
     "brass": brass,
     "linen": linen,
     "plastic": plastic,
-    # The Presentadora (second night).
-    "pres_face": lambda: pres_face(),
-    "pres_blazer": lambda: small((0.12, 0.46, 0.48), "checks"),
-    "pres_hair": lambda: pres_hair(),
 }
-
-
-def pres_face() -> np.ndarray:
-    """The hostess's face, painted on (a decal, alpha outside the oval),
-    as it reaches the screen at the end of a dying broadcast (rehecha el
-    2026-12-02: la anterior daba risa). Grey-white greasepaint, cracked;
-    no eyes, only the black of two holes painted far too far apart, with a
-    pinprick of light in each that is not quite in the middle, and the
-    mascara run down from them in long streaks; the same red smile of the
-    show, now thin and pulled right up into the cheeks, too many small
-    teeth in it, the lipstick smeared past its corners. The tape's
-    trouble is the shader's (presenter_face.gdshader), not baked here."""
-    n = 96
-    y, x = grid(n, n)
-    u = (x - n / 2) / (n / 2)
-    v = (y - n / 2) / (n / 2)
-    img = np.zeros((n, n, 4))
-    oval = (u / 0.86) ** 2 + (v / 1.0) ** 2 < 1.0
-    paint = np.array([0.80, 0.79, 0.76])
-    shade_ = 0.9 + 0.1 * rng.random((n, n)) - 0.18 * np.clip(np.abs(u) - 0.5, 0, 1)
-    img[oval, :3] = paint * shade_[oval][:, None]
-    img[oval, 3] = 1.0
-    def put(mask, col):
-        img[mask & oval, :3] = col
-    # Cracks in the greasepaint: a few thin random walks.
-    for k in range(7):
-        cx, cy = rng.integers(14, 82, 2)
-        for step in range(int(rng.integers(8, 20))):
-            if 0 <= cx < n and 0 <= cy < n and oval[cy, cx]:
-                img[cy, cx, :3] *= 0.62
-            cx += int(rng.integers(-1, 2))
-            cy += int(rng.integers(0, 2))
-    for side in (-1, 1):
-        ex, ey = side * 0.4, -0.2
-        d = ((u - ex) / 0.17) ** 2 + ((v - ey) / 0.15) ** 2
-        put(d < 1.35, (0.32, 0.28, 0.28))  # the shadow painted round the hole
-        put(d < 1.0, (0.01, 0.01, 0.01))  # the hole
-        px, py = ex + side * -0.05, ey + 0.03
-        put(((u - px) / 0.035) ** 2 + ((v - py) / 0.035) ** 2 < 1.0, (0.95, 0.95, 0.9))  # a pinprick of light
-        # The mascara, run down in streaks to the jaw.
-        for k in range(3):
-            sx = ex + (k - 1) * 0.07 + rng.uniform(-0.02, 0.02)
-            length = rng.uniform(0.6, 1.1)
-            streak = (np.abs(u - sx - 0.03 * np.sin(v * 9 + k)) < 0.016 + 0.01 * (v - ey)) & (v > ey) & (v < ey + length)
-            put(streak, (0.06, 0.05, 0.06))
-    # The smile: thin, pulled up into the cheeks, too many teeth, smeared.
-    smile_y = 0.4 - 0.75 * u ** 2
-    put((np.abs(v - smile_y - 0.02) < 0.07) & (np.abs(u) < 0.74) & (rng.random((n, n)) < 0.55), (0.45, 0.1, 0.12))  # the smear
-    lips = (np.abs(v - smile_y) < 0.045 + 0.02 * (1 - np.abs(u))) & (np.abs(u) < 0.68)
-    put(lips, (0.62, 0.04, 0.07))
-    mouth = (np.abs(v - smile_y) < 0.022) & (np.abs(u) < 0.6)
-    put(mouth, (0.05, 0.01, 0.02))
-    teeth = mouth & ((x.astype(int) % 3) != 0) & (np.abs(u) < 0.55)
-    put(teeth, (0.86, 0.82, 0.68))
-    put((np.abs(u) < 0.035) & (v > 0.02) & (v < 0.14), (0.62, 0.6, 0.58))  # the nose, barely
-    img[..., :3] = posterize(img[..., :3], 18)
-    return img
-
-
-def pres_hair() -> np.ndarray:
-    """A big auburn perm, lacquered: tight curls catching the light."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    img = rgb((0.36, 0.16, 0.08), h, w)
-    curl = 0.5 + 0.5 * np.sin(x * 1.3 + np.sin(y * 0.9) * 2.0) * np.sin(y * 1.1 + np.sin(x * 0.7) * 2.0)
-    img = shade(img, 0.65 + 0.6 * curl)
-    img = shade(img, 0.85 + 0.25 * fbm(h, w, 4, 3))
-    img += grain(h, w, 0.04)[..., None]
-    return posterize(img, 18)
 
 
 def later(names) -> None:

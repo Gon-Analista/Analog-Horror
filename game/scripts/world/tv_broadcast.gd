@@ -10,10 +10,10 @@ extends Node3D
 ##   behind you, closer at every cut (only on that picture); the costume in
 ##   the dark, its mouth with an eye inside; static...
 ## ...and the emergency broadcast cuts in with the rules of the night
-## (seal, header, the rules, a crawl). Later the broadcast turns: red, the
-## seal with a face, other rules, and now and then a hijack (the torn
-## costume head swaying in front of corrugated metal, a buzz).
-## The host owns `state` and `watched` (replicated); every machine draws
+## (seal, header, the rules, a crawl). Later it comes back, with no power:
+## the very same notice, except that one of its rules is now false, another
+## one each night (FALSE_RULES). Nothing else gives it away.
+## The host owns `state`, `watched` and `false_rule` (replicated); every machine draws
 ## them for its own `viewer`.
 
 signal alert_started
@@ -29,13 +29,37 @@ const FONT_SIZE := 18
 const CAPTION_SIZE := 22
 const INTERRUPT_TIME := 1.1
 const BG := Color(0.04, 0.1, 0.48)
-const BG_CORRUPT := Color(0.33, 0.02, 0.02)
 const LIGHT_SHOW := Color(0.95, 0.85, 0.7)
 const LIGHT_FEED := Color(0.75, 0.82, 0.95)
+const FIGURE_TINT := Color(0.45, 0.45, 0.45)
+const FIGURE_SIZE := 0.84  # (stooped to fit the picture, its face over your shoulder)
 const LIGHT_ALERT := Color(0.45, 0.55, 1.0)
 const LIGHT_CORRUPT := Color(1.0, 0.35, 0.3)
 
+## The notice, line by line.
+const RULES := [
+	"A LOS VECINOS DE LA CALLE OLMOS:",  # i18n
+	"ESTA NOCHE HAY VISITA.",  # i18n
+	"NO LA BUSQUE CON LOS OJOS.",  # i18n
+	"A LA VISITA NO LE GUSTAN LAS FOTOS.",  # i18n
+	"SI ALGUIEN CANTA, NO LE DÉ LA ESPALDA.",  # i18n
+	"SI LE DICEN «TE ESTOY VIENDO», SIGA ANDANDO.",  # i18n
+	"SI PREGUNTA DÓNDE ESTÁ, NO CONTESTE.",  # i18n
+	"BUENAS NOCHES.",  # i18n
+]
+## What the false notice says instead: [line of RULES, the lie]. Each one,
+## believed, gets you taken.
+const FALSE_RULES := [
+	[2, "BÚSQUELA CON LOS OJOS."],  # i18n
+	[3, "A LA VISITA LE GUSTAN LAS FOTOS."],  # i18n
+	[4, "SI ALGUIEN CANTA, DELE LA ESPALDA."],  # i18n
+	[5, "SI LE DICEN «TE ESTOY VIENDO», DESE LA VUELTA."],  # i18n
+	[6, "SI PREGUNTA DÓNDE ESTÁ, CONTESTE."],  # i18n
+]
+
 var state := State.SHOW
+## Which of FALSE_RULES tonight's false notice carries (-1: none yet).
+var false_rule := -1
 ## Seconds someone has watched the show (drives how wrong it has gone).
 var watched := 0.0
 ## Whose screen this is (the live picture shows them, and their name).
@@ -55,7 +79,11 @@ var _disturb_mat: ShaderMaterial
 var _feed_vp: SubViewport
 var _feed_cam: Camera3D
 var _feed: Control
-var _figure: Sprite3D
+## What stands behind you on that picture (the Visita, on FEED_LAYER), and
+## the little light the set throws on it, on nothing else.
+var _figure: Node3D
+var _figure_model: EntityModel
+var _figure_light: OmniLight3D
 var _rig: Node3D
 var _rig_tally: Node3D
 var _rig_flashed := false
@@ -64,15 +92,12 @@ var _bg: ColorRect
 var _seal: TextureRect
 var _seal_atlas: AtlasTexture
 var _title: Label
-var _square: ColorRect
 var _body: Label
 var _crawl: Label
 var _light: OmniLight3D
 var _audio: AudioStreamPlayer3D
 var _hum: AudioStreamPlayer3D
 var _t := 0.0
-var _hijack_in := 6.0
-var _hijack_left := 0.0
 var _whispered := false
 var _rng := RandomNumberGenerator.new()
 var _screen: MeshInstance3D
@@ -167,8 +192,14 @@ func interrupt() -> void:
 	_interrupt_left = INTERRUPT_TIME
 
 
-## Host: the broadcast starts giving other rules.
+## Host: the notice comes back with one rule turned round, never the one of
+## the last night played here.
 func set_corrupted() -> void:
+	var options := range(FALSE_RULES.size())
+	options.erase(Settings.last_false_rule)
+	false_rule = options[_rng.randi() % options.size()]
+	Settings.last_false_rule = false_rule
+	Settings.save()
 	state = State.CORRUPT
 
 
@@ -204,6 +235,7 @@ func _apply_state() -> void:
 			_alert.visible = false
 		State.INTERRUPT:
 			_set_feed(false)
+			_drop_figure()
 			_caption.text = ""
 			_audio.stream = Sfx.get_stream("static", true)
 			_audio.volume_db = -6.0
@@ -214,30 +246,37 @@ func _apply_state() -> void:
 			_show_rules(state == State.CORRUPT)
 
 
+## The programme never comes back: what it needed goes.
+func _drop_figure() -> void:
+	if _figure:
+		_figure.queue_free()
+		_figure = null
+
+
 func _show_rules(p_corrupted: bool) -> void:
 	if p_corrupted and not powered:
 		powered = true
 		_screen.visible = true
 	_set_feed(false)
+	_drop_figure()
 	_show.visible = false
 	_caption.text = ""
 	_bug.visible = false
 	_alert.visible = true
-	_disturb_mat.set_shader_parameter("disturb", 0.12 if p_corrupted else 0.02)
-	_bg.color = BG_CORRUPT if p_corrupted else BG
-	_seal_atlas.region = Rect2(96 if p_corrupted else 0, 0, 96, 96)
-	if p_corrupted:
-		_title.text = tr("AVISO - CANAL 9")
-		_body.text = tr("ACTUALIZACIÓN:\n1. YA NO ES NECESARIO GRABAR.\n2. APAGUE LA CÁMARA.\n3. LA VISITA ES SU AMIGA.\n4. QUÉDESE QUIETO. YA LE HA VISTO.\n5. SI PREGUNTA DÓNDE ESTÁ, CONTÉSTELE.\nTE ESTOY VIENDO. TE ESTOY VIENDO.")
-		_crawl.text = tr("TE ESTOY VIENDO · TE ESTOY VIENDO · NO HAY NADIE EN LA FURGONETA · TE ESTOY VIENDO · ")
-	else:
-		_title.text = tr("COMUNICADO")
-		_body.text = tr("A LOS VECINOS DE LA CALLE OLMOS:\nESTA NOCHE HAY VISITA.\nNO LA BUSQUE CON LOS OJOS.\nA LA VISITA NO LE GUSTAN LAS FOTOS.\nSI ALGUIEN CANTA, NO LE DÉ LA ESPALDA.\nSI LE DICEN «TE ESTOY VIENDO», SIGA ANDANDO.\nSI PREGUNTA DÓNDE ESTÁ, NO CONTESTE.\nBUENAS NOCHES.")
-		_crawl.text = tr("CANAL 9 · PERMANEZCAN EN SINTONÍA · NO ABRAN LA PUERTA · BUENAS NOCHES · ")
+	_disturb_mat.set_shader_parameter("disturb", 0.02)
+	_title.text = tr("COMUNICADO")
+	var lines := PackedStringArray()
+	for line: String in RULES:
+		lines.append(tr(line))
+	if p_corrupted and false_rule >= 0:
+		var lie: Array = FALSE_RULES[false_rule]
+		lines[lie[0]] = tr(lie[1])
+	_body.text = "\n".join(lines)
+	_crawl.text = tr("CANAL 9 · PERMANEZCAN EN SINTONÍA · NO ABRAN LA PUERTA · BUENAS NOCHES · ")
 	_body.position.y = 92.0
 	_crawl.position.x = SCREEN_SIZE.x
 	_audio.stream = Sfx.get_stream("tv_tone", true)
-	_audio.volume_db = -12.0 if p_corrupted else -24.0  # (the first one is a quiet notice)
+	_audio.volume_db = -24.0  # (a quiet notice)
 	_audio.pitch_scale = 1.0
 	_audio.play()
 
@@ -326,7 +365,8 @@ func _set_feed(on: bool) -> void:
 		return
 	_feed.visible = on
 	_show.visible = not on
-	_figure.visible = on
+	if _figure:
+		_figure.visible = on
 	if _rig_tally:
 		_rig_tally.visible = on
 	_feed_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
@@ -378,10 +418,6 @@ func _place_figure(p: float) -> void:
 			_rig_flashed = true
 			_rig_flash()
 		dist = 0.55 + (p - 0.9) * 60.0
-	_figure.modulate = Color(1.3, 0.25, 0.2) if fleeing else Color(0.8, 0.8, 0.8)
-	_figure.frame = (Entity.Pose.RUN if fleeing else Entity.Pose.REACH) * Entity.sheet_columns() + (int(_t * 10.0) % Entity.sheet_columns() if fleeing else 0)
-	if int(Entity.Pose.RUN) >= Entity.sheet_rows():
-		_figure.frame = Entity.Pose.REACH * Entity.sheet_columns()
 	var dir := away.normalized() if away.length() > 0.1 else -global_transform.basis.z
 	var space := get_world_3d().direct_space_state
 	var from := viewer.global_position + Vector3.UP
@@ -391,51 +427,21 @@ func _place_figure(p: float) -> void:
 	if not hit.is_empty():
 		to = from + dir * maxf(0.3, from.distance_to(hit.position) - 0.3)
 	_figure.global_position = Vector3(to.x, viewer.global_position.y, to.z)
+	# Turned to the camera; running, it goes the other way.
+	var to_cam := _feed_cam.global_position - _figure.global_position
+	var yaw := atan2(-to_cam.x, -to_cam.z) + (PI if fleeing else 0.0)
+	_figure_model.drive(get_process_delta_time(), Entity.Pose.RUN if fleeing else Entity.Pose.REACH, _t * 5.0 if fleeing else 0.0, yaw,
+			Vector3.INF if fleeing else _feed_cam.global_position, false, Color(1.0, 0.2, 0.15) if fleeing else FIGURE_TINT, FIGURE_SIZE, fleeing, not fleeing)
+	_figure_light.global_position = _feed_cam.global_position + Vector3.UP * 0.5
 
 
 ## The emergency broadcast (the energy of the glow).
 func _play_alert(delta: float) -> float:
-	var corrupt := state == State.CORRUPT
 	_crawl.position.x -= delta * 34.0
 	if _crawl.position.x < -_crawl.get_minimum_size().x:
 		_crawl.position.x = SCREEN_SIZE.x
-	_square.visible = corrupt and fmod(_t, 1.0) < 0.5
-	_light.light_color = LIGHT_CORRUPT if corrupt else LIGHT_ALERT
-	var e := 1.0
-	if corrupt:
-		if _rng.randf() < delta * 2.0:
-			e *= 0.2
-			_title.text = _glitch(tr("AVISO - CANAL 9"))
-		# Now and then, a hijack: the torn head in front of the turning metal.
-		if _hijack_left > 0.0:
-			_hijack_left -= delta
-			_show.visible = true
-			_alert.visible = _hijack_left <= 0.0
-			_show_atlas.region = TvShow.region(TvShow.INTRUDE_A + int(_t * 10.0) % 4)
-			_disturb_mat.set_shader_parameter("disturb", 0.35)
-			if _hijack_left <= 0.0:
-				_show.visible = false
-				_disturb_mat.set_shader_parameter("disturb", 0.12)
-				_audio.stream = Sfx.get_stream("tv_tone", true)
-				_audio.volume_db = -12.0
-				_audio.play()
-			return _rng.randf_range(0.5, 1.3)
-		_hijack_in -= delta
-		if _hijack_in <= 0.0 and powered:
-			_hijack_in = _rng.randf_range(7.0, 14.0)
-			_hijack_left = _rng.randf_range(0.6, 1.6)
-			_alert.visible = false
-			_audio.stream = Sfx.get_stream("intrusion_buzz", true)
-			_audio.volume_db = -4.0
-			_audio.play()
-	return e
-
-
-func _glitch(text: String) -> String:
-	var chars := text.split("")
-	for i in 3:
-		chars[_rng.randi() % chars.size()] = ["#", "%", "?", "V"][_rng.randi() % 4]
-	return "".join(chars)
+	_light.light_color = LIGHT_ALERT
+	return 1.0
 
 
 ## The set itself: a 1980s colour TV in a wood-veneer cabinet: the picture
@@ -627,23 +633,23 @@ func _build() -> void:
 	_feed.add_child(cam_label)
 
 	# What stands behind you, on that picture only.
-	_figure = Sprite3D.new()
-	_figure.texture = load(Entity.sheet())
-	_figure.hframes = Entity.sheet_columns()
-	_figure.vframes = Entity.sheet_rows()
-	_figure.frame = Entity.Pose.REACH * Entity.sheet_columns()
-	_figure.pixel_size = Entity.HEIGHT / Entity.frame_size().y
-	_figure.offset = Vector2(0, Entity.frame_size().y * 0.5)
-	_figure.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	_figure.shaded = false
-	_figure.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_figure.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_figure.modulate = Color(0.8, 0.8, 0.8)
-	_figure.layers = FEED_LAYER
-	_figure.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_figure = Node3D.new()
 	_figure.top_level = true
 	_figure.visible = false
 	add_child(_figure)
+	_figure_model = EntityModel.new()
+	_figure.add_child(_figure_model)
+	_figure_model.set_layers(FEED_LAYER)
+	_figure_model.set_shadows(false)
+	_figure_model.face_light = 1.0
+	_figure_light = OmniLight3D.new()
+	_figure_light.light_cull_mask = FEED_LAYER
+	_figure_light.light_color = LIGHT_FEED
+	_figure_light.light_energy = 1.6
+	_figure_light.light_volumetric_fog_energy = 0.0
+	_figure_light.omni_range = 9.0
+	_figure_light.top_level = true
+	_figure.add_child(_figure_light)
 
 	# The station's mark and the captions, over the programme.
 	_bug = _label(14, Color(1, 1, 1, 0.55))
@@ -683,11 +689,6 @@ func _build() -> void:
 	band.size = Vector2(SCREEN_SIZE.x, 26)
 	band.color = Color(0.9, 0.9, 0.85)
 	_alert.add_child(band)
-	_square = ColorRect.new()
-	_square.position = Vector2(SCREEN_SIZE.x - 22, 7)
-	_square.size = Vector2(12, 12)
-	_square.color = Color(0.85, 0.08, 0.06)
-	_alert.add_child(_square)
 	_title = _label(20, Color(0.05, 0.05, 0.1))
 	_title.position = Vector2(10, 0)
 	_alert.add_child(_title)
@@ -788,7 +789,7 @@ func _build() -> void:
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for prop in ["state", "watched"]:
+	for prop in ["false_rule", "state", "watched"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)

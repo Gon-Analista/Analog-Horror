@@ -1,6 +1,6 @@
 """Models La Presentadora in Blender: the hostess of Canal 9's children's
 quiz, 1989. Too tall, the neck too long; a teal blazer with shoulder pads
-like a coat hanger, a pleated skirt, a pussy bow, a lacquered perm; and
+like a coat hanger, a pleated skirt, a pussy bow, dead hair hanging to the collar; and
 under the greasepaint a face pulled back over the bone: two sockets with
 nothing in them but a speck of light, and a smile cut up into the cheeks
 with far too many teeth, that never moves.
@@ -45,7 +45,7 @@ FACE_X, FACE_Y = (-0.088, 0.088), (-0.022, 0.222)
 
 
 def joints():
-    j = {"hips": [0, HIPS, 0], "spine": [0, HIPS + 0.05, 0], "neck": NECK, "head": HEAD}
+    j = {"hips": [0, HIPS, 0], "spine": [0, HIPS + 0.05, 0], "neck": NECK, "head": HEAD, "hair": HEAD + [0, 0.10, 0.015]}
     for s, n in SIDES:
         j["thigh_" + n] = [0.09 * s, 0.95, 0]
         j["shin_" + n] = [0.09 * s, 0.47, 0]
@@ -253,6 +253,7 @@ def neck():
 # --- the head -------------------------------------------------------------------------------
 
 EYE = np.array([0.0345, 0.1335])
+PARTING = 0.024  # (of her hair, to her right)
 MOUTH_W, MOUTH_Y, MOUTH_UP = 0.0630, 0.0400, 0.0500
 
 
@@ -309,28 +310,48 @@ def head():
 
 
 def hair():
-    """The perm: hundreds of lacquered curls, squashed on the side she lay on."""
+    """What is left of the set after thirty years: the lacquer gone, parted
+    to one side, flat on the skull and hanging lank to the collar, a few
+    strings of it over one eye. (Her first one, a perm, made a clown of her.)"""
     rng = np.random.default_rng(17)
-    c = Clay()
-    c.ball((0, 0.165, 0.040), (0.104, 0.112, 0.100), k=0.02)
-    c.ball((0, 0.206, -0.018), (0.082, 0.058, 0.068), k=0.02)
-    n = 230
-    for i in range(n):
-        h = 1 - 2 * (i + 0.5) / n
-        a = i * 2.39996 + rng.uniform(-0.25, 0.25)
-        r = math.sqrt(1 - h * h)
-        d = np.array([r * math.sin(a), h, r * math.cos(a)])
-        p = np.array([0, 0.146, 0.034]) + d * [0.142, 0.128, 0.116]
-        if p[0] > 0.08:
-            p[0] = 0.08 + (p[0] - 0.08) * 0.62
-        if d[1] < -0.86 or (abs(p[0]) < 0.092 and p[1] < 0.200 and p[2] < -0.004) or (abs(p[0]) < 0.06 and p[1] < 0.05):
-            continue
-        k = rng.uniform(0.013, 0.021)
-        c.ball(p, (k, k * rng.uniform(0.75, 1.1), k), k=0.0045)
-        c.ball(p + d * k * 1.0, k * 0.38, k=0.004, cut=True)  # the hollow of the curl
-    for x, y, k in ((-0.045, 0.206, 0.019), (-0.012, 0.212, 0.018), (0.022, 0.209, 0.019), (0.05, 0.203, 0.017), (-0.068, 0.190, 0.017), (0.068, 0.188, 0.016)):
-        c.ball((x, y, -0.062 + 0.35 * abs(x)), k, k=0.005)  # the fringe
-    c.ball((0, 0.090, -0.115), (0.074, 0.104, 0.095), k=0.010, cut=True)  # (the face stays clear)
+    mid, half = np.array([0, 0.158, 0.018]), np.array([0.083, 0.099, 0.099])
+    c, skull = Clay(), head()
+    c.ball(mid + [0, 0.002, 0.006], half, k=0.01)
+    c.chain([(0, 0.13, 0.060), (0, 0.04, 0.066), (0, -0.05, 0.058)], [0.056, 0.047, 0.030], k=0.02, squash=(1.25, 1, 0.8))
+
+    def lock(turn, start, end, thick, lift=1.0, over_face=False):
+        """From the parting over the skull to the side it falls on (turn: 0 the
+        face, 180 the nape), and straight down from there."""
+        a = math.radians(turn)
+        p0 = np.array([PARTING / half[0], 0, start])
+        p0[1] = math.sqrt(max(0.05, 1 - p0[0] ** 2 - p0[2] ** 2))
+        p1 = np.array([math.sin(a), -0.10, -math.cos(a)])
+        pts = []
+        for t in np.linspace(0, 1, 8):
+            d = p0 * (1 - t) + p1 * t + [0, 0.25 * math.sin(math.pi * t), 0]
+            pts.append(mid + d / np.linalg.norm(d) * half * (1.0 + 0.045 * lift))
+        low, bend = pts[-1], rng.uniform(-0.008, 0.008, 2)
+        for t in (0.25, 0.5, 0.75, 1.0):
+            q = low + (np.array([low[0] * 0.80, end, low[2] * 0.80 + 0.004]) - low) * t
+            pts.append(q + np.array([bend[0], 0, bend[1]]) * math.sin(t * 5))
+        if over_face:  # (lying on her brow and her cheek, not in them)
+            pts = np.array(pts)
+            z = skull.front(pts[:, 0], np.maximum(pts[:, 1], 0.03))
+            on = z > -0.29  # (where there is a face behind)
+            pts[on, 2] = np.minimum(pts[on, 2], z[on] - 0.0035)
+            pts[1:-1, 2] = np.minimum(pts[1:-1, 2], (pts[:-2, 2] + pts[2:, 2]) / 2)  # (it does not follow a socket in)
+        n = len(pts)
+        c.chain(pts, [thick * float(np.interp(i / (n - 1), [0, 0.2, 0.6, 1], [0.55, 1, 0.9, 0.36])) for i in range(n)], k=0.0022)
+    for side in (-1, 1):
+        for i in range(46):
+            u = (i + 0.5) / 46
+            turn = 66 + 112 * u + rng.uniform(-3, 3)
+            lock(side * turn, -0.80 + 1.45 * u + rng.uniform(-0.05, 0.05), rng.uniform(-0.19, -0.06) - 0.02 * u,
+                 rng.uniform(0.0048, 0.0078), rng.uniform(0.2, 1.5))
+    c.ball((0, 0.086, -0.115), (0.068, 0.106, 0.092), k=0.006, cut=True)  # (the face stays clear)
+    # The ones that came loose, over her left eye and down past the smile.
+    for turn, end, thick in ((-60, -0.130, 0.0050), (-50, -0.060, 0.0046), (-41, -0.100, 0.0042), (-33, -0.030, 0.0036), (-25, 0.030, 0.0032), (-20, 0.085, 0.0030), (56, -0.085, 0.0042), (46, 0.060, 0.0032)):
+        lock(turn, -0.80, end, thick, 1.5, True)
     return c
 
 
@@ -416,10 +437,10 @@ def build(m):
         front |= (np.abs(q[:, 0]) < 0.066) & (q[:, 2] < -0.045) & (q[:, 1] > 0.015) & (q[:, 1] < 0.17)  # (all of the mouth and the sockets)
         return np.where(front, FACE, SKIN)
     m.sculpt(hd, 0.0012, 5200, face_tag, one("head"), lambda v, n: 0.4 * flesh(v, n), chart=lambda c, n: (face_tag(c, n) == FACE).astype(int))
-    m.sculpt(shifted(hair(), HEAD), 0.0021, 4800, HAIR, one("head"), lambda v, n: 0.0012 * np.sin(18 * grain(v, (0.5, 0.5, 0.5)) + 5 * skin_n(v)))
+    m.sculpt(shifted(hair(), HEAD), 0.0019, 7000, HAIR, lambda v: ease(m, ["head", "hair"], v, [HEAD[1] + 0.055], 0.075), lambda v, n: 0.0005 * grain(v, (3, 0.3, 3)))
     ear, chrome = Clay(), Clay()
     for s, n in SIDES:
-        ear.ball(HEAD + [0.088 * s, 0.070, -0.006], (0.0135, 0.0165, 0.0135), k=0.001)
+        ear.ball(HEAD + [0.086 * s, 0.066, -0.012], (0.0075, 0.0095, 0.0075), k=0.001)
         m.sculpt(sleeve(s), 0.0026, 1300, BLAZER, lambda v: ease(m, ["arm_" + n, "fore_" + n], v, [SHOULDER[1] - UPPER], 0.045), cloth)
         at = SHOULDER[1] - UPPER - FORE
         m.sculpt(wrist(s), 0.0018, 260, SKIN, lambda v: ease(m, ["fore_" + n, "hand_" + n], v, [at], 0.02), flesh)
@@ -503,11 +524,11 @@ def paint_body(bake):
         lad = (tag == TIGHTS) & (np.abs(x - sx - 0.006 * np.sin(y * 16)) < w) & (z < 0.01)
         over(lad, (150, 138, 128), 0.75)
         over(lad & ((np.floor(y * 260) % 2) == 0), (70, 60, 58), 0.7)
-    curl = np.clip(curve * 1.5 + 0.2, 0, 1)
     s = tag == HAIR
-    fill(s, (34, 20, 17))
-    over(s, (118, 66, 46), curl ** 1.5)
-    over(s, (62, 58, 56), 0.35 * np.clip(big - 0.4, 0, 1))
+    fill(s, (30, 20, 18))
+    lit = np.clip(curve * 1.4 + 0.1, 0, 1) * (0.55 + 0.45 * np.sin(np.arctan2(x, z) * 70 + 2 * soft))
+    over(s, (84, 54, 42), lit)
+    over(s, (96, 90, 84), 0.4 * np.clip(big - 0.5, 0, 1) * lit)  # (going grey)
     fill(tag == SHOE, (74, 12, 14), 0.04, 0.05)
     over((tag == SHOE) & (y < 0.012), (18, 14, 14))
     fill(tag == MIC, (26, 26, 28))
@@ -538,10 +559,10 @@ def paint_face(bake):
         k = np.clip(k, 0, 1)[..., None]
         col = col * (1 - k) + np.asarray(c, float) * k
     ex, ey = (ax - EYE[0]), (y - EYE[1])
-    # Blue to the brows, as it was done; rouge in two round spots.
+    # Blue to the brows, as it was done; what is left of the rouge.
     lid = np.exp(-(((ax - 0.036) / 0.021) ** 2 + ((y - 0.150) / 0.011) ** 2) ** 2)
-    over(0.55 * lid * (1 + 0.2 * soft), (64, 92, 116))
-    over(0.50 * np.exp(-(((ax - 0.053) / 0.0135) ** 2 + ((y - 0.099) / 0.0115) ** 2) ** 1.6) * (1 + 0.25 * soft), (156, 54, 56))
+    over(0.30 * lid * (1 + 0.2 * soft), (58, 72, 86))
+    over(0.22 * np.exp(-(((ax - 0.053) / 0.0135) ** 2 + ((y - 0.099) / 0.0115) ** 2) ** 1.6) * (1 + 0.25 * soft), (120, 56, 56))
     brow = 0.1755 + 0.006 * np.sin((ax - 0.012) / 0.050 * math.pi) - 0.10 * np.maximum(ax - 0.052, 0)
     over(0.95 * np.exp(-((y - brow - 0.002 * (x > 0)) / 0.0017) ** 4) * (ax > 0.014) * (ax < 0.066), (36, 22, 20))
     # The sockets, the lashes painted round them, and all of it run.
@@ -567,7 +588,7 @@ def paint_face(bake):
     lip = 0.0142 * (1 - 0.50 * np.abs(s) ** 2.4)
     smear = smooth(1.9, 0.9, dm / lip + 0.22 * soft) * (1 - smooth(1.02, 1.3, np.abs(x) / MOUTH_W))
     over(0.22 * smear, (112, 40, 44))
-    over(end * smooth(1.06, 0.94, dm / lip + 0.03 * soft) * 0.95, np.array([106, 14, 22]))
+    over(end * smooth(1.06, 0.94, dm / lip + 0.03 * soft) * 0.95, np.array([74, 12, 18]))
     gap = 0.0088 * (1 - 0.58 * np.abs(s) ** 3)
     inside = (dm < gap) & (np.abs(x) < MOUTH_W * 1.0)
     over(inside * 1.0, (24, 7, 9))

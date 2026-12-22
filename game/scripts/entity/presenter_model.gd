@@ -4,8 +4,8 @@ extends Node3D
 ## as the last broadcast left her. Modelled in Blender
 ## (tools/gen_presenter_3d.py -> presenter.glb): too tall, the neck too long,
 ## the arms down past her knees with long fingers black at the tips; a teal
-## blazer with shoulder pads, a pleated skirt and a bow, all faded; a perm;
-## and under the greasepaint a face pulled back over the bone: two sockets
+## blazer with shoulder pads, a pleated skirt and a bow, all faded; dead
+## hair to the collar, some of it over one eye; and under the greasepaint a face pulled back over the bone: two sockets
 ## with a pinprick of light in each, mascara run down to the jaw, the show's
 ## red smile cut up into the cheeks, with too many teeth, that never moves
 ## when she talks; the hand microphone. She is footage: her face tears and
@@ -26,7 +26,7 @@ const HEIGHT := 2.12
 const STRIDE := 1.2  # metres a whole walk cycle covers
 
 ## What each joint hangs from (the limbs' names end in _l or _r).
-const PARENTS := {"spine": "hips", "neck": "spine", "head": "neck", "thigh": "hips", "shin": "thigh", "foot": "shin",
+const PARENTS := {"spine": "hips", "neck": "spine", "head": "neck", "hair": "head", "thigh": "hips", "shin": "thigh", "foot": "shin",
 		"arm": "spine", "fore": "arm", "hand": "fore"}
 
 static var _body_mat: StandardMaterial3D
@@ -186,10 +186,25 @@ func _animate(delta: float) -> void:
 			else:
 				t.merge({"head": _tilt, "arm_l": Vector3(0, 0, -6), "fore_l": Vector3(10, 0, 0)})
 	for name: String in _joints:
+		if name == "hair":
+			continue  # (it hangs: _hang_hair)
 		var j: Node3D = _joints[name]
 		var want: Vector3 = t.get(name, Vector3.ZERO)
 		var rad := Vector3(deg_to_rad(want.x), deg_to_rad(want.y), deg_to_rad(want.z))
 		j.rotation = j.rotation.lerp(rad, k) if delta < 1.0 else rad
 	var hips: Node3D = _joints["hips"]
 	hips.position.y = lerpf(hips.position.y, 1.0 - drop, k)
+	_hang_hair(clampf(delta * 6.0, 0.0, 1.0))
 	_rig.sync()
+
+
+## Her hair falls towards the floor however she holds her head, a little
+## late; not all the way, or it would go through her neck.
+func _hang_hair(k: float) -> void:
+	var head: Node3D = _joints["head"]
+	var down := head.global_basis.orthonormalized().inverse() * Vector3.DOWN
+	var fall := Quaternion.IDENTITY
+	if down.y < 0.99:  # (not upside down)
+		fall = Quaternion.IDENTITY.slerp(Quaternion(Vector3.DOWN, down), 0.7)
+	var hair: Node3D = _joints["hair"]
+	hair.quaternion = hair.quaternion.slerp(fall, k)

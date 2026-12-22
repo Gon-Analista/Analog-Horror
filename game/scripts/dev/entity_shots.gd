@@ -132,6 +132,8 @@ func _presenter(reel: bool) -> void:
 		model.set_frame(p, speed, 0.25)
 		if close:
 			model._joints["head"].rotation = Vector3.ZERO
+			if model.has_method("_hang_hair"):
+				model.call("_hang_hair", 1.0)
 			if model.get("_rig"):
 				model.get("_rig").sync()
 			var at: Vector3 = model._joints["head"].global_position + Vector3(0, 0.12, 0)

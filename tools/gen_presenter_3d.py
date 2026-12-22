@@ -317,7 +317,7 @@ def hair():
     mid, half = np.array([0, 0.158, 0.018]), np.array([0.083, 0.099, 0.099])
     c, skull = Clay(), head()
     c.ball(mid + [0, 0.002, 0.006], half, k=0.01)
-    c.chain([(0, 0.13, 0.060), (0, 0.04, 0.066), (0, -0.05, 0.058)], [0.056, 0.047, 0.030], k=0.02, squash=(1.25, 1, 0.8))
+    c.chain([(0, 0.13, 0.056), (0, 0.075, 0.058), (0, 0.035, 0.052)], [0.056, 0.046, 0.026], k=0.02, squash=(1.25, 1, 0.8))
 
     def lock(turn, start, end, thick, lift=1.0, over_face=False):
         """From the parting over the skull to the side it falls on (turn: 0 the
@@ -343,8 +343,8 @@ def hair():
         n = len(pts)
         c.chain(pts, [thick * float(np.interp(i / (n - 1), [0, 0.2, 0.6, 1], [0.55, 1, 0.9, 0.36])) for i in range(n)], k=0.0022)
     for side in (-1, 1):
-        for i in range(46):
-            u = (i + 0.5) / 46
+        for i in range(54):
+            u = (i + 0.5) / 54
             turn = 66 + 112 * u + rng.uniform(-3, 3)
             lock(side * turn, -0.80 + 1.45 * u + rng.uniform(-0.05, 0.05), rng.uniform(-0.19, -0.06) - 0.02 * u,
                  rng.uniform(0.0048, 0.0078), rng.uniform(0.2, 1.5))

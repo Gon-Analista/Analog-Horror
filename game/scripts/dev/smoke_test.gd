@@ -1061,6 +1061,34 @@ func _check_corner(run: Run, player: Player, entity: Entity) -> void:
 	run.phase = was_phase
 
 
+## Many places it can find you from with its head, worked out at once:
+## (finds, how many of them its head stops short of your face).
+func _neck_faces(player: Player, entity: Entity) -> Vector2i:
+	var level := entity.level
+	var space := entity.get_world_3d().direct_space_state
+	var was_light := player.net_light
+	var tally := Vector2i.ZERO
+	player.net_light = true
+	for c: Vector3i in level.layout.distances(level.nearest_walkable(level.cell_of(entity.global_position))).keys():
+		if level.char_at(c) == "D":
+			continue
+		entity.global_position = level.center(c)
+		entity._set_mode(Entity.Mode.WANDER, 0.0, "prueba")
+		if not entity._start_neck():
+			continue
+		player.global_position = level.center(level.cell_of(entity._neck_curve[entity._neck_curve.size() - 1]))
+		while entity.neck_reach < entity._neck_len and not entity._head_sees(space, player):
+			entity.neck_reach = minf(entity._neck_len, entity.neck_reach + 0.4)
+		if not entity._head_sees(space, player):
+			continue
+		entity._neck_to_face(player)
+		var reach := entity.neck_reach + Tuning.NECK_LUNGE_SPEED * Tuning.NECK_LUNGE_MAX
+		var tip := EntityNeck.point_at(entity._neck_curve, minf(reach, entity._neck_len))
+		tally += Vector2i(1, 1 if tip.distance_to(player.camera.global_position) >= 1.3 else 0)
+	player.net_light = was_light
+	return tally
+
+
 ## Its neck (Mode.NECK): from where it stands, the head goes along the
 ## ceiling at most two rooms away, never through a shut door (only over one,
 ## through its broken window) nor under boards; with nobody there it pulls
@@ -1123,6 +1151,9 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 		_check("neck: its route goes at most two rooms away, along the house (not through shut doors or boards)",
 				rooms >= 1 and rooms <= Tuning.NECK_ROOMS and bad == "" and route.size() <= Tuning.NECK_MAX_STEPS,
 				"rooms=%d steps=%d %s" % [rooms, route.size(), bad])
+		var tally := _neck_faces(player, entity)
+		_check("neck: wherever it finds you, its head gets to your face (past the top of a doorway too)",
+				tally.x > 50 and tally.y <= tally.x * 0.05, "%d finds, %d stopped short" % [tally.x, tally.y])
 		# Nobody there: out, a look about, back, and on with what it was doing.
 		player.global_position = away
 		entity.global_position = level.center(start)

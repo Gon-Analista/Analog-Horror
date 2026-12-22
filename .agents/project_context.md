@@ -459,6 +459,7 @@ Fusión de las tres direcciones propuestas: **«Solo la cámara la ve»** + **la
   - Mueble nuevo en el mapa: `o`, inodoro (baños y aseo). Ocupa una casilla, así que la misma semilla puede repartir distinto las ventanas y los objetos respecto a versiones anteriores.
   - **Capturas con luz pareja** de cada habitación: `res://scenes/dev/furniture_shots.tscn -- --out <dir> [--station] [--seed N] [--only <tipo>]`. Antes y después en `docs/capturas/muebles/`.
   - Rendimiento (`bench.tscn`, llvmpipe, semilla 1, gráficos altos): llamadas de dibujo en la casa 131/63/97/129/80/111 → 116/62/80/125/73/105; en Canal 9 148/139/161/105/115/134 → 149/139/165/105/111/132. Tiempo medio de fotograma 194 → 206 ms (casa) y 190 → 177 ms (Canal 9), una sola pasada de cada; en llvmpipe eso no distingue un cambio pequeño. **Falta medir con F3 en una gráfica de verdad.**
+  - **La cabeza de la Visita se paraba en el dintel (2026-12-22, anterior a los muebles):** te veía el pecho por debajo del marco de una puerta, pero la línea a tus ojos chocaba con él y se quedaba a varios metros (13,5 % de 3.338 encuentros simulados en 7 casas). `_neck_round` la baja o la adelanta hasta librarlo (1,2 %). Velocidades iguales. El smoke lo comprueba en toda la casa (`_neck_faces`).
 
 ## Tecnología y organización
 

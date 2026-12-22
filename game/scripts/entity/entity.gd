@@ -2342,19 +2342,51 @@ func _neck_to_face(p: Player) -> void:
 	var gap := minf(Tuning.NECK_LUNGE_GAP, to.length())
 	var want := eye - to.normalized() * gap
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(tip, want, Tuning.LAYER_WORLD)
-	var hit := space.intersect_ray(q)
-	if not hit.is_empty():
-		want = tip.lerp(hit.position, 0.8)
 	# Down first, a little, then at them (it does not slide along the ceiling).
-	var mid := Vector3(tip.x, lerpf(tip.y, want.y, 0.6), tip.z).lerp(want, 0.3)
+	var way := PackedVector3Array([_neck_dip(tip, want)])
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(tip, want, Tuning.LAYER_WORLD))
+	if not hit.is_empty():
+		# Something is in the way: the top of a doorway, nearly always (it saw
+		# their chest under it). Round it, or else as far as it can.
+		way = _neck_round(space, want)
+		if way.is_empty():
+			want = tip.lerp(hit.position, 0.8)
+			way = PackedVector3Array([_neck_dip(tip, want)])
 	if tip.distance_to(want) > 0.4:
-		pts.append(mid)
+		pts.append_array(way)
 		pts.append(want)
 	neck_path = pts
 	_neck_sync()
 	# (The curve goes through each point, EntityNeck.SUBDIV samples apart.)
 	neck_reach = EntityNeck.length_of(_neck_curve.slice(0, tip_at * EntityNeck.SUBDIV + 1))
+
+
+func _neck_dip(tip: Vector3, want: Vector3) -> Vector3:
+	return Vector3(tip.x, lerpf(tip.y, want.y, 0.6), tip.z).lerp(want, 0.3)
+
+
+## The points by which the head, from where it is, gets to where it sees
+## `want`: on along the way it was going (out of the window over a shut
+## door, say) and straight down, both as little as will do. Empty if none.
+func _neck_round(space: PhysicsDirectSpaceState3D, want: Vector3) -> PackedVector3Array:
+	var way := PackedVector3Array()
+	for i in 5:
+		var on := neck_reach + i * 0.5
+		if on > _neck_len:
+			break
+		var at := EntityNeck.point_at(_neck_curve, on)
+		if i > 0:
+			way.append(at)
+			if _clear(space, at, want):
+				return way
+		for drop: float in [0.4, 0.6, 0.8, 1.0, 1.2]:
+			var low := at + Vector3.DOWN * drop
+			if not _clear(space, at, low):
+				break
+			if _clear(space, low, want):
+				way.append(low)
+				return way
+	return PackedVector3Array()
 
 
 func _neck_clear() -> void:

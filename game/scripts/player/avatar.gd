@@ -293,11 +293,10 @@ func show_body(on: bool) -> void:
 
 ## Your own body, for you (see inside).
 func set_self_view() -> void:
-	# Your own body, seen from inside it: the shins and the boots
-	# when you look down, and its shadow. Not the head (the eye is in it)
-	# nor the arms (the first-person hands are drawn instead): those go on
-	# the layer your camera leaves out (the TV's camera still films them).
-	# Set back a little, so the chest is in front of the eye, not around it.
+	# Your own body, seen from its eye: chest, legs and boots when you look
+	# down, and its shadow. Not the head (the eye is in it) nor the arms (the
+	# first-person hands are drawn instead): those go on the layer your
+	# camera leaves out (the TV's camera still films them).
 	for part: Node3D in [_head, _arm_l, _arm_r]:
 		for m in GearModels.meshes(part):
 			m.layers = SELF_LAYER
@@ -305,10 +304,8 @@ func set_self_view() -> void:
 	var arms: MeshInstance3D = _meshes["Arms"]
 	arms.layers = SELF_LAYER
 	arms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# The rest down to the knees too (the eye sits right over it: from up
-	# here it would only be a big shape over your feet), but its shadow stays.
-	for part: String in ["Patch"]:
-		(_meshes[part] as MeshInstance3D).layers = SELF_LAYER
+	# (Nor the patch, on your back, and the intern's card, too near the eye.)
+	(_meshes["Patch"] as MeshInstance3D).layers = SELF_LAYER
 	if _who == 3:
 		_loose.layers = SELF_LAYER
 	_self = true

@@ -84,6 +84,8 @@ var moons: Array[SpotLight3D] = []
 var hide_spots: Array[HideSpot] = []
 ## Sash windows in the outside walls (Window<n>, in build order); cell -> HouseWindow.
 var windows: Array[HouseWindow] = []
+## Pieces that make a sound of their own (HouseSounds): [name, position].
+var noisy: Array[Array] = []
 var _window_at := {}
 ## [cell, inward, torn curtain] of each window, made after the walls.
 var _window_plan: Array = []

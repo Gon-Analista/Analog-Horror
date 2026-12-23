@@ -103,6 +103,7 @@ func run_smoke(main: Node) -> void:
 			"quiet=%s mode=%s d=%.1f" % [entity.quiet, Entity.Mode.keys()[entity.mode], woke_d])
 	entity._grace = 0.0  # (the rest of the checks need it awake)
 	entity.quiet = false
+	await _check_noises(run, entity, player)
 	for i in run.blackout_at():
 		run._request_pickup("Tape%d" % i)
 	await get_tree().process_frame
@@ -831,6 +832,48 @@ func _check(what: String, ok: bool, detail: String) -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+
+
+## The small sounds: the lamp over you hums, the Visita's body is heard
+## when it roams and bends over a hiding place, and never when it hides.
+func _check_noises(run: Run, entity: Entity, player: Player) -> void:
+	var house: HouseSounds = player.get_viewport().get_node("HouseSounds")
+	var was := player.global_position
+	for lamp in run.level.lamps:
+		if not lamp.dead:
+			player.global_position = run.level.center(run.level.nearest_walkable(run.level.cell_of(lamp.global_position)))
+			break
+	entity.set_physics_process(false)  # (it stays put, away from here)
+	await _wait(1.2)
+	var humming := house._hums.filter(func(h: HouseSounds.Hum) -> bool: return h.player.playing and h.player.volume_db > -40.0)
+	_check("the lamps near you hum", not humming.is_empty(), "%d; %d fixed" % [humming.size(), house._fixed.size()])
+	var mode := entity.mode
+	var heard := func(m: Entity.Mode, pose: Entity.Pose) -> String:
+		entity.pose = Entity.Pose.STAND
+		entity.mode = m
+		entity.voice.stop()
+		entity._noises._player.stop()
+		await get_tree().process_frame
+		entity.sounds.clear()
+		entity._noises._next_in = 0.0
+		entity.pose = pose
+		await get_tree().process_frame
+		await get_tree().process_frame
+		return entity.sounds[0] if not entity.sounds.is_empty() else ""
+	var roam: String = await heard.call(Entity.Mode.WANDER, Entity.Pose.STAND)
+	var smell: String = await heard.call(Entity.Mode.SEARCH, Entity.Pose.CROUCH)
+	var chase: String = await heard.call(Entity.Mode.CHASE, Entity.Pose.STAND)
+	var hidden := ""
+	for m: Entity.Mode in EntityNoises.SILENT:
+		hidden += await heard.call(m, Entity.Pose.STAND)
+	_check("its body is heard roaming, smelling a hiding place, running; never when it hides",
+			roam.contains("visita_") and smell.contains("visita_sniff") and chase.contains("visita_pant") and hidden == "",
+			"%s / %s / %s / '%s'" % [roam, smell, chase, hidden])
+	entity.mode = mode
+	entity.pose = Entity.Pose.STAND
+	entity.set_physics_process(true)
+	player.global_position = was
+	await _wait(0.1)
 
 
 ## The voice chat's pipeline: the microphone resampled to 16 kHz without

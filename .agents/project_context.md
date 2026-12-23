@@ -468,7 +468,7 @@ Fusión de las tres direcciones propuestas: **«Solo la cámara la ve»** + **la
   - **Superficies** (`tools/gen_surfaces.py`): 14 paredes, suelos y techos que se repiten cada 4 m (antes 1 o 2), pintados a partir de una altura: relieve en `<nombre>_n.png` y rugosidad en el alfa. `Level.mat()` usa el `_n` si existe. `gen_textures.py` y `gen_station.py` ya no los hacen.
   - **Piezas** (`tools/gen_building.py`, con Blender, segunda hoja de `FurnitureKit`: `building`): 36 piezas por módulos de 1 m (paneles, zócalos, cornisas, marcos, ventanas, puertas de salida, lámparas, barandilla, escalones; en Canal 9, protecciones, pilares, tuberías, rejillas). `Level._trims` dice qué lleva cada pared; una moldura necesita además su `<pieza>_corner` para las esquinas. No son sólidas ni dan sombra.
   - **Rendimiento:** todo el acabado de una planta es una sola malla (por habitaciones salían unas 25 llamadas más en los pasillos). `bench.tscn`, llvmpipe, semilla 1, altos: pasillo de la casa 119 → 116 llamadas, cocina 81 → 79, pasillo de Canal 9 95 → 92, vestuario 101 → 96; el pasillo de la casa tarda un 7 % más por fotograma dibujando con la CPU (275 → 294 ms, media de 3 medidas alternas, con ±7 % de ruido): son 32.000–42.000 triángulos más por planta. Sin medir en una GPU real.
-  - El fondo del menú y el decorado del programa de la tele (`gen_menu_room.py`, `gen_tv.py`) siguen con el papel viejo hasta que se vuelvan a generar. Antes y después en `docs/capturas/edificio/`.
+  - El fondo del menú (`gen_menu_room.py`, con los paneles de `building.glb`) y el decorado del programa de la tele (`gen_tv.py`) usan ya el papel nuevo: si cambia `wallpaper` hay que volver a generarlos. Antes y después en `docs/capturas/edificio/`.
 
 ## Tecnología y organización
 

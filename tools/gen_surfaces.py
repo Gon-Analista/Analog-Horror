@@ -642,6 +642,17 @@ SURFACES = [wallpaper, wallpaper_bed, wallpaper_kid, wallpaper_study, wall_tile,
             wall_block, wall_studio, floor_lino, floor_studio, carpet, ceiling_tiles]
 
 
+def drawn_finer(fn, times, path):
+    """The same surface at `times` the texels, for a picture seen closer
+    than the game does (gen_menu_room.py). Its wear falls elsewhere."""
+    global D, W, WALL_H
+    old = D, W, WALL_H
+    D, W = D * times, W * times
+    WALL_H = round(TALL * D)
+    Image.fromarray(fn().finish()[0], "RGBA").save(path)
+    D, W, WALL_H = old
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("names", nargs="*")

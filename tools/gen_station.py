@@ -1,9 +1,9 @@
-"""Textures of the second night: Canal 9's studios (the station), in the
+"""Textures of the furniture of the second night, Canal 9's studios, in the
 same pixel-art style and density as the house (128 px per metre,
 tools/gen_textures.py, whose helpers this uses). Deterministic: each texture from its own seed.
 
     python tools/gen_station.py              (all)
-    python tools/gen_station.py wall_block ... (only these)
+    python tools/gen_station.py locker ... (only these)
 """
 import sys
 
@@ -15,195 +15,6 @@ from gen_textures import K, fbm, grain, grid, posterize, rgb, shade, stretched_n
 
 def _rng() -> np.random.Generator:
     return gt.rng
-
-
-# --- the building -------------------------------------------------------------------------
-
-def wall_block() -> np.ndarray:
-    """2 m x 2.6 m of painted concrete block, the way public buildings were
-    done: gloss green to 1.1 m, a dark band, cream above; the courses of
-    blocks showing through the paint, trolley scrapes at bumper height, a
-    black rubber cove base at the floor, damp and nicotine near the top."""
-    h, w = 84 * K, 64 * K
-    y, x = grid(h, w)
-    img = rgb((0.66, 0.62, 0.50), h, w)
-    low = y >= 49 * K
-    img[low] = (0.27, 0.38, 0.33)
-    band = (y >= 47 * K) & (y < 49 * K)
-    img[band] = (0.16, 0.22, 0.20)
-    # The blocks: 0.4 x 0.2 m, every other course shifted half a block.
-    bw, bh = int(12.8 * K), int(6.4 * K)
-    row = (y // bh).astype(int)
-    bx = (x + (row % 2) * bw // 2) % bw
-    by = y % bh
-    joint = (bx < K * 0.6) | (by < K * 0.6)
-    img = shade(img, 1.0 - 0.13 * joint)
-    img = shade(img, 1.0 + 0.04 * (by < 2 * K) - 0.03 * (by > bh - 2 * K))  # the paint pools in the joints
-    cell = (x // bw) * 13 + row * 7
-    img = shade(img, 0.97 + 0.04 * np.sin(cell * 3.7))
-    img = shade(img, 0.86 + 0.2 * fbm(h, w, 3, 4))
-    img = shade(img, 0.96 + 0.06 * fbm(h, w, 18, 1))  # the block's own texture through the paint
-    # The gloss: a soft sheen on the green.
-    img[low] *= (1.0 + 0.06 * np.clip(fbm(h, w, 2, 2)[low] - 0.4, 0, 1))[..., None]
-    rng = _rng()
-    for _ in range(rng.integers(4, 8)):  # trolley and chair scrapes
-        cx, cy = rng.integers(0, w), rng.integers(52 * K, 60 * K)
-        ln = rng.integers(4 * K, 16 * K)
-        scrape = (wrap_d(x, cx + ln / 2, w) < ln / 2) & (np.abs(y - cy - (x - cx) * rng.uniform(-0.04, 0.04)) < rng.uniform(0.4, 1.0) * K)
-        img[scrape] = img[scrape] * 0.55 + np.array([0.55, 0.53, 0.48]) * 0.45
-    for _ in range(rng.integers(2, 4)):  # chipped paint showing the grey block
-        cx, cy = rng.integers(0, w), rng.integers(10 * K, 76 * K)
-        r = rng.uniform(1.0, 2.6) * K
-        d = np.hypot(wrap_d(x, cx, w), y - cy) + fbm(h, w, 12, 2) * r * 0.6
-        img[d < r] = (0.46, 0.46, 0.44)
-        img[(d >= r) & (d < r + 0.6 * K)] *= 0.78
-    stain = np.clip((14 * K - y) / (14 * K), 0, 1) * (0.5 + 0.7 * fbm(h, w, 4, 3))
-    img = img * (1 - stain[..., None] * 0.35) + np.array([0.42, 0.34, 0.16]) * stain[..., None] * 0.35
-    for _ in range(max(1, w // (20 * K))):  # a damp run from the ceiling
-        sx = rng.integers(0, w)
-        length = rng.integers(16 * K, 50 * K)
-        dist = wrap_d(x + np.sin(y / (5 * K)) * K, sx, w)
-        streak = np.clip(1 - dist / (1.6 * K), 0, 1) * np.clip(1 - y / length, 0, 1)
-        img = img * (1 - streak[..., None] * 0.25) + np.array([0.30, 0.26, 0.14]) * streak[..., None] * 0.25
-    img += grain(h, w, 0.035)[..., None]
-    # The cove base: black rubber, 10 cm, scuffed grey.
-    top = 81 * K
-    img[top:, :] = np.array([0.07, 0.07, 0.07]) * (0.85 + 0.4 * fbm(h - top, w, 10, 2))[..., None]
-    img[top:top + max(1, K // 2), :] = (0.16, 0.16, 0.15)
-    return posterize(img, 22)
-
-
-def wall_studio() -> np.ndarray:
-    """2 m x 2.6 m of studio wall: black paint over plaster, rows of
-    perforated acoustic panels from 0.6 m up, gaffer tape holding a cable
-    run, scuffs from the scenery being pushed against it."""
-    h, w = 84 * K, 64 * K
-    y, x = grid(h, w)
-    img = rgb((0.075, 0.072, 0.07), h, w)
-    img = shade(img, 0.8 + 0.35 * fbm(h, w, 3, 4))
-    ps = 15 * K  # panels 0.47 m square with a gap
-    px, py = x % (16 * K), (y - 4 * K) % (16 * K)
-    panel = (px < ps) & (py < ps) & (y >= 4 * K) & (y < 68 * K)
-    holes = panel & (px % (2 * K) == K) & (py % (2 * K) == K)
-    img[panel] = img[panel] * 1.35 + 0.015
-    img[holes] *= 0.35
-    edge = panel & ((px < K // 2 + 1) | (py < K // 2 + 1))
-    img[edge] *= 1.5
-    rng = _rng()
-    cy = int(72 * K)
-    img[cy:cy + K, :] = (0.035, 0.035, 0.035)  # a cable along the wall
-    for tx in range(rng.integers(0, 8 * K), w, 22 * K):
-        img[cy - K:cy + 2 * K, tx:tx + 2 * K] = (0.17, 0.17, 0.16)  # gaffer tape over it
-    for _ in range(rng.integers(5, 9)):  # scuffs where the flats were pushed
-        sx, sy = rng.integers(0, w), rng.integers(60 * K, 82 * K)
-        img[sy:sy + rng.integers(1, K + 1), sx:sx + rng.integers(2 * K, 9 * K)] *= 2.2
-    img += grain(h, w, 0.03)[..., None]
-    return posterize(np.clip(img, 0, 1), 24)
-
-
-def floor_lino() -> np.ndarray:
-    """1 m of vinyl tiles (VCT), 0.25 m squares in two greys and a beige,
-    speckled through, wax built up yellow at the edges, black heel marks."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    s = 8 * K
-    rng = _rng()
-    tones = [np.array([0.62, 0.60, 0.54]), np.array([0.55, 0.54, 0.50]), np.array([0.66, 0.60, 0.48])]
-    img = np.zeros((h, w, 3))
-    for ty in range(4):
-        for tx in range(4):
-            img[ty * s:(ty + 1) * s, tx * s:(tx + 1) * s] = tones[(tx + ty * 2 + int(rng.integers(0, 2))) % 3]
-    fleck = rng.random((h, w))
-    img[fleck > 0.93] *= 0.72
-    img[fleck < 0.03] *= 1.18
-    tx, ty = x % s, y % s
-    joint = (tx < 1) | (ty < 1)
-    img[joint] *= 0.62
-    wax = np.clip(1 - np.minimum(np.minimum(tx, s - tx), np.minimum(ty, s - ty)) / (1.5 * K), 0, 1)
-    img = img * (1 - wax[..., None] * 0.18) + np.array([0.52, 0.44, 0.24]) * wax[..., None] * 0.18
-    img = shade(img, 0.82 + 0.24 * fbm(h, w, 3, 4))
-    for _ in range(rng.integers(5, 10)):  # heel marks
-        cx, cy = rng.integers(0, w), rng.integers(0, h)
-        a = rng.uniform(0, np.pi)
-        ln = rng.uniform(1.0, 3.5) * K
-        d = np.abs((wrap_d(x, cx, w)) * np.sin(a) - (wrap_d(y, cy, h)) * np.cos(a))
-        along = np.hypot(wrap_d(x, cx, w), wrap_d(y, cy, h))
-        mark = (d < 0.5 * K) & (along < ln)
-        img[mark] *= 0.45
-    img += grain(h, w, 0.03)[..., None]
-    return posterize(img, 22)
-
-
-def floor_studio() -> np.ndarray:
-    """1 m of studio floor: black-painted concrete gone grey where the
-    pedestals rolled, a cable track, a coloured spike mark now and then."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    img = rgb((0.10, 0.10, 0.10), h, w)
-    worn = fbm(h, w, 2, 4)
-    img = img * (1 + np.clip(worn - 0.45, 0, 1)[..., None] * 1.6)
-    img = shade(img, 0.88 + 0.2 * fbm(h, w, 14, 2))
-    rng = _rng()
-    for _ in range(3):  # wheel tracks of the camera pedestals
-        cy = rng.integers(0, h)
-        track = wrap_d(y + np.sin(x / (7 * K)) * 2 * K, cy, h) < 0.6 * K
-        img[track] *= 1.35
-    cx, cy = rng.integers(4 * K, w - 4 * K), rng.integers(4 * K, h - 4 * K)
-    col = [(0.75, 0.62, 0.12), (0.18, 0.45, 0.70), (0.70, 0.20, 0.18)][int(rng.integers(0, 3))]
-    img[cy:cy + K, cx - 2 * K:cx + 2 * K] = col  # a spike mark: a T of tape
-    img[cy:cy + 3 * K, cx - K // 2:cx + K // 2 + 1] = col
-    img += grain(h, w, 0.03)[..., None]
-    return posterize(np.clip(img, 0, 1), 20)
-
-
-def carpet() -> np.ndarray:
-    """Office carpet tiles: grey-blue loop pile, the seams, a coffee stain,
-    a path worn pale from the door."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    rng = _rng()
-    img = rgb((0.26, 0.29, 0.34), h, w)
-    img = shade(img, 0.82 + 0.3 * (rng.random((h, w)) > 0.5) * (0.5 + 0.5 * np.sin(x * 1.7 + y * 2.3)))
-    img = shade(img, 0.92 + 0.1 * ((x // 2 + y // 2) % 2))
-    seam = ((x % (16 * K)) < 1) | ((y % (16 * K)) < 1)
-    img[seam] *= 0.7
-    wear = fbm(h, w, 2, 3)
-    img = img * (1 + np.clip(wear - 0.55, 0, 1)[..., None] * 0.7)
-    cx, cy = rng.integers(0, w), rng.integers(0, h)
-    d = np.hypot(wrap_d(x, cx, w), wrap_d(y, cy, h)) + fbm(h, w, 8, 2) * 2 * K
-    img[d < 3.2 * K] = img[d < 3.2 * K] * 0.6 + np.array([0.24, 0.16, 0.08]) * 0.4
-    img[np.abs(d - 3.2 * K) < 0.4 * K] *= 0.7
-    img += grain(h, w, 0.04)[..., None]
-    return posterize(img, 20)
-
-
-def ceiling_tiles() -> np.ndarray:
-    """1 m of suspended ceiling: fissured mineral tiles of 0.5 m in a white
-    metal grid, water stains with brown rings, one tile sagging darker."""
-    h, w = 32 * K, 32 * K
-    y, x = grid(h, w)
-    rng = _rng()
-    img = rgb((0.62, 0.61, 0.56), h, w)
-    fiss = fbm(h, w, 20, 2)
-    img = shade(img, 0.9 + 0.12 * fiss)
-    pits = rng.random((h, w)) > 0.97
-    img[pits] *= 0.75
-    worm = np.abs(np.sin(x * 0.9 / K + fbm(h, w, 6, 3) * 9)) < 0.08  # the fissures
-    img[worm] *= 0.82
-    s = 16 * K
-    tx, ty = x % s, y % s
-    grid_bar = (tx < K) | (ty < K)
-    img[grid_bar] = (0.74, 0.73, 0.69)
-    img[(tx == K) | (ty == K)] *= 0.7  # the bar's shadow on the tile
-    stain = fbm(h, w, 2, 4)
-    st = np.clip((stain - 0.66) * 3, 0, 0.45)
-    img = img * (1 - st[..., None]) + np.array([0.42, 0.32, 0.16]) * st[..., None]
-    img[np.abs(stain - 0.7) < 0.01] *= 0.75
-    q = int(rng.integers(0, 4))
-    sag = ((x // s) == q % 2) & ((y // s) == q // 2) & ~grid_bar
-    img[sag] *= 0.82
-    img += grain(h, w, 0.035)[..., None]
-    return posterize(img, 18)
 
 
 def tapes_shelf() -> np.ndarray:
@@ -284,59 +95,22 @@ def metal() -> np.ndarray:
     return posterize(np.clip(img, 0, 1), 22)
 
 
-def door_dock() -> np.ndarray:
-    """The loading dock's steel door (1 m x 2.6 m, mapped like door_exit):
-    grey paint over steel, a wired-glass window high up with the yard light
-    behind it, a push bar, a kick plate scuffed bare, rust weeping from
-    the hinges."""
-    h, w = 84 * K, 32 * K
-    y, x = grid(h, w)
-    rng = _rng()
-    img = rgb((0.42, 0.43, 0.42), h, w)
-    img = shade(img, 0.9 + 0.12 * stretched_noise(h, w, 8, 10, 2))
-    img = shade(img, 0.86 + 0.18 * fbm(h, w, 3, 4))
-    win = (y >= 10 * K) & (y < 26 * K) & (x >= 10 * K) & (x < 22 * K)
-    img[win] = np.array([0.30, 0.30, 0.24]) * (0.8 + 0.4 * fbm(h, w, 5, 2)[win])[..., None]
-    wire = win & (((x + y) % (2 * K) == 0) | ((x - y) % (2 * K) == 0))
-    img[wire] *= 0.55
-    img[(y >= 9 * K) & (y < 10 * K) & (x >= 9 * K) & (x < 23 * K)] = (0.2, 0.2, 0.2)
-    img[(y >= 26 * K) & (y < 27 * K) & (x >= 9 * K) & (x < 23 * K)] = (0.55, 0.55, 0.53)
-    bar = (y >= 42 * K) & (y < 44 * K) & (x >= 4 * K) & (x < 28 * K)
-    img[bar] = (0.62, 0.60, 0.55)
-    img[(y == 44 * K) & (x >= 4 * K) & (x < 28 * K)] = (0.12, 0.12, 0.12)
-    kick = y >= 74 * K
-    img[kick] = np.array([0.55, 0.55, 0.52]) * (0.8 + 0.3 * stretched_noise(h, w, 20, 16, 2)[kick])[..., None]
-    for hy in (8 * K, 40 * K, 70 * K):  # rust weeping from the hinges
-        run = (x < 3 * K) & (y >= hy) & (y < hy + rng.integers(6, 14) * K)
-        img[run] = img[run] * 0.5 + np.array([0.38, 0.18, 0.07]) * 0.5
-    img[:, :K] = (0.15, 0.15, 0.15)
-    img[:, -K:] = (0.15, 0.15, 0.15)
-    img += grain(h, w, 0.03)[..., None]
-    return posterize(img, 20)
-
-
+# Each with its seed. (The building's surfaces are tools/gen_surfaces.py.)
 TEXTURES = {
-    "wall_block": wall_block,
-    "wall_studio": wall_studio,
-    "floor_lino": floor_lino,
-    "floor_studio": floor_studio,
-    "carpet": carpet,
-    "ceiling_tiles": ceiling_tiles,
-    "tapes_shelf": tapes_shelf,
-    "locker": locker,
-    "metal": metal,
-    "door_dock": door_dock,
+    "tapes_shelf": (tapes_shelf, 9106),
+    "locker": (locker, 9107),
+    "metal": (metal, 9108),
 }
 
 
 def main() -> None:
     names = sys.argv[1:]
     print("station textures ->", gt.OUT)
-    for i, name in enumerate(TEXTURES):
+    for name, (make, seed) in TEXTURES.items():
         if names and name not in names:
             continue
-        gt.rng = np.random.default_rng(9100 + i)
-        gt.save(name, TEXTURES[name]())
+        gt.rng = np.random.default_rng(seed)
+        gt.save(name, make())
 
 
 if __name__ == "__main__":

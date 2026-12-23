@@ -12,9 +12,16 @@ const HEIGHT := 2.6                 # floor to ceiling
 const FLOOR_H := 3.0                # floor to the next floor (0.4 m slab)
 const LINTEL := 2.1
 const TRANSOM_LINTEL := 1.9          # a door with a broken window over it is lower: a big gap above
-const WALL_TEX_WIDTH := 2.0         # metres covered by one repeat of a wall texture
+const WALL_TEX_WIDTH := 4.0         # metres covered by one repeat of a wall texture
+const SURFACE_SIZE := 4.0           # and of a floor or a ceiling (tools/gen_surfaces.py)
+const FLAT_SURFACES := ["floor_wood", "floor_tile", "ceiling", "floor_lino", "floor_studio", "carpet", "ceiling_tiles"]
 const TV_STAND_HEIGHT := 0.5
 const FURNITURE_CHARS := HouseLayout.FURNITURE_CHARS
+## The house's rooms panelled to the waist.
+const PANELLED := ["hall", "living", "dining", "study"]
+## Canal 9: a pillar in the corridor walls and an air vent, every so many cells.
+const PILASTER_EVERY := 5
+const VENT_EVERY := 17
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const LAMP_COLOR := Color(1.0, 0.72, 0.42)
 const LAMP_SHADOW_RANGE := 6.5
@@ -32,22 +39,16 @@ const MOON_SHADOW_RANGE := 7.0
 ## art surface instead of a flat print, and glazed or varnished surfaces
 ## catch a glint. Keys not listed get DEFAULT_LOOK; a key ending in "*"
 ## matches a prefix. Made once at load; at runtime one or two extra
-## texture reads per pixel.
+## texture reads per pixel. (The walls, floors and ceilings are not here:
+## tools/gen_surfaces.py paints their relief and roughness, see mat().)
 const DEFAULT_LOOK := [0.9, 1.0]
 const MATERIAL_LOOK := {
-	"floor_tile": [0.32, 2.2],   # glazed: the flashlight glints on it
-	"wall_tile": [0.45, 1.0],
 	"counter": [0.45, 1.2],
 	"enamel": [0.3, 0.6],
-	"floor_wood": [0.62, 2.4],   # old varnish, deep plank gaps
 	"wood_dark": [0.55, 1.6],
 	"wood_trim": [0.5, 1.6],
-	"door_exit": [0.55, 1.6],
-	"window_frame": [0.6, 1.4],   # old gloss paint, chipped
 	"brass": [0.35, 0.8],
 	"plastic": [0.5, 0.6],
-	"wallpaper*": [0.88, 0.8],   # damp, peeling paper
-	"ceiling": [0.95, 0.9],
 	"sofa": [1.0, 2.0],
 	"bed": [1.0, 1.6],
 	"linen": [1.0, 1.4],
@@ -58,16 +59,9 @@ const MATERIAL_LOOK := {
 	"photos": [0.3, 0.0],        # glossy prints
 	"drawing*": [0.85, 0.0],
 	# Canal 9's studios (the second night, StationGenerator).
-	"wall_block": [0.5, 1.4],     # gloss paint over concrete block: the light slides along it
-	"wall_studio": [0.95, 1.6],
-	"floor_lino": [0.35, 1.2],    # waxed vinyl tiles
-	"floor_studio": [0.7, 0.8],
-	"carpet": [1.0, 2.0],
-	"ceiling_tiles": [0.95, 1.4],
 	"tapes_shelf": [0.6, 1.4],
 	"locker": [0.45, 1.2],
 	"metal": [0.42, 1.0],
-	"door_dock": [0.45, 1.4],
 }
 
 var layout: HouseLayout
@@ -109,6 +103,8 @@ var _kit := FurnitureKit.new()
 var _furnishing: Furnishing
 ## Wall faces with a picture on them: [cell in front, direction to the wall].
 var _dressed := {}
+## Outer corners that have their moulding: [piece, where].
+var _turned := {}
 ## Loose things on the floor (house only): rigid bodies kicked about.
 var clutter: Clutter
 
@@ -201,8 +197,8 @@ func door_lintel(c: Vector3i) -> float:
 	return TRANSOM_LINTEL if _door_plan.get(c, {}).get("transom", false) else LINTEL
 
 
-## Over the door, the wall is open: a transom window, its frame and the
-## last teeth of glass in it; the sill on top of the lintel.
+## Over the door, the wall is open: the last teeth of glass in a transom
+## window (its frame comes with the door's, door_frame_low).
 func _add_transom(c: Vector3i, plan: Dictionary) -> void:
 	var base := c.y * FLOOR_H
 	var axis: Vector2i = plan.axis
@@ -212,14 +208,6 @@ func _add_transom(c: Vector3i, plan: Dictionary) -> void:
 	var y0 := TRANSOM_LINTEL + 0.1
 	var y1 := HEIGHT - 0.06
 	var h := y1 - y0
-	var thin := func(l: float, d: float, hh: float) -> Vector3:
-		return Vector3(l, hh, d) if absf(across.x) > 0.5 else Vector3(d, hh, l)
-	# The sill (seen from the room it is the top of the lintel), the top rail
-	# and the stiles of the window.
-	_box("wood_trim", center(c) + Vector3.UP * (base + TRANSOM_LINTEL + 0.05) - Vector3.UP * base * 0.0, thin.call(CELL, CELL, 0.1))
-	_box("wood_trim", face + Vector3.UP * (base + y1 + 0.03), thin.call(CELL, 0.07, 0.06))
-	for k: float in [-1.0, 1.0]:
-		_box("wood_trim", face + across * k * (CELL * 0.5 - 0.04) + Vector3.UP * (base + y0 + h * 0.5), thin.call(0.08, 0.07, h))
 	# Teeth of glass left in the corners.
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.7, 0.8, 0.85, 0.35)
@@ -430,7 +418,7 @@ func _build_cell(c: Vector3i) -> void:
 			var n := _n(c, d)
 			if not layout.inside(n) or _is_solid(char_at(n)):
 				continue
-			var key := ("door_dock" if is_station() else "door_exit") if ch == "X" else _wall_key(n)
+			var key := _wall_key(n)
 			# Into the stairwell the wall goes up through the slab.
 			var top := base + (FLOOR_H if char_at(n) == "S" and c.y == 0 else HEIGHT)
 			if ch == "W":
@@ -438,8 +426,7 @@ func _build_cell(c: Vector3i) -> void:
 				_add_moonlight(c, d)
 			else:
 				_wall_face(c, d, base, top, key, base)
-			if ch != "X":
-				_add_wall_trim(c, d, base, top, key)
+			_add_wall_trim(c, d, base, top, key)
 			if ch == "#" and key.begins_with("wallpaper") and _decor.randf() < PHOTO_CHANCE:
 				_add_photo(c, d)
 			elif ch == "#" and key == "wall_block" and _decor.randf() < POSTER_CHANCE:
@@ -477,11 +464,14 @@ func _build_cell(c: Vector3i) -> void:
 				var n := _n(c, d)
 				if not _is_solid(char_at(n)) and char_at(n) != "S":
 					_wall_face(c, d, base + LINTEL, base + HEIGHT, _wall_key(n), base)
+					_add_top_trim(c, d, base)
 		if ch == "U":
 			_add_boards(c)
 	_quad(_ceiling_key(c), [Vector3(x0, base + top, z0), Vector3(x1, base + top, z0), Vector3(x1, base + top, z1), Vector3(x0, base + top, z1)], uv, Vector3.DOWN)
 	if ch == "L" or ch == "l":
 		_add_lamp(c, ch == "l")
+	elif is_station() and ch != "D" and ch != "U" and posmod(c.x * 5 + c.z * 11, VENT_EVERY) == 0 and layout.room_type_at(c) != "studio":
+		_kit.add("vent", layout.room_at(c), Transform3D(Basis(), center(c) + Vector3.UP * HEIGHT))
 	if (ch == "." or ch == "r") and _decor.randf() < PAPER_CHANCE:
 		_add_papers(c)
 
@@ -505,14 +495,8 @@ func _wall_part(c: Vector3i, d: Vector2i, u0: float, u1: float, y0: float, y1: f
 	var along := Vector3(-d.y, 0, d.x)
 	var a := mid + along * CELL * u0
 	var b := mid + along * CELL * u1
-	var ua: float
-	var ub: float
-	if key == "door_exit" or key == "door_dock":
-		ua = 0.0
-		ub = 1.0
-	else:
-		ua = (a.z if d.x != 0 else a.x) / WALL_TEX_WIDTH
-		ub = (b.z if d.x != 0 else b.x) / WALL_TEX_WIDTH
+	var ua := (a.z if d.x != 0 else a.x) / WALL_TEX_WIDTH
+	var ub := (b.z if d.x != 0 else b.x) / WALL_TEX_WIDTH
 	var va := 1.0 - (y0 - base) / HEIGHT
 	var vb := 1.0 - (y1 - base) / HEIGHT
 	_quad(key, [a + Vector3.UP * y0, b + Vector3.UP * y0, b + Vector3.UP * y1, a + Vector3.UP * y1],
@@ -540,10 +524,22 @@ func _build_stairs(s: Dictionary) -> void:
 		var c := start + across * 0.5 * CELL + dv * along_mid
 		if d.x < 0 or d.y < 0:
 			c = start + Vector3(CELL, 0, CELL) - across * 0.5 * CELL + dv * along_mid
-		c.y = h * 0.5
-		var size := across * (CELL - 0.04) + Vector3(absf(dv.x), 0, absf(dv.z)) * tread + Vector3.UP * h
-		_box("wood_dark", c, size)
-		_box("floor_wood", Vector3(c.x, h - 0.015, c.z), Vector3(size.x, 0.03, size.z) + Vector3(absf(dv.x), 0, absf(dv.z)) * 0.02)
+		_under_step(c, across * (CELL * 0.5 - 0.02), dv * tread * 0.5, h - 0.03)
+		c.y = h
+		_kit.add("stair_step", layout.room_at(layout.stairs[0].bottom), Transform3D(Basis(Vector3.UP, atan2(-dv.x, -dv.z)), c))
+	# The skirting along the open side, and the panelling of the far end.
+	var room := layout.room_at(s.bottom)
+	for n: Vector3 in [across, -across]:
+		var open := true
+		for k in cells.size():
+			var at := center(Vector3i(cells[k].x, 0, cells[k].y))
+			if _is_solid(char_at(cell_of(at + n * CELL))):
+				open = false
+				break
+			_kit.add("skirting", room, Transform3D(Basis(Vector3.UP, atan2(n.x, n.z)), at + n * (CELL * 0.5 - 0.02)))
+		if open:
+			_kit.add("wainscot_corner", room, Transform3D(Basis(), center(Vector3i(cells[-1].x, 0, cells[-1].y)) + dv * CELL * 0.5 + n * (CELL * 0.5 - 0.02)))
+	_kit.add("wainscot", room, Transform3D(Basis(Vector3.UP, atan2(dv.x, dv.z)), center(Vector3i(cells[-1].x, 0, cells[-1].y)) + dv * CELL * 0.5))
 	# Collision: one slab along the slope, through the front edge of every
 	# tread (one tread earlier, so it meets the floor), so the body glides
 	# up instead of catching on each riser.
@@ -561,6 +557,20 @@ func _build_stairs(s: Dictionary) -> void:
 		shape.rotation.x = -angle * d.y
 	shape.position = mid - shape.basis.y * 0.06
 	_furniture_body.add_child(shape)
+
+
+## What closes a step in, from the floor to `h`: papered as the hall. `side`
+## and `half`: from its middle `c` to a flank and to its back.
+func _under_step(c: Vector3, side: Vector3, half: Vector3, h: float) -> void:
+	var foot := Vector3(c.x, 0.0, c.z)
+	var up := Vector3.UP * h
+	for f: Array in [[side, half], [-side, half], [half, side]]:
+		var a: Vector3 = foot + f[0] - f[1]
+		var b: Vector3 = foot + f[0] + f[1]
+		var ua := (a.x + a.z) / WALL_TEX_WIDTH
+		var ub := (b.x + b.z) / WALL_TEX_WIDTH
+		_quad("wallpaper", [a, b, b + up, a + up], [Vector2(ua, 1), Vector2(ub, 1), Vector2(ub, 1.0 - h / HEIGHT), Vector2(ua, 1.0 - h / HEIGHT)], (f[0] as Vector3).normalized())
+	_quad("floor_wood", [foot - side - half + up, foot + side - half + up, foot + side + half + up, foot - side + half + up], [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], Vector3.UP)
 
 
 ## Around the opening upstairs: the edge of the slab seen from below and a
@@ -583,10 +593,7 @@ func _stairwell_edges(c: Vector3i) -> void:
 		var nv := Vector3(d.x, 0, d.y)
 		var along := Vector3(absi(d.y), 0, absi(d.x))
 		var edge := center(c) + nv * CELL * 0.5
-		_box("wood_trim", edge + Vector3.UP * 0.92, along * CELL + Vector3(0.06, 0.06, 0.06) - along * 0.06)
-		for k in 4:
-			var post := edge + along * ((k + 0.5) / 4.0 - 0.5) * CELL + Vector3.UP * 0.45
-			_box("wood_trim", post, Vector3(0.04, 0.9, 0.04))
+		_kit.add("banister", layout.room_at(n), Transform3D(Basis(Vector3.UP, atan2(nv.x, nv.z)), edge))
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = along * CELL + Vector3(0.1, 1.0, 0.1) - along * 0.1
@@ -608,15 +615,17 @@ func _st(key: String) -> SurfaceTool:
 
 
 ## A quad given in order around its edge; wound clockwise seen from the
-## side `n` points to (Godot's front face).
+## side `n` points to (Godot's front face). `uv` in metres for the floors
+## and ceilings.
 func _quad(key: String, p: Array, uv: Array, n: Vector3) -> void:
 	var st := _st(key)
+	var scaled := 1.0 / SURFACE_SIZE if key in FLAT_SURFACES else 1.0
 	var order := [0, 1, 2, 0, 2, 3]
 	if ((p[1] as Vector3) - p[0]).cross((p[2] as Vector3) - p[0]).dot(n) > 0.0:
 		order = [0, 2, 1, 0, 3, 2]
 	for i: int in order:
 		st.set_normal(n)
-		st.set_uv(uv[i])
+		st.set_uv(uv[i] * scaled)
 		st.add_vertex(p[i])
 
 
@@ -664,6 +673,9 @@ func mat(key: String) -> StandardMaterial3D:
 		return HouseWindow.glass_material()
 	if key.begins_with("glow_") or key == "show_print":
 		return _glow_material(key)
+	if ResourceLoader.exists("res://assets/textures/%s_n.png" % key):
+		_mats[key] = FurnitureKit.painted_material("res://assets/textures/%s" % key)
+		return _mats[key]
 	var m := StandardMaterial3D.new()
 	var path := "res://assets/textures/%s.png" % key
 	var tex := load(path) as Texture2D
@@ -1021,28 +1033,25 @@ func against_wall(r: Rect2i, f: int) -> Vector2i:
 
 # --- details ----------------------------------------------------------------------
 
-## Wooden frame round the doorway, on one side only (the door's, or the
+## The casing round the doorway, on one side only (the door's, or the
 ## first open one): two frames a metre apart looked like a double door.
 func _add_door_frame(c: Vector3i) -> void:
-	var lintel := door_lintel(c)
-	var side := Vector2i.ZERO
+	var piece := "door_frame"
+	if is_station():
+		piece = "door_frame_steel"
+	elif is_equal_approx(door_lintel(c), TRANSOM_LINTEL):
+		piece = "door_frame_low"
+	_place(piece, c, _frame_side(c))
+
+
+## Which side of a doorway its casing is on.
+func _frame_side(c: Vector3i) -> Vector2i:
 	if _door_plan.has(c):
-		side = _door_plan[c].axis * int(_door_plan[c].face)
+		return _door_plan[c].axis * int(_door_plan[c].face)
 	for d in DIRS:
-		if _is_solid(char_at(_n(c, d))):
-			continue
-		if side == Vector2i.ZERO:
-			side = d
-		if d != side:
-			continue
-		var n := Vector3(d.x, 0, d.y)
-		var face := center(c) + n * (CELL * 0.5 + 0.02)
-		var along := Vector3(-d.y, 0, d.x)
-		for k: float in [-1.0, 1.0]:
-			var post := face + along * k * (CELL * 0.5 - 0.04) + Vector3.UP * lintel * 0.5
-			_box("wood_trim", post, Vector3(0.08 if d.y != 0 else 0.06, lintel, 0.06 if d.y != 0 else 0.08))
-		var beam := face + Vector3.UP * (lintel + 0.05)
-		_box("wood_trim", beam, Vector3(CELL if d.y != 0 else 0.06, 0.1, 0.06 if d.y != 0 else CELL))
+		if not _is_solid(char_at(_n(c, d))):
+			return d
+	return Vector2i.ZERO
 
 
 ## Planks nailed across a doorway from 1 m up: only crouching gets you
@@ -1251,13 +1260,10 @@ static var _fittings := {}
 static func _lamp_fitting(tube: bool) -> ArrayMesh:
 	if _fittings.has(tube):
 		return _fittings[tube]
-	var metal := Color(0.32, 0.3, 0.26, 0.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_fitting_part(st, FurnitureKit.piece("lamp_strip" if tube else "lamp_pendant"), Transform3D(), Color(1, 1, 1, 0))
 	if tube:
-		var tray := BoxMesh.new()
-		tray.size = Vector3(1.0, 0.05, 0.16)
-		_fitting_part(st, tray, Transform3D(Basis(), Vector3.DOWN * 0.025), metal)
 		var glass := CylinderMesh.new()
 		glass.top_radius = 0.025
 		glass.bottom_radius = 0.025
@@ -1266,28 +1272,6 @@ static func _lamp_fitting(tube: bool) -> ArrayMesh:
 		glass.rings = 1
 		_fitting_part(st, glass, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.DOWN * 0.07), Color(0.86, 0.95, 0.9, 1.0))
 	else:
-		var rose := CylinderMesh.new()
-		rose.top_radius = 0.07
-		rose.bottom_radius = 0.06
-		rose.height = 0.03
-		rose.radial_segments = 8
-		rose.rings = 1
-		_fitting_part(st, rose, Transform3D(Basis(), Vector3.DOWN * 0.015), metal)
-		var cord := CylinderMesh.new()
-		cord.top_radius = 0.008
-		cord.bottom_radius = 0.008
-		cord.height = PENDANT_DROP - 0.12
-		cord.radial_segments = 4
-		cord.rings = 1
-		_fitting_part(st, cord, Transform3D(Basis(), Vector3.DOWN * cord.height * 0.5), metal)
-		var shade := CylinderMesh.new()
-		shade.top_radius = 0.05
-		shade.bottom_radius = 0.2
-		shade.height = 0.17
-		shade.radial_segments = 10
-		shade.rings = 1
-		shade.cap_bottom = false
-		_fitting_part(st, shade, Transform3D(Basis(), Vector3.DOWN * (PENDANT_DROP - 0.05)), Color(0.36, 0.42, 0.34, 0.0))  # old green enamel
 		var globe := SphereMesh.new()
 		globe.radius = 0.055
 		globe.height = 0.11
@@ -1296,19 +1280,22 @@ static func _lamp_fitting(tube: bool) -> ArrayMesh:
 		_fitting_part(st, globe, Transform3D(Basis(), Vector3.DOWN * PENDANT_DROP), Color(0.85, 0.8, 0.7, 1.0))
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/lamp_fitting.gdshader")
+	m.set_shader_parameter("sheet", load("res://assets/textures/building.png"))
 	st.set_material(m)
 	var mesh := st.commit()
 	_fittings[tube] = mesh
 	return mesh
 
 
-static func _fitting_part(st: SurfaceTool, mesh: PrimitiveMesh, xf: Transform3D, color: Color) -> void:
-	var arrays := mesh.get_mesh_arrays()
+static func _fitting_part(st: SurfaceTool, mesh: Mesh, xf: Transform3D, color: Color) -> void:
+	var arrays := mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	for i in index:
 		st.set_color(color)
+		st.set_uv(uvs[i])
 		st.set_normal((xf.basis * normals[i]).normalized())
 		st.add_vertex(xf * verts[i])
 
@@ -1362,8 +1349,6 @@ func _add_window(c: Vector3i, d: Vector2i, wall_key: String) -> void:
 		return o + along * u + Vector3.UP * y + n * z
 	var size := func(su: float, sy: float, sz: float) -> Vector3:
 		return Vector3(absf(along.x) * su + absf(n.x) * sz, sy, absf(along.z) * su + absf(n.z) * sz)
-	var box := func(key: String, u: float, y: float, z: float, su: float, sy: float, sz: float) -> void:
-		_box(key, at.call(u, y, z), size.call(su, sy, sz))
 	# The reveal: plaster on the jambs, the soffit and under the sill.
 	var r := W.REVEAL
 	for s: float in [-1.0, 1.0]:
@@ -1373,48 +1358,19 @@ func _add_window(c: Vector3i, d: Vector2i, wall_key: String) -> void:
 			[Vector2(0, 0), Vector2(0.84, 0), Vector2(0.84, r), Vector2(0, r)], Vector3.DOWN)
 	_quad("ceiling", [at.call(-hw, W.SILL_Y, 0.0), at.call(hw, W.SILL_Y, 0.0), at.call(hw, W.SILL_Y, -r), at.call(-hw, W.SILL_Y, -r)],
 			[Vector2(0, 0), Vector2(0.84, 0), Vector2(0.84, r), Vector2(0, r)], Vector3.UP)
-	# The box frame the sashes run in, and the sill outside, sloping off.
-	var fz := -(W.LOWER_DEPTH + W.UPPER_DEPTH) * 0.5
-	var fd := W.UPPER_DEPTH - W.LOWER_DEPTH + W.SASH_THICK + 0.04
-	for s: float in [-1.0, 1.0]:
-		box.call("window_frame", s * (hw - 0.025), (W.SILL_Y + W.HEAD_Y) * 0.5, fz, 0.05, W.HEAD_Y - W.SILL_Y, fd)
-	box.call("window_frame", 0.0, W.HEAD_Y - 0.025, fz, hw * 2.0, 0.05, fd)
-	box.call("window_frame", 0.0, W.SILL_Y + 0.02, fz, hw * 2.0, 0.04, fd)
-	box.call("window_frame", 0.0, W.SILL_Y - 0.01, -r - 0.02, hw * 2.0 + 0.12, 0.05, 0.16)
-	# The upper sash (it stays put).
-	var frame := func(p: Vector3, sz: Vector3) -> void:
-		box.call("window_frame", p.x, p.y, p.z - W.UPPER_DEPTH, sz.x, sz.y, sz.z)
-	var pane := func(x0: float, x1: float, y0: float, y1: float) -> void:
+	# The frame, the upper sash, the casing, the sill board and the rod.
+	_place("window_frame", c, d)
+	for x: Array in W.PANES:
 		var z := -W.UPPER_DEPTH
-		_quad("glass", [at.call(x0, y0, z), at.call(x1, y0, z), at.call(x1, y1, z), at.call(x0, y1, z)],
+		var y0 := W.SASH_TOP - W.SASH_H + 0.04
+		var y1 := W.SASH_TOP - 0.045
+		_quad("glass", [at.call(x[0], y0, z), at.call(x[1], y0, z), at.call(x[1], y1, z), at.call(x[0], y1, z)],
 				[Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)], n)
-	W.add_sash(frame, pane, W.SASH_TOP - W.SASH_H, false)
-	# Inside: the casing round the opening (proud of the wall, a cap on the
-	# head), the sill board you could lean on and the apron under it.
-	for s: float in [-1.0, 1.0]:
-		box.call("window_frame", s * (hw + 0.035), (W.SILL_Y + W.HEAD_Y + 0.08) * 0.5, 0.01, 0.07, W.HEAD_Y + 0.08 - W.SILL_Y, 0.02)
-	box.call("window_frame", 0.0, W.HEAD_Y + 0.045, 0.011, hw * 2.0 + 0.16, 0.09, 0.022)
-	box.call("window_frame", 0.0, W.HEAD_Y + 0.1, 0.018, hw * 2.0 + 0.2, 0.022, 0.036)
-	box.call("window_frame", 0.0, W.SILL_Y - 0.018, -0.03, hw * 2.0 + 0.2, 0.036, 0.2)
-	box.call("window_frame", 0.0, W.SILL_Y - 0.08, 0.01, hw * 2.0 + 0.1, 0.09, 0.02)
-	# The curtain rod on two brackets, a knob at each end.
-	box.call("wood_dark", 0.0, W.ROD_Y + 0.02, W.CURTAIN_OUT, hw * 2.0 + 0.5, 0.025, 0.025)
-	for s: float in [-1.0, 1.0]:
-		box.call("brass", s * (hw + 0.27), W.ROD_Y + 0.02, W.CURTAIN_OUT, 0.045, 0.045, 0.045)
-		box.call("brass", s * (hw + 0.18), W.ROD_Y + 0.02, W.CURTAIN_OUT * 0.5, 0.02, 0.02, W.CURTAIN_OUT)
 	# A cast-iron radiator under about half of them.
 	var room := c + Vector3i(d.x, 0, d.y)
 	if is_walkable(room) and _decor.randf() < 0.5:
-		var cols := 9
-		var rw := 0.66
-		for k in cols:
-			var u := -rw * 0.5 + (k + 0.5) * rw / cols
-			box.call("enamel", u, 0.1 + 0.25, 0.1, rw / cols - 0.018, 0.5, 0.11)
-		box.call("enamel", 0.0, 0.14, 0.1, rw, 0.035, 0.07)
-		box.call("enamel", 0.0, 0.56, 0.1, rw, 0.035, 0.07)
-		for s: float in [-1.0, 1.0]:
-			box.call("enamel", s * (rw * 0.5 - 0.04), 0.05, 0.1, 0.05, 0.1, 0.09)
-		box.call("brass", rw * 0.5 + 0.03, 0.2, 0.1, 0.05, 0.03, 0.03)  # the valve
+		var rw := 0.8
+		_kit.add("radiator", layout.room_at(room), Transform3D(Basis(Vector3.UP, atan2(n.x, n.z)), at.call(0.0, 0.0, 0.02)))
 		var rshape := CollisionShape3D.new()
 		var rbox := BoxShape3D.new()
 		rbox.size = size.call(rw, 0.6, 0.14)
@@ -1431,21 +1387,110 @@ func _add_window(c: Vector3i, d: Vector2i, wall_key: String) -> void:
 	_window_plan.append([c, d, _decor.randf() < 0.3])
 
 
-## The skirting board at the foot of a wall face (wallpapered walls; the
-## tiles go down to the floor) and a plaster cornice where it meets the
-## ceiling. A touch longer than the face, so outside corners close.
-func _add_wall_trim(c: Vector3i, d: Vector2i, base: float, top: float, key: String) -> void:
+## Puts a piece of the building (tools/gen_building.py) on the face `d` of
+## the cell `c`, `up` metres over its floor.
+func _place(piece: String, c: Vector3i, d: Vector2i, up := 0.0) -> void:
 	var n := Vector3(d.x, 0, d.y)
-	var along := Vector3(-d.y, 0, d.x)
-	var o := center(c) + n * CELL * 0.5
-	var size := func(su: float, sy: float, sz: float) -> Vector3:
-		return Vector3(absf(along.x) * su + absf(n.x) * sz, sy, absf(along.z) * su + absf(n.z) * sz)
-	if key.begins_with("wallpaper"):
-		_box("wood_dark", o + n * 0.011 + Vector3.UP * 0.095, size.call(CELL + 0.044, 0.19, 0.022))
-		_box("wood_dark", o + n * 0.016 + Vector3.UP * 0.192, size.call(CELL + 0.064, 0.016, 0.032))
-	if is_equal_approx(top, base + HEIGHT) and not is_station():
-		_box("ceiling", o + n * 0.02 + Vector3.UP * (top - 0.045), size.call(CELL + 0.08, 0.09, 0.04))
-		_box("ceiling", o + n * 0.033 + Vector3.UP * (top - 0.012), size.call(CELL + 0.13, 0.024, 0.066))
+	_kit.add(piece, layout.room_at(_n(c, d)), Transform3D(Basis(Vector3.UP, atan2(n.x, n.z)), center(c) + n * CELL * 0.5 + Vector3.UP * up))
+
+
+## What finishes a wall face, for what kind of wall it is: [piece, height
+## over the floor] each, with a <piece>_corner to turn the outer corners.
+func _trims(c: Vector3i, d: Vector2i, key: String) -> Array:
+	if key == "wall_tile":
+		return [["tile_base", 0.0], ["tile_cap", 1.3]]
+	if is_station():
+		if layout.room_type_at(_n(c, d)) == "hall":
+			return [["cove_base", 0.0], ["bumper", 0.95]]
+		return [["cove_base", 0.0]]
+	if key == "wallpaper_kid":
+		return [["skirting_painted", 0.0]]
+	if layout.room_type_at(_n(c, d)) in PANELLED:
+		return [["wainscot_low" if char_at(c) == "W" else "wainscot", 0.0]]
+	return [["skirting", 0.0]]
+
+
+## Panelling or skirting, the moulding over it and the cornice of a wall
+## face; the sides of a doorway are boarded instead.
+func _add_wall_trim(c: Vector3i, d: Vector2i, base: float, top: float, key: String) -> void:
+	var n := _n(c, d)
+	if char_at(c) == "X":
+		_place("dock_door" if is_station() else "front_door", c, d)
+	elif char_at(n) == "D" or char_at(n) == "U":
+		if is_station():
+			_place("cove_base", c, d)
+		else:
+			_place("door_lining_low" if is_equal_approx(door_lintel(n), TRANSOM_LINTEL) else "door_lining", c, d)
+		return
+	elif char_at(n) == "S" and c.y == 0:
+		_place("skirting", c, d)  # (it goes up with the steps: no more)
+		return
+	else:
+		for t: Array in _trims(c, d, key):
+			_place(t[0], c, d, t[1])
+			_turn_corners(t[0], c, d, t[1])
+	if is_equal_approx(top, base + HEIGHT):
+		_add_top_trim(c, d, base)
+	if is_station() and char_at(c) == "#" and layout.room_type_at(n) == "hall" and posmod(c.x * 7 + c.z * 3, PILASTER_EVERY) == 0 and _is_flat(c, d):
+		_dressed[[n, -d]] = true
+		_place("pilaster", c, d)
+
+
+## The cornice (house) or the steel angle and the pipes (Canal 9).
+func _add_top_trim(c: Vector3i, d: Vector2i, _base: float) -> void:
+	if not is_station():
+		_place("cornice", c, d, HEIGHT)
+		_turn_corners("cornice", c, d, HEIGHT)
+		return
+	var kind := layout.room_type_at(_n(c, d))
+	if kind != "studio":
+		_place("ceiling_angle", c, d, HEIGHT)
+	if kind == "hall" and d == Vector2i(0, 1) and _has_pipes(c):
+		_dressed[[_n(c, d), -d]] = true
+		_place("pipes", c, d)
+
+
+## Pipes run along the corridors' walls from one cross wall to the next:
+## where a run would end in the air, there are none.
+func _has_pipes(c: Vector3i) -> bool:
+	for way: int in [-1, 1]:
+		var at := c
+		while true:
+			var front := _n(at, Vector2i(0, 1))
+			if _is_solid(char_at(front)):
+				break
+			var ch := char_at(at)
+			if not (_is_solid(ch) or ch == "D" or ch == "U") or layout.room_type_at(front) != "hall":
+				return false
+			at += Vector3i(way, 0, 0)
+	return true
+
+
+## The wall goes on straight on both sides of this face.
+func _is_flat(c: Vector3i, d: Vector2i) -> bool:
+	var along := Vector3i(-d.y, 0, d.x)
+	for k: int in [-1, 1]:
+		if char_at(c + along * k) != "#" or _is_solid(char_at(_n(c, d) + along * k)):
+			return false
+	return true
+
+
+## At the ends of the face `d` of `c` where the wall turns away (an outer
+## corner), the piece's profile turned round it. A door's casing covers its
+## own.
+func _turn_corners(piece: String, c: Vector3i, d: Vector2i, up: float) -> void:
+	var along := Vector2i(-d.y, d.x)
+	for k: int in [-1, 1]:
+		var side := _n(c, along * k)
+		if _is_solid(char_at(side)) or _is_solid(char_at(_n(side, d))):
+			continue
+		if char_at(side) in ["D", "U"] and (up >= HEIGHT or _frame_side(side) == d):
+			continue
+		var at := center(c) + Vector3(d.x + along.x * k, 0, d.y + along.y * k) * CELL * 0.5 + Vector3.UP * up
+		var id := [piece, at.snapped(Vector3.ONE * 0.1)]
+		if not _turned.has(id):
+			_turned[id] = true
+			_kit.add(piece + "_corner", layout.room_at(_n(c, d)), Transform3D(Basis(), at))
 
 
 ## What the windows look out on: the house's outer walls (the wall shows
@@ -1741,7 +1786,10 @@ func _add_tube_lamp(c: Vector3i, dead: bool) -> void:
 	var size := Vector3(1.2, 0.06, 0.28) if long_x else Vector3(0.28, 0.06, 1.2)
 	if studio:
 		size = Vector3(0.4, 0.1, 0.4)
-	_box("metal", p + Vector3.UP * (HEIGHT - 0.03), size + Vector3(0.04, 0, 0.04))
+	if studio:
+		_box("metal", p + Vector3.UP * (HEIGHT - 0.03), size + Vector3(0.04, 0, 0.04))
+	else:
+		_kit.add("lamp_station", layout.room_at(c), Transform3D(Basis(Vector3.UP, 0.0 if long_x else PI / 2), p + Vector3.UP * HEIGHT))
 	var diffuser := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(size.x - 0.06, 0.01, size.z - 0.06)

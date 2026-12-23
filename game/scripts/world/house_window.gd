@@ -25,6 +25,8 @@ const SASH_BOTTOM := SILL_Y + 0.04
 const SASH_TOP := HEAD_Y - 0.05
 const SASH_H := 0.6
 const SASH_HALF_W := 0.37
+## Across, the two panes of a sash.
+const PANES := [[-0.325, -0.011], [0.011, 0.325]]
 ## Depth into the wall of each sash's middle (the lower one runs in front).
 const LOWER_DEPTH := 0.14
 const UPPER_DEPTH := 0.2
@@ -81,7 +83,7 @@ func _ready() -> void:
 	add_child(shape)
 	_sash = MeshInstance3D.new()
 	_sash.name = "Sash"
-	_sash.mesh = sash_mesh(level)
+	_sash.mesh = sash_mesh()
 	_sash.position = Vector3(0, 0, -LOWER_DEPTH)
 	# No shadows from what moves: an omni shadow redraws every caster near
 	# the lamp six times (the window frame's shadow is the moon's projector).
@@ -184,44 +186,19 @@ static func _curtain_material() -> ShaderMaterial:
 	return _curtain_mat
 
 
-## A sash (stiles, rails, a glazing bar, two panes) in a window's local
-## frame, its middle at z 0, from y0 up SASH_H. `lower`: a deeper bottom
-## rail (the one you lift by). Into `frame_key`'s and the glass's tools.
-static func add_sash(frame: Callable, pane: Callable, y0: float, lower: bool) -> void:
-	var w := SASH_HALF_W
-	var t := SASH_THICK
-	var stile := 0.045
-	var bottom := 0.07 if lower else 0.04
-	var top := 0.04 if lower else 0.045
-	var y1 := y0 + SASH_H
-	for s: float in [-1.0, 1.0]:
-		frame.call(Vector3(s * (w - stile * 0.5), (y0 + y1) * 0.5, 0), Vector3(stile, SASH_H, t))
-	frame.call(Vector3(0, y0 + bottom * 0.5, 0), Vector3(w * 2.0 - stile * 2.0, bottom, t))
-	frame.call(Vector3(0, y1 - top * 0.5, 0), Vector3(w * 2.0 - stile * 2.0, top, t))
-	var gy0 := y0 + bottom
-	var gy1 := y1 - top
-	frame.call(Vector3(0, (gy0 + gy1) * 0.5, 0), Vector3(0.022, gy1 - gy0, t * 0.8))
-	pane.call(-w + stile, -0.011, gy0, gy1)
-	pane.call(0.011, w - stile, gy0, gy1)
-
-
 ## The lower sash, shared by every window (local frame, z 0 its middle).
-static func sash_mesh(level: Level) -> ArrayMesh:
+static func sash_mesh() -> ArrayMesh:
 	if _meshes.has("sash"):
 		return _meshes["sash"]
-	var wood := SurfaceTool.new()
-	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var glass := SurfaceTool.new()
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var frame := func(c: Vector3, s: Vector3) -> void:
-		_box_into(wood, c, s)
-	var pane := func(x0: float, x1: float, y0: float, y1: float) -> void:
-		_pane_into(glass, x0, x1, y0, y1, 0.0)
-	add_sash(frame, pane, SASH_BOTTOM, true)
-	var mesh := ArrayMesh.new()
-	wood.generate_tangents()
-	wood.commit(mesh)
-	mesh.surface_set_material(0, level.mat("window_frame"))
+	for x: Array in PANES:
+		_pane_into(glass, x[0], x[1], SASH_BOTTOM + 0.07, SASH_BOTTOM + SASH_H - 0.04, 0.0)
+	var wood := SurfaceTool.new()
+	wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	wood.append_from(FurnitureKit.piece("window_sash"), 0, Transform3D(Basis(), Vector3.UP * SASH_BOTTOM))
+	var mesh := wood.commit()
+	mesh.surface_set_material(0, FurnitureKit.material("building"))
 	glass.commit(mesh)
 	mesh.surface_set_material(1, glass_material())
 	_meshes["sash"] = mesh
@@ -264,30 +241,6 @@ static func _curtain_mesh(p_torn: bool) -> ArrayMesh:
 	var mesh := st.commit()
 	_meshes[key] = mesh
 	return mesh
-
-
-static func _box_into(st: SurfaceTool, c: Vector3, s: Vector3) -> void:
-	var h := s * 0.5
-	var faces := [
-		[Vector3.RIGHT, Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.FORWARD, Vector3.UP],
-		[Vector3.BACK, Vector3.LEFT, Vector3.UP], [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP],
-		[Vector3.UP, Vector3.RIGHT, Vector3.FORWARD], [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK]]
-	for f: Array in faces:
-		var nrm: Vector3 = f[0]
-		var u: Vector3 = f[1]
-		var v: Vector3 = f[2]
-		var mid := c + nrm * h
-		var hu := absf(u.dot(h))
-		var hv := absf(v.dot(h))
-		var p := [mid - u * hu - v * hv, mid + u * hu - v * hv, mid + u * hu + v * hv, mid - u * hu + v * hv]
-		var uv := [Vector2(0, hv * 2.0), Vector2(hu * 2.0, hv * 2.0), Vector2(hu * 2.0, 0), Vector2(0, 0)]
-		var order := [0, 1, 2, 0, 2, 3]
-		if ((p[1] as Vector3) - p[0]).cross((p[2] as Vector3) - p[0]).dot(nrm) > 0.0:
-			order = [0, 2, 1, 0, 3, 2]  # clockwise seen from outside (Godot's front)
-		for i: int in order:
-			st.set_normal(nrm)
-			st.set_uv(uv[i] + Vector2(c.x + c.z, -c.y))
-			st.add_vertex(p[i])
 
 
 static func _pane_into(st: SurfaceTool, x0: float, x1: float, y0: float, y1: float, z: float) -> void:

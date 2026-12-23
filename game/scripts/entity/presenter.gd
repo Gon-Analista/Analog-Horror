@@ -301,6 +301,7 @@ func lunge_at(p: Player) -> void:
 
 func screamer(seconds: float) -> void:
 	_scare = seconds
+	_scare_time = seconds
 
 
 func resume() -> void:
@@ -993,10 +994,12 @@ func _process(delta: float) -> void:
 	if paused:
 		# A paused tape: the still frame shivers up and down.
 		offset += Vector3(0.0, (0.012 if Engine.get_process_frames() % 4 < 2 else -0.012), 0.0)
-	if _scare > 0.0:
-		var k := _scare / 1.5
-		offset += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.4, 0.4), _rng.randf_range(-1, 1)) * 0.04 * k
 	_rig.position = offset
+	var taken := _taken_here() if _scare > 0.0 else null
+	if taken:
+		_rig.hold_to_lens(taken.camera.global_transform, _scare_time - _scare, _rng.randf() if Settings.flash_scale() >= 1.0 else 0.0)
+	else:
+		_rig.let_go_of_lens()
 	# Her signal: worse the closer she is to whoever is watching, running,
 	# frozen, or as the picture jumps.
 	var near := 0.0
@@ -1004,9 +1007,12 @@ func _process(delta: float) -> void:
 	if me and awake:
 		near = clampf(1.0 - me.global_position.distance_to(global_position) / 9.0, 0.0, 1.0)
 	var sig := 0.15 if not awake else 0.3 + 0.35 * near + (0.25 if running else 0.0)
+	if taken:
+		sig = 0.12  # (her face, seen)
+		glitch = 0.0
 	PresenterModel.set_signal(clampf(maxf(sig, maxf(glitch, 1.0 if paused else 0.0)), 0.0, 1.0))
 	# Hidden away while she counts (FIND), she is nowhere to be seen.
-	visible = not (game == Game.FIND and game_phase == 0)
+	visible = taken != null or not (game == Game.FIND and game_phase == 0)
 	var hum_db := (0.0 if mode == Mode.CHASE else -6.0) if awake and game != Game.AD and not paused else -60.0
 	jingle.volume_db = move_toward(jingle.volume_db, hum_db, delta * 30.0)
 	var chase_db := 2.0 if running else -60.0
@@ -1022,6 +1028,14 @@ func _process(delta: float) -> void:
 			steps.pitch_scale = _rng.randf_range(1.05, 1.2)  # (heels)
 			steps.volume_db = 2.0 if mode == Mode.CHASE else -5.0
 			steps.play()
+
+
+## The one she has just taken, if it is this machine's.
+func _taken_here() -> Player:
+	for p in players:
+		if is_instance_valid(p) and p.is_local:
+			return p
+	return null
 
 
 ## Whose eyes the picture is: the local player (taken, the nearest one

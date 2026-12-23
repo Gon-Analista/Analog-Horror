@@ -150,6 +150,42 @@ func path(from: Vector3i, to: Vector3i, avoid := "") -> Array[Vector3i]:
 	return result
 
 
+## The cheapest way (as path()) when stepping on some cells costs `extra`
+## (cell -> int) more than the usual 1.
+func path_costed(from: Vector3i, to: Vector3i, extra: Dictionary) -> Array[Vector3i]:
+	var result: Array[Vector3i] = []
+	if from == to or not is_walkable(from) or not is_walkable(to):
+		return result
+	var cost := {from: 0}
+	var prev := {}
+	var waves := {0: [from]}  # cost -> the cells reached for that much
+	var left := 1
+	var now := 0
+	while left > 0 and not prev.has(to):
+		for c: Vector3i in waves.get(now, []):
+			left -= 1
+			if int(cost[c]) < now:
+				continue  # reached for less since
+			for n in neighbours(c):
+				var total := now + 1 + int(extra.get(n, 0))
+				if total < int(cost.get(n, 1 << 30)):
+					cost[n] = total
+					prev[n] = c
+					if not waves.has(total):
+						waves[total] = []
+					waves[total].append(n)
+					left += 1
+		waves.erase(now)
+		now += 1
+	if not prev.has(to):
+		return result
+	var back := to
+	while back != from:
+		result.push_front(back)
+		back = prev[back]
+	return result
+
+
 ## Steps from `start` to every reachable cell.
 func distances(start: Vector3i, avoid := "") -> Dictionary:
 	var dist := {start: 0}

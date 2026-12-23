@@ -15,6 +15,10 @@ func run_tour(main: Node, dir: String) -> void:
 	var level: Level = run.level
 	entity.set_physics_process(false)
 	_print_map(level.layout)
+	if OS.get_cmdline_user_args().has("--scare-only"):  # dev: being taken, frame by frame
+		await scare_shots(main, dir)
+		get_tree().quit()
+		return
 	await _wait(1.5)
 
 	await _room_shot(player, level, "hall", dir, "01_hallway")
@@ -52,6 +56,10 @@ func run_tour(main: Node, dir: String) -> void:
 		return
 	if OS.get_cmdline_user_args().has("--gear-only"):  # dev: the hands, the inventory, things on the floor
 		await gear_shots(main, dir)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--body-only"):  # dev: looking down at yourself
+		await body_shots(main, dir)
 		get_tree().quit()
 		return
 	if OS.get_cmdline_user_args().has("--soot-only"):  # dev: just the soot
@@ -977,6 +985,19 @@ func crew_shots(main: Node, dir: String) -> void:
 	print("CREW shots done")
 
 
+## Looking down at your own body, standing and crouched.
+##   godot --path game -- --shots <dir> --body-only
+func body_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	for pitch: float in [0.0, -0.7, -1.1, -1.4]:
+		player.set_view(player.rotation.y, pitch)
+		await _wait(0.6)
+		await _shot(dir, "body_stand_%02d" % roundi(-pitch * 10.0))
+	player._set_crouch(true)
+	await _wait(0.6)
+	await _shot(dir, "body_crouch_14")
+
+
 ## The toolbar, the inventory, the hands swapped, reaching for a battery and
 ## putting it in, and a battery, a tape, a master and a camcorder on the floor.
 ##   godot --path game -- --shots <dir> --gear-only
@@ -1015,3 +1036,55 @@ func gear_shots(main: Node, dir: String) -> void:
 		item.global_position = floor_at + Vector3(ld.y, 0, -ld.x) * (k * 0.3 - 0.45)
 	player.light_on = true
 	await _look_shot(player, level, start, floor_at, dir, "55_pickups")
+
+
+## Being taken, for real, frame by frame (run it with --fixed-fps 30: the
+## frames are then a thirtieth of a second apart however slow the machine is):
+## it comes running down a corridor at you, takes you, and "no signal".
+##   godot --fixed-fps 30 --path game -- --shots <dir> --scare-only [--camera] [--clip]
+## --clip: and then its best moment, played back. --camera: filming when it gets you (it is let through: its rules set aside).
+func scare_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	var entity: Entity = main.entity
+	var run: Run = main.run
+	var level: Level = run.level
+	var line := level.find_line(7)
+	var start: Vector3i = line[0]
+	var ld: Vector2i = line[1]
+	player.global_position = level.center(start)
+	player.set_view(atan2(-ld.x, -ld.y), 0.0)
+	entity.state = Entity.State.STALKING
+	entity.quiet = false
+	entity.pose = Entity.Pose.STAND
+	entity._set_mode(Entity.Mode.CHASE, 30.0, "fotos")
+	entity.global_position = level.center(start + Vector3i(ld.x * 4, 0, ld.y * 4))
+	player.camcorder.force_held = OS.get_cmdline_user_args().has("--camera")
+	await _wait(0.6)
+	var taken := -1
+	for i in 100:
+		var gap := player.global_position - entity.global_position
+		if taken < 0:
+			if gap.length() > Tuning.ENTITY_KILL_RANGE:
+				entity.global_position += gap.normalized() * entity._chase_pace() / 30.0
+				entity.net_pos = entity.global_position
+			else:
+				taken = i
+				entity.caught.emit(player)
+		await RenderingServer.frame_post_draw
+		var name := "%03d" % i if taken < 0 else "%03d_taken_%02d" % [i, i - taken]
+		get_viewport().get_texture().get_image().save_jpg(dir.path_join(name + ".jpg"), 0.85)
+		if taken >= 0 and i - taken > 62:
+			break
+	print("SCARE taken at frame %d" % taken)
+	if not OS.get_cmdline_user_args().has("--clip"):
+		return
+	# The same again, as the best moments show it.
+	var waited := 0.0
+	while run.replay.clips.is_empty() and waited < 8.0:
+		await _wait(0.2)
+		waited += 0.2
+	run.replay.play(0)
+	for i in 340:  # (the clip starts 8 s before it takes you)
+		await RenderingServer.frame_post_draw
+		if i > 225 and i % 5 == 0:
+			get_viewport().get_texture().get_image().save_jpg(dir.path_join("clip_%03d.jpg" % i), 0.85)

@@ -70,6 +70,7 @@ var _bodies := {}  # peer id -> Node3D (a limp body, dragged as it was)
 var _ent: Sprite3D
 var _ent_face: Sprite3D
 var _ent_model: EntityModel
+var _lens_t := 0.0  # (the screamer: how far in, running smoothly between frames)
 var _ann: PresenterModel
 var _restore := {}
 var _gap := 0.0
@@ -565,6 +566,20 @@ func _apply_frame(snap: bool) -> void:
 		_ent_model.visible = ea[1] and not args.is_empty()
 		if not args.is_empty():
 			(_ent_model.get_parent() as Node3D).global_position = at
+			var taken: float = args[9] if args.size() > 10 and int(args[10]) == _focus else INF
+			if taken < Tuning.SCREAMER_TIME:
+				# From the eyes of the one it took: the screamer again.
+				var step := get_process_delta_time()
+				_lens_t += step
+				if absf(_lens_t - taken) > 0.12:
+					_lens_t = taken
+				_ent_model.drive(step, EntityAnim.Clip.GRAB, args[1], args[2], focus_cam.origin, false, args[4], 1.0, false)
+				_ent_model.hold_to_lens(focus_cam, _lens_t, 0.0)
+				return
+			_ent_model.let_go_of_lens()
+			if int(args[0]) == Entity.Pose.LUNGE and taken < 10.0:
+				_ent_model.visible = false  # (it is done with them: the tape runs on, empty)
+				return
 			_ent_model.drive(get_process_delta_time(), args[0], args[1], args[2], focus_cam.origin, args[3], args[4], args[5], args[6],
 					args[7] if args.size() > 7 else true, args[8] if args.size() > 8 else false)
 			var face_at := -1.0

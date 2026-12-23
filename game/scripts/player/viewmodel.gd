@@ -21,12 +21,15 @@ const SKINS := [Color8(222, 168, 138), Color8(178, 124, 92), Color8(236, 184, 15
 ## out to the sides: they frame the view instead of covering it.
 const POSES := {
 	"camcorder": [Vector3(0.27, -0.235, -0.31), Vector3(0.18, 0.6, -0.15), Vector3(0.0713, -0.0804, 0.0803), Vector3(0.245, -0.735, 0.633)],
-	"flashlight": [Vector3(0.25, -0.205, -0.33), Vector3(0.06, 0.14, -0.05), Vector3(0.0745, -0.0156, 0.1042), Vector3(0.441, -0.401, 0.803)],
+	"flashlight": [Vector3(0.215, -0.192, -0.385), Vector3(0.24, 0.04, 0.2), Vector3(0.0703, 0.0233, 0.1158), Vector3(0.331, -0.2, 0.922)],
 	"": [Vector3(0.24, -0.23, -0.3), Vector3(0.1, 0.3, 0.0), Vector3(0.0041, 0.0036, 0.125), Vector3(0.121, -0.202, 0.972)],
 }
 ## What the hand brings up from the floor, in an empty hand and in a full one.
 const CARRY := Vector3(0.0, -0.034, -0.04)
 const CARRY_UNDER := Vector3(0.0, -0.067, -0.045)
+## The torch is held tilted, as a wrist holds it; its beam goes where it
+## should all the same (the turn of the right hand's one).
+const BEAM := Vector3(0.06, 0.14, 0.0)
 const CAM_UP := Vector3(0.03, -0.03, -0.16)
 const GRAB_TIME := 0.34
 const STOW_TIME := 0.2
@@ -157,6 +160,8 @@ func animate(delta: float, p_raise: float, speed: float, look_delta: Vector2, fi
 	var bob := Vector3(sin(_bob) * 0.012, -absf(cos(_bob)) * 0.014, 0.0) * (1.0 - raise)
 	var sway := Vector3(-_sway.x, _sway.y, 0.0)
 	var k := smoothstep(0.0, 1.0, raise)
+	# Looking down, the hands go round the chest, not through it.
+	var down := smoothstep(0.6, 1.3, asin(clampf(global_basis.z.normalized().y, -1.0, 1.0))) * (1.0 - k)
 	_advance(delta)
 	for side: String in Inventory.HANDS:
 		var h: Dictionary = _hands[side]
@@ -173,6 +178,7 @@ func animate(delta: float, p_raise: float, speed: float, look_delta: Vector2, fi
 			pos += Vector3(0.05 * sgn, -0.08, 0.05) * k
 			rot += Vector3(0.2, -0.15 * sgn, 0.0) * k
 		pos += bob * (1.0 if side == "right" else 1.2) + sway
+		pos += Vector3(0.05 * sgn, 0.07, -0.03) * down
 		var gesture := _gesture(side, sgn)
 		node.position = pos + gesture[0]
 		node.rotation = rot + gesture[1]
@@ -273,5 +279,8 @@ func _mirror_rot(r: Vector3, sgn: float) -> Vector3:
 func light_transform() -> Transform3D:
 	for side: String in Inventory.HANDS:
 		if _hands[side].item == "flashlight":
-			return (_hands[side].node as Node3D).global_transform * Transform3D(Basis(), Vector3(0, 0, -0.12))
+			var sgn := 1.0 if side == "right" else -1.0
+			var held := Basis.from_euler(_mirror_rot(POSES["flashlight"][1], sgn))
+			var beam := held.inverse() * Basis.from_euler(_mirror_rot(BEAM, sgn))
+			return (_hands[side].node as Node3D).global_transform * Transform3D(beam, Vector3(0, 0, -0.12))
 	return global_transform * Transform3D(Basis(), Vector3(-0.2, -0.2, -0.3))

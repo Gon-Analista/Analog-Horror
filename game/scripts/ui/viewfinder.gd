@@ -20,7 +20,7 @@ func setup(player: Player, run: Run) -> void:
 	_player = player
 	_run = run
 	run.flash.connect(func() -> void: _white = 1.0)
-	run.scared.connect(func() -> void: _scare = 1.5)
+	run.scared.connect(func() -> void: _scare = Tuning.SCREAMER_TIME)
 	run.tapes_changed.connect(func(got: int, needed: int) -> void:
 		_tapes = got
 		_needed = needed)
@@ -54,17 +54,19 @@ func _draw() -> void:
 	if _white > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _white * 0.9 * Settings.flash_scale()))
 	if _scare > 0.0:
-		# Cuts: a frame of red, a frame of black, torn bars.
+		# A frame of red and a frame of black as it slams into the lens, a few
+		# torn bars; the rest of the time nothing in front of its face.
 		# (Fewer flashes: the same cuts, much fainter.)
-		var phase := int(_scare * 16.0) % 4
+		var since := Tuning.SCREAMER_TIME - _scare - EntityAnim.GRAB_SLAM
 		var calm := Settings.flash_scale()
-		if phase == 0:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.7, 0.0, 0.0, 0.45 * minf(1.0, _scare) * calm))
-		elif phase == 2:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55 * minf(1.0, _scare) * calm))
-		for i in 3:
-			var y := fmod(_t * 900.0 + i * 97.0, size.y)
-			draw_rect(Rect2(0, y, size.x, 3 + i * 2), Color(1, 1, 1, 0.25))
+		if since >= 0.0 and since < 0.04:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.7, 0.0, 0.0, 0.5 * calm))
+		elif since >= 0.04 and since < 0.08:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6 * calm))
+		if since >= 0.0:
+			for i in 2:
+				var y := fmod(_t * 900.0 + i * 97.0, size.y)
+				draw_rect(Rect2(0, y, size.x, 2 + i), Color(1, 1, 1, 0.12 * calm))
 	if not spectating:
 		# The flash: ready, or recharging.
 		var ready := cam.flash_cooldown <= 0.0 and cam.battery >= (Tuning.FLASH_COST if Net.is_solo() else Tuning.FLASH_COST_COOP)

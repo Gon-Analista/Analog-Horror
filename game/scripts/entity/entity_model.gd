@@ -7,10 +7,12 @@ extends Node3D
 ## have, long knuckled fingers with claws, black hair and rags hanging off it,
 ## and a cracked plaster mask with real holes for the eyes and real teeth,
 ## whose expressions are blend shapes.
-## The joints are plain pivots (LooseRig), animated by poses (one per
-## Entity.Pose) that it moves between in jerks, a few times a second, never
-## quite still (it "boils" like the drawing). The head always turns to
-## whoever looks at it.
+## The joints are plain pivots (LooseRig), moved by the clips of EntityAnim
+## (one per Entity.Pose, and a few more). From one to the next nothing
+## jumps: each joint carries what was left of the last one and lets go of it
+## like a spring, the trunk first, then the arms, the hands and the head
+## last, overshooting. On top: it leans into starting, stopping and turning,
+## breathes, shudders, and does the odd thing no body does.
 ## Entity drives it (Entity._present_model); Replay drives a copy.
 
 const MODEL := "res://assets/models/visita.glb"
@@ -26,18 +28,19 @@ const SKIN := "res://assets/textures/entity3d_skin.png"  # (the long neck's: Ent
 const EYE := Vector3(0.0626, 0.172, -0.1)
 ## The expression of each pose (as in the drawing).
 const POSE_FACE := ["smile", "happy", "grin", "beam", "sad", "open", "grin", "smile", "grin", "beam", "scream"]
-## How often it moves to its next held pose (stop-motion), and how much it
-## shakes between them.
-const STEP_FPS := 10.0
-const BOIL := 0.06
+## The springs a joint goes from one clip to the next with: [how fast
+## (rad/s), damping (under 1 it overshoots)].
+const SPRINGS := {"pelvis": [15.0, 0.9], "spine": [13.0, 0.75], "neck": [11.0, 0.6], "head": [10.0, 0.5], "leg": [20.0, 1.0], "shin": [20.0, 1.0],
+		"arm": [11.0, 0.6], "fore": [10.0, 0.5], "hand": [9.0, 0.42]}
 ## Its proportions (as modelled): hips this high, the neck this long.
 const HIPS := 0.94
 const NECK := 0.5
 ## What each joint hangs from (fingers, hair and rags: see _parent_of).
 const PARENTS := {"Spine": "Hips", "Ribs": "Spine", "Neck": "Spine", "Head": "Neck", "Leg": "Hips", "Shin": "Leg",
 		"Arm": "Spine", "Fore": "Arm", "Hand": "Fore", "ArmB": "Spine", "ForeB": "ArmB", "Hair": "Head", "Rag": "Spine"}
-## Unlisted in a pose: the neck juts forward.
-const REST := {"neck": Vector3(-0.45, 0, 0)}
+## The screamer: this much smaller and as much nearer to the lens, which
+## looks the same and never has a wall in between.
+const LENS_SCALE := 0.4
 
 var _rng := RandomNumberGenerator.new()
 var _root: Node3D     # the whole body (hips height, lean)
@@ -76,22 +79,51 @@ var _ribs: Node3D
 # it, the body lurching, a joint bending the wrong way for a frame, the
 # fingers twitching one by one, its face changing when it should not.
 var _snap := Vector3.ZERO
+var _snap_now := Vector3.ZERO
 var _snap_left := 0.0
 var _snap_in := 2.0
 var _lurch := 0.0
 var _wrong := ""
+var _wrong_left := 0.0
+var _twitch_in := 0.0
 var _finger_twitch := {}
 var _mood := ""
 var _mood_left := 0.0
 var _mood_in := 3.0
 var _glance := 0.0
+var _glance_now := 0.0
 var _head_rot := Vector3.ZERO
 var _glance_in := 2.0
-var _held := {}       # joint -> rotation being shown (stepped)
-var _step_in := 0.0
+# The clip playing: how long for, how far through its stride (0..1), how
+# fast it moves; and what is left of the clip before in each joint.
+var _clip := -1
+var _clip_t := 0.0
+var _phase := 0.0
+var _cycle_last := INF
+var _ahead := 0.0
+var _speed := 0.0
+var _pitch := 0.0       # leaning into it as it starts, back as it stops
+var _pitch_speed := 0.0
+var _bank := 0.0        # leaning into its turns
+var _yaw_last := 0.0
+var _wind := 0.0        # the hair and the rags, dragged behind
+var _hitch := 0.0       # the tape skipping: held a moment, then caught up
+var _hitch_in := 1.0
+var _shudder := 0.0
+var _shudder_in := 5.0
+var _joints := {}       # name -> pivot
+var _springs := {}      # name -> its SPRINGS
+var _shown := {}        # name -> the rotation shown (Quaternion)
+var _left := {}         # name -> what is left of the clip before (rotation vector)
+var _left_speed := {}
+var _hips_left := Vector3.ZERO
+var _hips_speed := Vector3.ZERO
+var _look := Quaternion.IDENTITY  # where its head points in the world, following
+var _looking := false
+var _face_now := PackedFloat32Array()
+var _lens_light: OmniLight3D
+var _layers := 1
 var _face := -1
-var _face_frame := 0
-var _face_frame_shown := -1
 var _t := 0.0
 ## What it showed last (Replay records it).
 var shown_yaw := 0.0
@@ -214,7 +246,15 @@ func _build() -> void:
 		_head.add_child(prick)
 		_meshes.append(prick)
 		_pricks.append(prick)
-	_set_face("smile", 0)
+	_joints = {"pelvis": _root, "spine": _spine, "neck": _neck, "head": _head, "leg0": _leg[0], "leg1": _leg[1], "shin0": _shin[0], "shin1": _shin[1],
+			"arm0": _arm[0], "arm1": _arm[1], "fore0": _fore[0], "fore1": _fore[1], "hand0": _hand[0], "hand1": _hand[1],
+			"arm2_0": _arm2[0], "arm2_1": _arm2[1], "fore2_0": _fore2[0], "fore2_1": _fore2[1]}
+	for k: String in _joints:
+		_springs[k] = SPRINGS[k.rstrip("0123_")]
+		_left[k] = Vector3.ZERO
+		_left_speed[k] = Vector3.ZERO
+	_face_now.resize(FACES.size())
+	_set_face("smile")
 	_rig.sync()
 
 
@@ -229,6 +269,7 @@ static func _parent_of(bone: String) -> String:
 
 
 func set_layers(layers: int) -> void:
+	_layers = layers
 	for m in _meshes:
 		m.layers = layers
 
@@ -238,75 +279,32 @@ func set_shadows(on: bool) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _set_face(face: String, frame: int) -> void:
+## Its face goes to `face`: quickly, not at once (`delta`; INF: at once).
+func _set_face(face: String, delta := INF) -> void:
 	var i := maxi(0, FACES.find(face))
-	if i == _face and frame == _face_frame_shown:
-		return
-	_face = i
-	_face_frame_shown = frame
-	var open := face == "open"
-	_face_mat.albedo_texture = load(MASK_RED if open else MASK)
-	_face_mat.emission_texture = _face_mat.albedo_texture
-	# Swapped whole, like a stop-motion face (it never slides into another),
-	# a hair different from one frame to the next.
+	if i != _face:
+		_face = i
+		var open := face == "open"
+		_face_mat.albedo_texture = load(MASK_RED if open else MASK)
+		_face_mat.emission_texture = _face_mat.albedo_texture
+		# The lunge: a pinprick of light in each hole.
+		for d in _pricks:
+			d.visible = open
 	for k in range(1, FACES.size()):
-		_mask.set("blend_shapes/" + FACES[k], (1.0 if frame == 0 else 0.93) if k == i else 0.0)
-	# The lunge: a pinprick of light in each hole.
-	for d in _pricks:
-		d.visible = open
+		var want := 1.0 if k == i else 0.0
+		var now := move_toward(_face_now[k], want, delta * (16.0 if face == "open" or face == "scream" else 9.0))
+		if now != _face_now[k]:
+			_face_now[k] = now
+			_mask.set("blend_shapes/" + FACES[k], now)
 
 
-# --- poses ------------------------------------------------------------------------
+# --- moving ------------------------------------------------------------------------
 
-## Joint rotations (radians) of each pose, and the body: hips height,
-## lean, neck length. Unlisted joints are at rest.
-static func _pose(p: int, cycle: float) -> Dictionary:
-	var s := sin(cycle)
-	var c := cos(cycle)
-	match p:
-		Entity.Pose.REACH:  # one arm out towards you, the fingers spread
-			return {"arm1": -Vector3(-1.5, 0, -0.1), "fore1": -Vector3(-0.2, 0, 0), "arm0": -Vector3(0.1, 0, 0.15),
-					"head": Vector3(0.1, 0, 0.2), "lean": 0.15, "spread": 1.0}
-		Entity.Pose.TILT:  # the head on its side, far too far
-			return {"head": Vector3(0, 0, 1.25), "neck": Vector3(0, 0, 0.5), "arm0": -Vector3(0, 0, 0.1), "arm1": -Vector3(0, 0, -0.1), "lean": 0.05}
-		Entity.Pose.PEEK:  # bent forward, the hands by its face
-			return {"lean": 0.7, "neck": Vector3(-0.5, 0, 0), "head": Vector3(-0.3, 0, 0), "arm0": Vector3(1.0, 0, -0.55), "arm1": Vector3(1.0, 0, 0.55),
-					"fore0": Vector3(1.9, 0, 0), "fore1": Vector3(1.9, 0, 0), "hips": 1.0, "leg0": -Vector3(-0.5, 0, 0), "leg1": -Vector3(-0.5, 0, 0),
-					"shin0": -Vector3(0.9, 0, 0), "shin1": -Vector3(0.9, 0, 0), "spread": 1.0}
-		Entity.Pose.CROUCH:  # squatting, knees up by its head, arms hanging to the floor
-			return {"hips": 0.55, "leg0": -Vector3(-2.2, 0, 0.3), "leg1": -Vector3(-2.2, 0, -0.3), "shin0": -Vector3(2.5, 0, 0), "shin1": -Vector3(2.5, 0, 0),
-					"lean": 0.5, "arm0": -Vector3(-0.3, 0, 0.2), "arm1": -Vector3(-0.3, 0, -0.2), "head": Vector3(-0.2, 0, 0.2)}
-		Entity.Pose.LUNGE:  # at your face: arms flung wide, the head down at you
-			return {"hips": 0.9, "lean": 0.75, "neck": Vector3(-0.4, 0, 0), "head": Vector3(0.35, 0, 0),
-					"arm0": -Vector3(-2.4, 0, 0.9), "arm1": -Vector3(-2.4, 0, -0.9), "fore0": -Vector3(-0.6, 0, 0), "fore1": -Vector3(-0.6, 0, 0),
-					"leg0": -Vector3(-0.6, 0, 0), "leg1": -Vector3(0.3, 0, 0), "shin0": -Vector3(0.8, 0, 0), "shin1": -Vector3(0.4, 0, 0), "spread": 1.0}
-		Entity.Pose.CRAWL:  # flat on its belly, dragging itself on its arms
-			return {"hips": 0.22, "lean": 1.45, "neck": Vector3(-1.1, 0, 0), "head": Vector3(-0.2, 0, 0),
-					"arm0": -Vector3(-2.6 + s * 0.4, 0, 0.3), "arm1": -Vector3(-2.6 - s * 0.4, 0, -0.3), "fore0": -Vector3(-0.8, 0, 0), "fore1": -Vector3(-0.8, 0, 0),
-					"leg0": -Vector3(0.1, 0, 0.15), "leg1": -Vector3(0.1, 0, -0.15), "spread": 0.6}
-		Entity.Pose.WALK:  # long stiff steps, the arms dangling, swinging late
-			return {"leg0": -Vector3(-0.5 * s, 0, 0), "leg1": -Vector3(0.5 * s, 0, 0), "shin0": -Vector3(maxf(0.0, c) * 0.7, 0, 0), "shin1": -Vector3(maxf(0.0, -c) * 0.7, 0, 0),
-					"arm0": -Vector3(0.35 * s, 0, 0.08), "arm1": -Vector3(-0.35 * s, 0, -0.08), "lean": 0.12, "hips": 1.0 - absf(c) * 0.03,
-					"head": Vector3(0, 0, 0.12 * s)}
-		Entity.Pose.GALLOP:  # on all fours, too fast, the back arched
-			return {"hips": 0.78, "lean": 1.25, "neck": Vector3(-0.9, 0, 0),
-					"arm0": -Vector3(-1.4 + s * 0.8, 0, 0.1), "arm1": -Vector3(-1.4 + s * 0.8, 0, -0.1), "fore0": -Vector3(-0.2, 0, 0), "fore1": -Vector3(-0.2, 0, 0),
-					"leg0": -Vector3(-0.9 - s * 0.8, 0, 0), "leg1": -Vector3(-0.9 - s * 0.8, 0, 0), "shin0": -Vector3(1.4, 0, 0), "shin1": -Vector3(1.4, 0, 0)}
-		Entity.Pose.STRETCH:  # stock still, leaning, staring (its neck only grows out in Mode.NECK: user 2026-12-11)
-			return {"lean": 0.2, "neck": Vector3(-1.2, 0, 0), "head": Vector3(0.25, 0, 0.1), "arm0": -Vector3(0, 0, 0.05), "arm1": -Vector3(0, 0, -0.05)}
-		Entity.Pose.RUN:  # upright, arms out at you, the knees high
-			return {"leg0": -Vector3(-1.0 * s, 0, 0), "leg1": -Vector3(1.0 * s, 0, 0), "shin0": -Vector3(maxf(0.0, c) * 1.4, 0, 0), "shin1": -Vector3(maxf(0.0, -c) * 1.4, 0, 0),
-					"arm0": -Vector3(-1.4 + s * 0.3, 0, 0.35), "arm1": -Vector3(-1.4 - s * 0.3, 0, -0.35), "fore0": -Vector3(-0.3, 0, 0), "fore1": -Vector3(-0.3, 0, 0),
-					"lean": 0.35, "hips": 0.97 - absf(c) * 0.05, "head": Vector3(0.2, 0, 0), "spread": 1.0}
-	# STAND: hanging there, arms down to its knees, the head a little on one side.
-	return {"head": Vector3(0.05, 0, -0.15), "arm0": -Vector3(0.05, 0, 0.08), "arm1": -Vector3(0.05, 0, -0.08), "lean": 0.08}
-
-
-## Each frame: the pose to hold (Entity.Pose), how far along a walk or
+## Each frame: the pose to hold (Entity.Pose or EntityAnim.Clip), how far along a walk or
 ## gallop it is (`cycle`, metres walked), where it faces (`yaw`), who
 ## looks at it (`eye`), on the ceiling or not, its tint (how lit it is, the
-## burn, the rage) and size; `jerky` when it runs at you (the stride
-## jumps); `aware` when it is after them (only then does its head turn to
+## burn, the rage) and size; `jerky` when it runs at you (the tape
+## skips); `aware` when it is after them (only then does its head turn to
 ## whoever looks: otherwise it looks where it goes, and about); `talking`
 ## while its voice plays (the mask's mouth works).
 func drive(delta: float, p: int, cycle: float, yaw: float, eye: Vector3, ceiling: bool, tint: Color, size: float, jerky: bool,
@@ -314,106 +312,83 @@ func drive(delta: float, p: int, cycle: float, yaw: float, eye: Vector3, ceiling
 	_t += delta
 	shown_yaw = yaw
 	scale = Vector3.ONE * size
-	var stride := cycle / (0.5 if p == Entity.Pose.GALLOP else 0.85) * PI
-	var want := _pose(p, stride)
-	# Stop-motion: it moves to its pose in held steps, a little off each
-	# time; now and then it freezes, then jumps on.
-	_step_in -= delta
-	var step := _step_in <= 0.0
-	if step:
-		_step_in = 1.0 / STEP_FPS * (_rng.randf_range(0.6, 2.2) if jerky else _rng.randf_range(0.8, 1.3))
-		if _rng.randf() < 0.05:
-			_step_in += _rng.randf_range(0.25, 0.6)  # a held frame, too long
-		_face_frame = (_face_frame + 1) % 2
-		# A frame with a joint bent the wrong way.
-		_wrong = ["shin0", "shin1", "fore0", "fore1", "neck", "fore2_0", "fore2_1"][_rng.randi() % 7] if _rng.randf() < 0.08 else ""
-		for i in 10:
-			_finger_twitch[i] = _rng.randf_range(-0.5, 0.6) if _rng.randf() < 0.25 else 0.0
+	_advance(delta, p, cycle, yaw, jerky)
 	_twitches(delta)
-	_set_face(_face_for(p, aware, talking, eye), _face_frame)
-	# Ceiling: pressed flat against it, its face hanging down at you.
+	_set_face(_face_for(p, aware, talking, eye), delta)
+	var want := _ceiling() if ceiling else EntityAnim.sample(p, _clip_t, _phase, _speed)
+	# Starting, stopping, turning: the trunk goes with it, the neck a little
+	# the other way.
+	var shiver := sin(_t * 71.0) * 0.05 * _shudder
+	if not ceiling:
+		want.spine = want.get("spine", Vector3.ZERO) + Vector3(_pitch + shiver, 0.0, _bank + shiver)
+		want.neck = want.get("neck", Vector3.ZERO) - Vector3(_pitch * 0.5 - shiver, 0.0, _bank * 0.5)
 	if ceiling:
-		want = {"arm0": -Vector3(-1.6, 0, 1.3), "arm1": -Vector3(-1.6, 0, -1.3), "fore0": -Vector3(-1.0, 0, 0), "fore1": -Vector3(-1.0, 0, 0),
-				"leg0": -Vector3(0.4, 0, 0.6), "leg1": -Vector3(0.4, 0, -0.6), "shin0": -Vector3(-1.3, 0, 0), "shin1": -Vector3(-1.3, 0, 0),
-				"head": Vector3(-0.6, 0, 0), "neck": Vector3(-0.9, 0, 0), "spread": 1.0}
+		# Pressed flat against it, its face hanging down at you.
 		rotation = Vector3(-PI / 2, yaw, 0.0)
 		position = Vector3(0.0, Level.HEIGHT - 0.3, 0.0) - Basis(Vector3.UP, yaw) * Vector3(0, 0, -1.0)
-		_root.position.y = 0.0
 	else:
 		rotation = Vector3(0.0, yaw, _lurch)
 		position = Vector3.ZERO
 	# The second arms: folded up against it, fingers working, reaching when
 	# the others reach (a beat late), twitching on their own.
 	for side in 2:
-		var main: Vector3 = want.get("arm%d" % side, REST.get("arm%d" % side, Vector3.ZERO))
+		var main: Vector3 = want.get("arm%d" % side, Vector3.ZERO)
 		var out := -0.45 if side == 0 else 0.45
 		want["arm2_%d" % side] = main * 0.6 + Vector3(0.55 + sin(_t * 2.3 + side) * 0.18, 0.0, out)
 		want["fore2_%d" % side] = Vector3(1.3 + sin(_t * 3.1 + side * 2.0) * 0.25, 0.0, 0.0)
-	var joints := {"leg0": _leg[0], "leg1": _leg[1], "shin0": _shin[0], "shin1": _shin[1], "arm0": _arm[0], "arm1": _arm[1],
-			"fore0": _fore[0], "fore1": _fore[1], "neck": _neck, "head": _head,
-			"arm2_0": _arm2[0], "arm2_1": _arm2[1], "fore2_0": _fore2[0], "fore2_1": _fore2[1]}
-	for k: String in joints:
-		var target: Vector3 = want.get(k, REST.get(k, Vector3.ZERO))
-		if step:
-			target += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * BOIL
-			if k == _wrong:
-				target = -target * 1.3 + Vector3(0.4 if k.begins_with("shin") else -0.4, 0, 0)
-			_held[k] = target
-		var held: Vector3 = _held.get(k, target)
-		if k == "head":
-			# (Kept apart: the look, the glances and the snaps go on top of it
-			# each frame, never into it.)
-			_head_rot = _head_rot.lerp(held, minf(1.0, delta * (30.0 if jerky else 16.0)))
-			_head.rotation = _head_rot
-			continue
-		var node: Node3D = joints[k]
-		node.rotation = node.rotation.lerp(held, minf(1.0, delta * (30.0 if jerky else 16.0)))
-	var lean: float = want.get("lean", 0.0)
-	_spine.rotation.x = lerpf(_spine.rotation.x, -lean, minf(1.0, delta * 12.0))
-	if not ceiling:
-		_root.position.y = lerpf(_root.position.y, HIPS * float(want.get("hips", 1.0)), minf(1.0, delta * 12.0))
+	_show(delta, p + (1000 if ceiling else 0), want)
+	var lean := -_spine.rotation.x
 	# It breathes: the ribs swell, slow and too deep.
 	_ribs.scale = Vector3(1.0 + sin(_t * 1.6) * 0.05, 1.0, 1.0 + sin(_t * 1.6) * 0.09)
-	var neck_len: float = want.get("neck_len", 1.0)
-	_neck.scale.y = lerpf(_neck.scale.y, neck_len, minf(1.0, delta * 3.0))
-	_head.scale = Vector3.ONE / Vector3(1.0, _neck.scale.y, 1.0)  # (the head keeps its shape)
-	# Fingers: curled at rest, spread wide when it reaches; twitching.
-	var spread: float = want.get("spread", 0.0)
+	# Fingers: each a little after the one before, twitching one by one.
+	var fan: float = want.get("fan", 0.0)
 	for h in 2:
+		var curl: float = want.get("curl%d" % h, 0.45)
+		var side := -1.0 if h == 0 else 1.0
 		for i in 5:
-			var f: Node3D = _fingers[h][i]
+			var late := minf(1.0, delta * (20.0 - i * 2.5))
 			var tw: float = _finger_twitch.get(h * 5 + i, 0.0)
-			f.rotation.x = lerpf(f.rotation.x, lerpf(0.45, -0.15, spread) + tw, minf(1.0, delta * 18.0))
-	for j in _finger_joints.size():
-		var k: Node3D = _finger_joints[j]
-		k.rotation.x = lerpf(k.rotation.x, lerpf(0.55, 0.1, spread) + float(_finger_twitch.get(j % 10, 0.0)) * 0.8, minf(1.0, delta * 18.0))
+			var f: Node3D = _fingers[h][i]
+			f.rotation.x = lerpf(f.rotation.x, curl - 0.1 + tw, late)
+			if i < 4:
+				f.rotation.z = lerpf(f.rotation.z, (-0.25 + i * 0.17) * side * (1.0 + 0.7 * fan), late)
+			for seg in 2:
+				var k: Node3D = _finger_joints[(h * 5 + i) * 2 + seg]
+				k.rotation.x = lerpf(k.rotation.x, 0.1 + curl * 1.1 + tw * 0.8, late * 0.8)
 	# The head: after you, it turns to you in the world (a head on a bent
 	# neck still holds itself upright to look at you); otherwise it looks
 	# where it goes, and glances about. Either way, now and then it snaps
 	# over to an angle and holds it.
 	_head_yaw = yaw
-	var look_at_you := eye != Vector3.INF and (aware or ceiling)
+	var look_at_you := eye != Vector3.INF and (aware or ceiling) and p != EntityAnim.Clip.STAGGER
 	var to_eye := eye - _head.global_position if eye != Vector3.INF else Vector3.ZERO
 	if look_at_you and to_eye.length() > 0.1 and absf(to_eye.normalized().y) < 0.97:
 		var look := Basis.looking_at(to_eye, Vector3.UP)
 		var posed := _head.global_basis.orthonormalized()
-		var keep := 0.55 if p == Entity.Pose.TILT else 0.15
+		var keep := 0.55 if p == Entity.Pose.TILT else 0.2
 		var q := Quaternion(look).slerp(Quaternion(posed), keep)
-		_head.global_basis = Basis(q).scaled(Vector3.ONE * size)
-	elif not ceiling:
-		_head.rotate_object_local(Vector3.UP, _glance)
-	if _snap_left > 0.0:
-		_head.rotate_object_local(Vector3.FORWARD, _snap.z)
-		_head.rotate_object_local(Vector3.RIGHT, _snap.x)
+		if not _looking:
+			_look = Quaternion(posed)
+		_look = _look.slerp(q, 1.0 - exp(-delta * 13.0))
+		_head.global_basis = Basis(_look).scaled(Vector3.ONE * size)
+	elif not ceiling and p != EntityAnim.Clip.STAGGER:
+		_glance_now = lerpf(_glance_now, _glance, 1.0 - exp(-delta * 7.0))
+		_head.rotate_object_local(Vector3.UP, _glance_now)
+	_looking = look_at_you
+	# (Over in two or three frames, and let go of slowly.)
+	_snap_now = _snap_now.lerp(_snap if _snap_left > 0.0 else Vector3.ZERO, 1.0 - exp(-delta * (32.0 if _snap_left > 0.0 else 8.0)))
+	if _snap_now.length() > 0.002:
+		_head.rotate_object_local(Vector3.FORWARD, _snap_now.z)
+		_head.rotate_object_local(Vector3.RIGHT, _snap_now.x)
 	var f := -_head.global_basis.z
 	_head_yaw = atan2(-f.x, -f.z)
 	# The hair and the coat hang straight down whatever the body does (bent
 	# over, on all fours, upside down on the ceiling), and stir.
 	var hang := lerpf(1.0, 0.45, clampf((lean - 0.5) / 0.7, 0.0, 1.0))
 	for i in _hair_locks.size():
-		_hang(_hair_locks[i], _head_yaw, sin(_t * 1.7 + i * 1.3) * 0.05, size, 1.0, 0.6 if ceiling else 0.45)
+		_hang(_hair_locks[i], _head_yaw, sin(_t * 1.7 + i * 1.3) * 0.05 - _wind, size, 1.0, 0.6 if ceiling else 0.45)
 	for i in _coat.size():
-		_hang(_coat[i], yaw, sin(_t * 1.3 + i) * 0.05, size, hang, 0.35)
+		_hang(_coat[i], yaw, sin(_t * 1.3 + i) * 0.05 - _wind, size, hang, 0.35)
 	_rig.sync()
 	# The burn and the rage show as a red glow in the black; otherwise it is
 	# just black.
@@ -421,6 +396,152 @@ func drive(delta: float, p: int, cycle: float, yaw: float, eye: Vector3, ceiling
 	_skin_mat.emission = Color(red, red * 0.12, red * 0.08) * 0.6
 	_face_mat.albedo_color = Color(minf(1.0, 0.5 + tint.r * 1.2), minf(1.0, 0.5 + tint.g * 1.2), minf(1.0, 0.5 + tint.b * 1.2))
 	_face_mat.emission_energy_multiplier = lerpf(0.03 + tint.v * 0.12, FACE_LIGHT, face_light)
+
+
+## The clip's clocks: its time, its stride (by the metres walked: `cycle`),
+## and what starting, stopping and turning do to the trunk.
+func _advance(delta: float, p: int, cycle: float, yaw: float, jerky: bool) -> void:
+	var walked := cycle - _cycle_last
+	_cycle_last = cycle
+	if walked < 0.0 or walked > 1.5:
+		walked = 0.0  # (put somewhere else, or a copy starting)
+	# (A replay gets it in steps, a dozen a second: smoothed, so it glides.)
+	_ahead += walked
+	var now := _ahead * (1.0 - exp(-delta * 18.0))
+	_ahead -= now
+	var speed_was := _speed
+	_speed = lerpf(_speed, now / maxf(delta, 0.0001), 1.0 - exp(-delta * 12.0))
+	# Running at you the tape skips now and then: held, then caught up.
+	_hitch_in -= delta
+	if jerky and _hitch_in <= 0.0:
+		_hitch_in = _rng.randf_range(0.5, 1.6)
+		_hitch = _rng.randf_range(0.05, 0.1)
+	if _hitch > 0.0:
+		_hitch -= delta
+		_ahead += now
+	else:
+		_phase = fposmod(_phase + now / EntityAnim.stride_of(p), 1.0)
+		_clip_t += delta
+	var push := clampf((_speed - speed_was) / maxf(delta, 0.0001), -12.0, 12.0) * 0.035
+	_pitch_speed += ((-push - _pitch) * 90.0 - _pitch_speed * 11.0) * minf(delta, 0.04)
+	_pitch += _pitch_speed * minf(delta, 0.04)
+	var turning := clampf(angle_difference(_yaw_last, yaw) / maxf(delta, 0.0001), -4.0, 4.0)
+	_yaw_last = yaw
+	_bank = lerpf(_bank, turning * 0.07, 1.0 - exp(-delta * 7.0))
+	_wind = lerpf(_wind, clampf(_speed * 0.13, 0.0, 0.75), 1.0 - exp(-delta * 5.0))
+
+
+## Puts every joint where the clip wants it, plus what is left of the clip
+## before (see SPRINGS); then the feet (and hands) where they are planted.
+func _show(delta: float, clip: int, want: Dictionary) -> void:
+	var changed := clip != _clip
+	var first := _clip < 0
+	if changed:
+		_clip = clip
+		_clip_t = 0.0
+		if clip == EntityAnim.Clip.GRAB:
+			first = true  # (it is on you: no getting there)
+	var hips: Vector3 = want.get("hips", Vector3(0, HIPS, 0))
+	if changed:
+		_hips_left = Vector3.ZERO if first else _root.position - hips
+	var step := minf(delta, 0.04)
+	_hips_speed += (-_hips_left * 160.0 - _hips_speed * 20.0) * step
+	_hips_left += _hips_speed * step
+	_root.position = hips + _hips_left
+	for k: String in ["pelvis", "spine", "neck", "head"]:
+		_turn(k, Quaternion.from_euler(want.get(k, Vector3.ZERO)), changed, first, step)
+	_head_rot = _head.rotation
+	var knee: float = want.get("knee", 0.05)
+	for side in 2:
+		var out := (-1.0 if side == 0 else 1.0)
+		if want.has("foot%d" % side):
+			var from := _root.transform * _leg[side].position
+			var r := EntityAnim.reach(from, want["foot%d" % side], EntityAnim.THIGH, EntityAnim.SHIN, Vector3(knee * out, 0.0, -1.0), 1.0)
+			var thigh := _root.basis.inverse() * r[0]
+			_turn("leg%d" % side, thigh.get_rotation_quaternion(), changed, first, step)
+			_turn("shin%d" % side, (r[0].inverse() * r[1]).get_rotation_quaternion(), changed, first, step)
+		else:
+			_turn("leg%d" % side, Quaternion.from_euler(want.get("leg%d" % side, Vector3.ZERO)), changed, first, step)
+			_turn("shin%d" % side, Quaternion.from_euler(want.get("shin%d" % side, Vector3.ZERO)), changed, first, step)
+		if want.has("palm%d" % side):
+			var chest := _root.transform * _spine.transform
+			var r := EntityAnim.reach(chest * _arm[side].position, want["palm%d" % side], EntityAnim.UPPER_ARM, EntityAnim.FOREARM, Vector3(0.7 * out, 0.4, 1.0), -1.0)
+			_turn("arm%d" % side, (chest.basis.inverse() * r[0]).get_rotation_quaternion(), changed, first, step)
+			_turn("fore%d" % side, (r[0].inverse() * r[1]).get_rotation_quaternion(), changed, first, step)
+			# (The hand flat on the floor, whatever the arm does.)
+			var palm := Basis(Vector3.RIGHT, 1.25)
+			_turn("hand%d" % side, (r[1].inverse() * palm).get_rotation_quaternion(), changed, first, step)
+		else:
+			for part: String in ["arm%d", "fore%d", "hand%d"]:
+				_turn(part % side, Quaternion.from_euler(want.get(part % side, Vector3.ZERO)), changed, first, step)
+		for part: String in ["arm2_%d", "fore2_%d"]:
+			_turn(part % side, Quaternion.from_euler(want.get(part % side, Vector3.ZERO)), changed, first, step)
+
+
+## One joint to `to`, letting go of what is left of the clip before.
+func _turn(k: String, to: Quaternion, changed: bool, first: bool, step: float) -> void:
+	if k == _wrong and _wrong_left > 0.0:
+		to = to.inverse()  # a joint bent the wrong way, for an instant
+	var left: Vector3 = _left[k]
+	if changed:
+		left = Vector3.ZERO if first else _turn_vector((_shown[k] as Quaternion) * to.inverse())
+		_left_speed[k] = Vector3.ZERO
+	var spring: Array = _springs[k]
+	var rate: float = spring[0]
+	var v: Vector3 = _left_speed[k] + (-left * rate * rate - (_left_speed[k] as Vector3) * 2.0 * rate * float(spring[1])) * step
+	left += v * step
+	_left[k] = left
+	_left_speed[k] = v
+	var angle := left.length()
+	var q := (Quaternion(left / angle, angle) * to if angle > 0.0005 else to).normalized()
+	_shown[k] = q
+	(_joints[k] as Node3D).quaternion = q
+
+
+## A rotation as its axis times its angle, the short way round.
+static func _turn_vector(q: Quaternion) -> Vector3:
+	if q.w < 0.0:
+		q = -q
+	var angle := q.get_angle()
+	return q.get_axis() * angle if angle > 0.0005 else Vector3.ZERO
+
+
+## Flat against the ceiling, going along it hand over hand like a lizard.
+func _ceiling() -> Dictionary:
+	var a := _phase * TAU
+	var go := clampf(_speed, 0.0, 1.0)
+	var s := sin(a) * 0.45 * go
+	return {"hips": Vector3.ZERO, "pelvis": Vector3(0, 0, 0.16 * cos(a) * go), "spine": Vector3(0, 0, -0.3 * cos(a) * go),
+			"arm0": Vector3(1.6, 0, -1.3 + s), "arm1": Vector3(1.6, 0, 1.3 + s), "fore0": Vector3(1.0 - s, 0, 0), "fore1": Vector3(1.0 + s, 0, 0),
+			"hand0": Vector3(-0.5, 0, 0), "hand1": Vector3(-0.5, 0, 0), "leg0": Vector3(-0.4, 0, -0.6 + s), "leg1": Vector3(-0.4, 0, 0.6 + s),
+			"shin0": Vector3(1.3 + s, 0, 0), "shin1": Vector3(1.3 - s, 0, 0), "head": Vector3(-0.6, 0, 0), "neck": Vector3(-0.9, 0, 0),
+			"curl0": 0.2, "curl1": 0.2, "fan": 1.0}
+
+
+## The screamer, every frame after drive(GRAB): its face at the lens of
+## `cam`, `t` seconds in, and a light on it (nothing else lights it: it is
+## in the dark, a hand from the camera).
+func hold_to_lens(cam: Transform3D, t: float, flicker: float) -> void:
+	_set_face("open" if t >= EntityAnim.GRAB_SLAM else "beam")
+	var at := EntityAnim.grab_face(t)
+	var facing := cam.basis.orthonormalized() * Basis(Vector3.UP, PI)
+	global_transform = Transform3D(facing.scaled(Vector3.ONE * LENS_SCALE), cam.origin)
+	_head.global_basis = (facing * Basis.from_euler(Vector3(at[3], at[4], at[5]))).scaled(Vector3.ONE * LENS_SCALE)
+	var face := _head.global_transform * Vector3(0, 0.1, -0.1)
+	global_position += cam * (Vector3(at[1], at[2], -float(at[0])) * LENS_SCALE) - face
+	for i in _hair_locks.size():
+		_hang(_hair_locks[i], atan2(-_head.global_basis.z.x, -_head.global_basis.z.z) + PI, 0.0, LENS_SCALE, 1.0, 0.3)
+	_rig.sync()
+	if _lens_light == null:
+		_lens_light = EntityAnim.lens_light(self, _layers)
+	EntityAnim.aim_lens_light(_lens_light, cam, at[0], flicker)
+	_face_mat.albedo_color = Color(0.85, 0.85, 0.85)
+	_face_mat.emission_energy_multiplier = 0.06
+
+
+func let_go_of_lens() -> void:
+	if _lens_light:
+		_lens_light.visible = false
 
 
 ## The wrongness between poses: the head snapping to an angle and holding
@@ -435,6 +556,21 @@ func _twitches(delta: float) -> void:
 	_lurch = move_toward(_lurch, 0.0, delta * 1.5)
 	if _rng.randf() < delta * 0.25:
 		_lurch = _rng.randf_range(-0.18, 0.18)
+	_shudder = maxf(0.0, _shudder - delta * 1.8)
+	_shudder_in -= delta
+	if _shudder_in <= 0.0:
+		_shudder_in = _rng.randf_range(4.0, 10.0)
+		_shudder = 1.0
+	_wrong_left -= delta
+	_twitch_in -= delta
+	if _twitch_in <= 0.0:
+		_twitch_in = _rng.randf_range(0.08, 0.2)
+		for i in 10:
+			_finger_twitch[i] = _rng.randf_range(-0.4, 0.5) if _rng.randf() < 0.2 else 0.0
+		# An instant with a joint bent the wrong way.
+		if _rng.randf() < 0.03:
+			_wrong = ["shin0", "shin1", "fore0", "fore1", "fore2_0", "fore2_1"][_rng.randi() % 6]
+			_wrong_left = 0.07
 	_glance_in -= delta
 	if _glance_in <= 0.0:
 		_glance_in = _rng.randf_range(1.5, 4.5)
@@ -445,7 +581,9 @@ func _twitches(delta: float) -> void:
 ## shut); after you and close, the grin splits wide; and now and then,
 ## for a moment, an expression it should not have.
 func _face_for(p: int, aware: bool, talking: bool, eye: Vector3) -> String:
-	var face: String = POSE_FACE[clampi(p, 0, POSE_FACE.size() - 1)]
+	if p == EntityAnim.Clip.STAGGER:
+		return "scream"
+	var face: String = "smile" if p == EntityAnim.Clip.CREEP else ("open" if p == EntityAnim.Clip.GRAB else POSE_FACE[clampi(p, 0, POSE_FACE.size() - 1)])
 	if face == "open":
 		return face
 	if grin:
@@ -510,7 +648,6 @@ func reach_head(tip: Vector3, dir: Vector3, look: Vector3, size: float) -> void:
 			# Back on its own neck, where it belongs (drive() only turns it).
 			_head.position = Vector3(0, NECK, 0)
 			_head.rotation = _head_rot
-			_head.scale = Vector3.ONE / Vector3(1.0, _neck.scale.y, 1.0)
 			_reach_basis = Basis()
 			_rig.sync()
 	if not out:
@@ -530,7 +667,7 @@ func reach_head(tip: Vector3, dir: Vector3, look: Vector3, size: float) -> void:
 		_reach_basis = want
 	_reach_basis = _reach_basis.slerp(want, minf(1.0, get_process_delta_time() * (9.0 if look != Vector3.INF else 3.0))).orthonormalized()
 	_head.global_transform = Transform3D(_reach_basis.scaled(Vector3.ONE * size), tip - _reach_basis.y * 0.12 * size)
-	_set_face("beam" if look != Vector3.INF else "smile", _face_frame)
+	_set_face("beam" if look != Vector3.INF else "smile")
 	var f := -_head.global_basis.z
 	for i in _hair_locks.size():
 		_hang(_hair_locks[i], atan2(-f.x, -f.z), sin(_t * 1.7 + i * 1.3) * 0.05, size, 1.0, 0.45)

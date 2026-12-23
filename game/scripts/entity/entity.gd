@@ -30,6 +30,9 @@ extends Node3D
 ##   CORPSE       goes back for a body, drags it around laughing and throws it
 ##   CORNER       you are shut in a room with one way out: it goes to that
 ##                doorway, leans in to look at you, smiles... and lunges
+##   FLANK        you are waiting for it with the camcorder up: it stops before
+##                it comes into your view and gets round you another way
+##                (what it learns, and how it sees through you: EntityWits)
 ##   RETREAT      it has been on top of them long enough (Director.menace): it
 ##                goes away for real, silent, to the far end of the house for
 ##                a while; only traces of it (footprints, a lamp swinging)
@@ -46,7 +49,10 @@ signal moment(kind: String, who: Player)
 const LAYER_MASK := 2  # visual layer 2
 enum State { DORMANT, STALKING, FROZEN, FEEDING }
 enum Pose { STAND, REACH, TILT, PEEK, CROUCH, LUNGE, CRAWL, WALK, GALLOP, STRETCH, RUN }
-enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK, CORNER, NECK, RETREAT }
+enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK, CORNER, NECK, RETREAT, FLANK }
+## Mode.FLANK, step by step: out of their sight, quite still there, the long
+## way round; or, with no other way, waiting for them to lower the camcorder.
+enum Flank { COVER, HOLD, ROUND, WAIT }
 ## Mode.NECK, step by step: the neck going out, the head looking about at
 ## the end, coming back; found someone: the stare, the neck whipping back,
 ## then it charges from its body, grinning, as fast as it goes.
@@ -151,6 +157,8 @@ var on_ceiling := false
 var hunt_only := false
 ## Host: the one that knows where everybody is (see Director).
 var director: Director
+## Host: what it has learned tonight (see EntityWits).
+var wits := EntityWits.new(self)
 ## The flash: it comes apart where it stands (VANISH_TIME), then it is
 ## gone a while, somewhere else, unseen and silent, and comes back from
 ## where it chose. Replicated (every machine shows it coming apart, then
@@ -286,6 +294,17 @@ var _in_lair := false
 var _corner_door := Vector3i(-1, -1, -1)
 var _corner_t := -1.0
 var _corner_cool := 0.0
+## FLANK: the step it is at, how long it has left there, the cell it hides
+## in, how many times it has turned away from them this hunt, and how long
+## until it may do it again (it made up its mind to come).
+var _flank_step := Flank.COVER
+var _flank_t := 0.0
+var _flank_cell := NO_CELL
+var _feints := 0
+var _feint_cool := 0.0
+## Coming out at someone from an unexpected side: it screams and stands there
+## this long before it moves (time to turn round).
+var _tell := 0.0
 # The flash: who burned it, where it runs to, how long it lies low, and from
 # which side it came last time (it comes back another way).
 var _flash_immune := 0.0
@@ -550,7 +569,7 @@ func hint(pos: Vector3) -> void:
 ## Host (Director): go and wait behind a corner of `dest`, where `p` is
 ## going, out of their sight. False if there is no such corner (or it is busy).
 func ambush(p: Player, dest: Vector3i) -> bool:
-	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.PEEK, Mode.CORNER, Mode.NECK] or _carrying() or enraged or hunt_only or camping():
+	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.PEEK, Mode.CORNER, Mode.NECK, Mode.FLANK] or _carrying() or enraged or hunt_only or camping():
 		return false
 	var look := level.center(dest) + Vector3.UP * 1.4
 	var up := _rng.randf() < 0.5 and _pick_ceiling(level.nearest_walkable(level.cell_of(p.global_position)), dest)
@@ -683,6 +702,11 @@ func flashed(p: Player) -> void:
 	# In company the flashes do not chain: after one, it shrugs the next
 	# ones off for a while (more players, longer).
 	_flash_immune = Tuning.FLASH_IMMUNE + Tuning.FLASH_IMMUNE_PER_FRIEND * (_alive().size() - 1)
+	wits.burned(mode)
+	wits.flash_spent(p)
+	_feints = 0
+	_feint_cool = 0.0
+	_tell = 0.0
 	_say("voice_agony")
 	_note(events, "el flash de %s la quema" % p.display_name)
 	if enraged or hunt_only:
@@ -699,6 +723,17 @@ func flashed(p: Player) -> void:
 	_vanish_left = VANISH_TIME
 	_vanish_fx.rpc(global_position)
 	_note(events, "se deshace con el flash de %s" % p.display_name)
+
+
+## Host: `p`'s flash went off and did not touch it. If it heard it, it knows
+## they have nothing until it charges again: now is the time.
+func flash_missed(p: Player) -> void:
+	if state != State.STALKING or vanishing or gone or on_ceiling or _steps_to(p.global_position) > Tuning.HEAR_FLASH:
+		return
+	wits.flash_spent(p)
+	if mode == Mode.FLANK and target == p and not p.is_hidden():
+		_note(events, "%s gasta el flash" % p.display_name)
+		_strike("ha gastado el flash: va a por ti")
 
 
 ## Host: gone, it is put where it will come back from: out of everyone's
@@ -899,7 +934,7 @@ func _too_close(c: Vector3i) -> bool:
 
 ## Busy with someone, or close to someone (the Director leaves it alone).
 func engaged(alive: Array[Player]) -> bool:
-	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.FLEE, Mode.STALK, Mode.CORNER, Mode.NECK, Mode.RETREAT] or _recover > 0.0:
+	if mode in [Mode.CHASE, Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.FLEE, Mode.STALK, Mode.CORNER, Mode.NECK, Mode.RETREAT, Mode.FLANK] or _recover > 0.0:
 		return true
 	for p in alive:
 		if _steps_to(p.global_position) <= 3:
@@ -1040,6 +1075,8 @@ func _think(delta: float) -> void:
 	_fury = maxf(0.0, _fury - delta)
 	_burst = maxf(0.0, _burst - delta)
 	_corner_cool = maxf(0.0, _corner_cool - delta)
+	_feint_cool = maxf(0.0, _feint_cool - delta)
+	_tell = maxf(0.0, _tell - delta)
 	_neck_cool = maxf(0.0, _neck_cool - delta)
 	_charge = maxf(0.0, _charge - delta)
 	if _charge <= 0.0:
@@ -1092,6 +1129,7 @@ func _think(delta: float) -> void:
 		target = filmer
 		pose = Pose.STAND
 		_learn(filmer, true, true)
+		wits.saw(filmer)
 		_note(events, "%s la descubre esperando" % filmer.display_name)
 	if _found_out:
 		_found_t += delta
@@ -1099,7 +1137,14 @@ func _think(delta: float) -> void:
 		# smiling. Then it screams and runs.
 		if _found_t > 0.35:
 			pose = Pose.STRETCH
-		if _found_t >= Tuning.FOUND_OUT_STARE and not _shrieked:
+		# Burned before by someone filming it like this: back behind its
+		# corner, and round another way.
+		if not _shrieked and not on_ceiling and _found_t >= Tuning.FOUND_OUT_DUCK and _feint_cool <= 0.0:
+			_path.clear()
+			if _maybe_feint("la has descubierto: se esconde y te rodea", Tuning.FLANK_FOUND_NEAR):
+				return
+			_feint_cool = maxf(_feint_cool, Tuning.FLANK_COMMIT)  # (it thinks it over once)
+		if _found_t >= wits.stare(Tuning.FOUND_OUT_STARE) and not _shrieked:
 			_shrieked = true
 			pose = Pose.STAND
 			_scream()
@@ -1160,6 +1205,8 @@ func _think(delta: float) -> void:
 			_neck(delta)
 		Mode.RETREAT:
 			_retreat(delta, alive)
+		Mode.FLANK:
+			_flank_round(delta)
 	_camp = clampf(_camp + (delta if mode in [Mode.LURK, Mode.AMBUSH] else -delta * 0.5), 0.0, Tuning.CAMP_MAX * 2.0)
 	if mode != Mode.FOLLOW:
 		_stared = 0.0
@@ -1185,7 +1232,9 @@ func _sense(alive: Array[Player]) -> void:
 				_seen_by_head.append(p)
 			_seen.append(p)
 			_learn(p, true, true)
+			wits.saw(p)
 			continue
+		wits.listen(p, _steps_to(p.global_position))
 		# Gone from sight right into a hiding place: it saw where.
 		if p.is_hidden() and _clue_player == p and _clue_seen and _clue_age < 1.2:
 			_clue_spot = _spot_of(p)
@@ -1353,6 +1402,18 @@ func _decide(alive: Array[Player], delta: float) -> void:
 					_react(q, alive)
 					return
 		return
+	if mode == Mode.FLANK:
+		_heard_new = false
+		# On its way round it comes across somebody else, off their guard.
+		for q in _seen:
+			if q != target and not q.is_hidden() and global_position.distance_to(q.global_position) < Tuning.FLANK_STRIKE \
+					and not wits.aims_at(q, global_position):
+				target = q
+				_strike("rodeando a uno se encuentra con otro")
+				return
+		if _mode_left <= 0.0:
+			_start_search("no llega a rodearte")
+		return
 	if mode == Mode.PEEK or mode == Mode.CORNER:
 		return  # leaning into a hiding place, or at the door of a room it has them shut in
 	# Someone it knows is shut in a room with one way out, and it is near
@@ -1484,13 +1545,13 @@ func _react(p: Player, alive: Array[Player]) -> void:
 	var bold := aggression()
 	var r := _rng.randf()
 	# Their back to it: silence, and it is behind them before they know.
-	if d > 2.5 and _back_to_me(p) and r < (0.75 if is_alone(p, alive) else 0.5):
+	if d > 2.5 and _back_to_me(p) and r < (0.75 if is_alone(p, alive) else 0.5) * wits.trust(Mode.STALK):
 		_behind_t = -1.0
 		_set_mode(Mode.STALK, 20.0, "te ve de espaldas: sigilo")
 		return
-	if is_alone(p, alive) and d > 3.0 and r < 0.4 - bold * 0.2:
+	if is_alone(p, alive) and d > 3.0 and r < (0.4 - bold * 0.2) * wits.trust(Mode.FOLLOW):
 		_set_mode(Mode.FOLLOW, _rng.randf_range(14.0, 22.0), "ve a alguien solo")
-	elif d > 4.0 and r < 0.8 - bold * 0.3 and not camping() and _pick_corner(level.nearest_walkable(level.cell_of(p.global_position)),
+	elif d > 4.0 and r < (0.8 - bold * 0.3) * wits.trust(Mode.LURK) and not camping() and _pick_corner(level.nearest_walkable(level.cell_of(p.global_position)),
 			[p.camera.global_position], p.camera.global_position, 3, 8):
 		_set_mode(Mode.LURK, _rng.randf_range(6.0, 10.0), "te ve de lejos: se esconde")
 	else:
@@ -1523,6 +1584,7 @@ func _start_chase(why := "") -> void:
 
 
 func _start_search(why := "") -> void:
+	_feints = 0
 	_set_mode(Mode.SEARCH, Tuning.SEARCH_TIME, why)
 	_search = _plan_search(level.nearest_walkable(level.cell_of(_clue_pos)))
 	_pause = 0.0
@@ -1589,12 +1651,21 @@ func _pull(p: Player) -> float:
 	var d := p.global_position.distance_to(global_position)
 	if _talking(p, Tuning.VOICE_LURE_TIME):
 		d *= Tuning.VOICE_LURE_MULT
+	# Someone else holding a camcorder on it: rather one who is not looking.
+	if wits.cunning and not enraged and wits.aims_at(p, global_position):
+		d *= 1.0 + wits.wariness()
 	return d
 
 
 # --- modes -----------------------------------------------------------------------
 
 func _chase(delta: float) -> void:
+	if _tell > 0.0:
+		if target:
+			_facing = _flat(target.global_position - global_position).normalized()
+		return  # screaming where it came out, before it runs
+	if _maybe_feint("la esperas con la cámara: se para antes de que la veas"):
+		return
 	var seeing := target != null and _seen.has(target)
 	if seeing:
 		_lost = false
@@ -1638,6 +1709,130 @@ func _chase(delta: float) -> void:
 		if _rng.randf() < 0.6:
 			_say("voice_lost" if _rng.randf() < 0.5 else "voice_frustrated")
 		_start_search("te pierde de vista")
+
+
+## About to walk into the camcorder of someone waiting for it (or in the
+## middle of their picture already, but far off): does it see through it?
+## Then it gets out of their sight and goes round (Mode.FLANK).
+func _maybe_feint(why: String, too_near := Tuning.FLANK_TOO_NEAR) -> bool:
+	if not wits.cunning or enraged or hunt_only or _feint_cool > 0.0 or (on_ceiling and not _over_door) or target == null or not target.alive or target.is_hidden():
+		return false
+	var shown := wits.in_line(target, global_position)
+	if shown and wits.distance_from(target) < too_near:
+		return false  # right on them: too late to turn back
+	if not shown:
+		var at := wits.entry(target, _path)
+		if at < 0 or at > 1:
+			return false  # not at the edge of their view yet
+	if not wits.awaits(target, _path):
+		return false
+	if _feints >= Tuning.FLANK_MAX or _rng.randf() > wits.wariness():
+		_feint_cool = Tuning.FLANK_COMMIT
+		_note(events, "%s la espera, pero va de frente" % target.display_name)
+		return false
+	var cell := wits.cover(target)
+	if cell.x < 0:
+		_feint_cool = 1.0
+		return false
+	_feints += 1
+	_flank_cell = cell
+	_flank_step = Flank.COVER
+	_flank_t = Tuning.FLANK_COVER_TIME
+	pose = Pose.STAND
+	_set_mode(Mode.FLANK, Tuning.FLANK_TIME, why)
+	return true
+
+
+## Getting round the one who waits for it. It hides, stands quite still
+## (now and then a giggle from there: let them watch that door), and comes
+## by a way they are not looking at. With no other way it waits for them to
+## lower the camcorder (the battery runs) or to waste the flash.
+func _flank_round(delta: float) -> void:
+	if target == null or not target.alive:
+		_set_mode(Mode.WANDER, 0.0, "pierde a quien rodeaba")
+		return
+	if target.is_hidden():
+		_start_search("se le esconde")
+		return
+	_flank_t -= delta
+	if _seen.has(target) and _flank_step != Flank.COVER:
+		var d := global_position.distance_to(target.global_position)
+		if not wits.aims_at(target, global_position):
+			if d < Tuning.FLANK_STRIKE:
+				_strike("te sale por donde no mirabas")
+				return
+		elif d < Tuning.FLANK_TOO_NEAR or _feints >= Tuning.FLANK_MAX:
+			_strike("la has visto venir: va de frente")
+			return
+		else:
+			# They turned to it in time: out of sight again.
+			var cell := wits.cover(target)
+			if cell.x < 0:
+				_strike("no tiene dónde esconderse")
+				return
+			_feints += 1
+			_flank_cell = cell
+			_flank_step = Flank.COVER
+			_flank_t = Tuning.FLANK_COVER_TIME
+			_repath = 0.0
+			return
+	match _flank_step:
+		Flank.COVER:
+			var at := level.center(_flank_cell)
+			_walk_to(at, _chase_pace() * 1.2 * delta, delta)
+			if _flat(at - global_position).length() < 0.15 or _flank_t <= 0.0:
+				_flank_step = Flank.HOLD
+				_flank_t = _rng.randf_range(Tuning.FLANK_HOLD_MIN, Tuning.FLANK_HOLD_MAX)
+				if _rng.randf() < Tuning.FLANK_DECOY:
+					_say("voice_giggle")
+		Flank.HOLD:
+			if _flank_t <= 0.0:
+				var way := _flank_way()
+				if not way.is_empty() and wits.exposed_steps == 0 and way.size() <= Tuning.FLANK_STEPS_MAX:
+					_flank_step = Flank.ROUND
+					_note(events, "da un rodeo de %d pasos" % way.size())
+				else:
+					_flank_step = Flank.WAIT
+					_flank_t = _rng.randf_range(Tuning.FLANK_WAIT_MIN, Tuning.FLANK_WAIT_MAX)
+					_note(events, "no hay otro camino: espera a que bajes la cámara")
+				_path.clear()
+				_repath = 0.0
+		Flank.ROUND:
+			_walk_to(_flank_goal(), maxf(Tuning.FLANK_MIN_SPEED, speed() * Tuning.FLANK_SPEED_MULT) * delta, delta)
+			if wits.exposed_steps > 0:
+				# They turned towards the way it was coming: think again.
+				_flank_step = Flank.HOLD
+				_flank_t = Tuning.FLANK_HOLD_MIN
+				_path.clear()
+			elif _flat(_flank_goal() - global_position).length() < 0.5:
+				_start_search("da el rodeo y ya no estás")
+		Flank.WAIT:
+			if not wits.awaits(target, _flank_way()):
+				_strike("has bajado la cámara")
+			elif _flank_t <= 0.0:
+				var eye := target.camera.global_position
+				if not camping() and _rng.randf() < 0.5 and _pick_corner(level.nearest_walkable(level.cell_of(_clue_pos)), [eye], eye, 3, 8):
+					_set_mode(Mode.LURK, _rng.randf_range(7.0, 11.0), "no entra: te espera ella a ti")
+				else:
+					_strike("se cansa de esperar")
+
+
+func _flank_goal() -> Vector3:
+	return level.center(level.nearest_walkable(level.cell_of(_clue_pos)))
+
+
+func _flank_way() -> Array[Vector3i]:
+	return wits.route(target, level.nearest_walkable(level.cell_of(global_position)), level.nearest_walkable(level.cell_of(_clue_pos)))
+
+
+## Out at them: always a scream first, and a moment before it moves (longer
+## the nearer it came out: time to turn round and flash it).
+func _strike(why: String) -> void:
+	_shout_in = 0.0
+	_feint_cool = Tuning.FLANK_COOLDOWN
+	_corner_cool = maxf(_corner_cool, Tuning.FLANK_COOLDOWN)
+	_start_chase(why)
+	_tell = clampf(remap(global_position.distance_to(target.global_position), 1.0, 4.0, Tuning.FLANK_TELL_NEAR, Tuning.FLANK_TELL), Tuning.FLANK_TELL, Tuning.FLANK_TELL_NEAR)
 
 
 ## Stared at this long while it follows (a statue), it charges.
@@ -1871,8 +2066,10 @@ func _plan_search(centre: Vector3i) -> Array[Dictionary]:
 	for s in level.hide_spots:
 		if s != _clue_spot and dist.has(s.access) and int(dist[s.access]) <= 5:
 			spots.append(s)
-	spots.sort_custom(func(a: HideSpot, b: HideSpot) -> bool: return int(dist[a.access]) < int(dist[b.access]))
-	for s in spots.slice(0, 4 if enraged else 2):
+	# Nearest first; the kind it has found people in before, before the rest.
+	var rank := func(s: HideSpot) -> int: return int(dist[s.access]) - 3 * mini(2, int(wits.hides.get(s.kind, 0)))
+	spots.sort_custom(func(a: HideSpot, b: HideSpot) -> bool: return int(rank.call(a)) < int(rank.call(b)))
+	for s in spots.slice(0, 4 if enraged else wits.hides_to_check()):
 		out.append({"cell": s.access, "spot": s})
 	var rooms_seen := {}
 	var cells: Array = dist.keys()
@@ -1949,6 +2146,7 @@ func _peek_into(spot: HideSpot, p: Player) -> void:
 	_drop_corpse()
 	target = p
 	_peek_spot = spot
+	wits.found_hiding(spot.kind)
 	_set_mode(Mode.PEEK, Tuning.PEEK_TIME, "se asoma al escondite de %s" % p.display_name)
 	on_ceiling = false
 	pose = Pose.PEEK
@@ -2023,6 +2221,8 @@ func _corner(delta: float) -> void:
 		if _trap_door(target) != _corner_door:
 			_start_chase("sale de la habitación")
 			return
+		if _maybe_feint("la esperas dentro con la cámara: no entra"):
+			return
 		var at := level.center(_corner_door)
 		_walk_to(at, _chase_pace() * delta, delta)
 		if _flat(at - global_position).length() < 0.3:
@@ -2036,7 +2236,7 @@ func _corner(delta: float) -> void:
 	_corner_t += delta
 	if _corner_t > Tuning.CORNER_PEEK:
 		pose = Pose.STRETCH
-	if _corner_t >= Tuning.CORNER_STARE:
+	if _corner_t >= wits.stare(Tuning.CORNER_STARE):
 		pose = Pose.STAND
 		_shout_in = 8.0
 		_scream()
@@ -2537,6 +2737,8 @@ func _try_catch(alive: Array[Player]) -> void:
 		return  # leaving: it lets them be
 	if on_ceiling:
 		return  # up there, out of reach (it drops first)
+	if _tell > 0.0:
+		return  # showing itself first
 	var space := get_world_3d().direct_space_state
 	for p in alive:
 		if p.is_hidden() or p.net_god:
@@ -2566,7 +2768,7 @@ func _walk_to(goal_pos: Vector3, dist: float, delta: float) -> void:
 		var stair := level.stair_end_near(global_position)
 		if stair.x >= 0:
 			here = stair  # on the flight: from the end it is nearer to
-		_path = level.path(here, goal)
+		_path = wits.route(target, here, goal) if mode == Mode.FLANK and _flank_step == Flank.ROUND else level.path(here, goal)
 		# Off the middle of its cell (it was peeking, or closing in on a
 		# point): back to the middle first, or it would cut the corner
 		# through the wall on its way to the next cell.
@@ -2815,7 +3017,7 @@ func _present(delta: float) -> void:
 
 	# Footsteps from how far it actually moved (so every machine hears them).
 	# Stalking someone, it treads softly.
-	var sneaking := mode in [Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.STALK, Mode.NECK, Mode.RETREAT] and not enraged
+	var sneaking := mode in [Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.STALK, Mode.NECK, Mode.RETREAT, Mode.FLANK] and not enraged
 	var step_len := _flat(global_position - _last_pos).length()
 	_stride += step_len
 	_gait_speed = lerpf(_gait_speed, step_len / maxf(delta, 0.001), minf(1.0, delta * 8.0))
@@ -3148,7 +3350,7 @@ func _coming_apart(delta: float) -> float:
 ## be (not lying in wait, not looking into a hiding place, not with a
 ## body), it comes apart and comes back from where it chooses.
 func _watch_stuck(delta: float) -> void:
-	if global_position.distance_to(_still_at) > 0.5 or mode in [Mode.LURK, Mode.AMBUSH, Mode.PEEK, Mode.CORPSE, Mode.NECK] \
+	if global_position.distance_to(_still_at) > 0.5 or mode in [Mode.LURK, Mode.AMBUSH, Mode.PEEK, Mode.CORPSE, Mode.NECK, Mode.FLANK] \
 			or (mode == Mode.RETREAT and _in_lair) or _found_out or _wander_pause > 0.0 or _pause > 0.0:
 		_still_at = global_position
 		_still_for = 0.0

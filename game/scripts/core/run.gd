@@ -858,6 +858,8 @@ func _judge_flash(id: int) -> void:
 		else:
 			entity.flashed(p)
 		_moment("flash", p)
+	elif not entity.is_piloted():
+		entity.flash_missed(p)
 	# Friends looking into it: dazzled for a moment (it is funny).
 	var dazzled := false
 	for q: Player in players.values():

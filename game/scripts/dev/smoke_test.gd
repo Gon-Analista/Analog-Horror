@@ -31,6 +31,13 @@ func run_smoke(main: Node) -> void:
 		print("SMOKE done, %d failed" % _fails)
 		get_tree().quit(1 if _fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--wits-only"):  # dev: getting round whoever waits for it
+		entity.wake()
+		entity.director.menace = -9999.0  # (it does not go away on its own: _check_retreat)
+		await _check_wits(run, player, entity)
+		print("SMOKE done, %d failed" % _fails)
+		get_tree().quit(1 if _fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--neck-only"):  # dev: just the neck
 		entity.wake()
 		entity.director.menace = -9999.0  # (it does not go away on its own: _check_retreat)
@@ -39,6 +46,7 @@ func run_smoke(main: Node) -> void:
 		get_tree().quit(1 if _fails > 0 else 0)
 		return
 	_check_generation()
+	entity.wits.cunning = false  # (it comes head on in the checks of its other ways; _check_wits)
 
 	# 0. Input reaches the player inside the 3D SubViewport.
 	var light_on := player.light_on
@@ -298,6 +306,7 @@ func run_smoke(main: Node) -> void:
 	await _check_windows(run, player)
 	await _check_corner(run, player, entity)
 	await _check_neck(run, player, entity)
+	await _check_wits(run, player, entity)
 	await _check_retreat(run, player, entity)
 	await _check_face(run, player, entity)
 	_check_false_notice(run)
@@ -1059,6 +1068,132 @@ func _check_corner(run: Run, player: Player, entity: Entity) -> void:
 	player.net_god = false
 	player.alive = was_alive
 	run.phase = was_phase
+
+
+## Waiting for it with the camcorder up, looking down the way it is coming
+## (it was seen, it knows how you stand): it stops before it shows, and
+## comes by a way you are not looking at; there it screams before it moves.
+## Then the rest of what it learns.
+func _check_wits(run: Run, player: Player, entity: Entity) -> void:
+	var level := run.level
+	entity.wits = EntityWits.new(entity)  # (a new night: nothing learned)
+	var wits := entity.wits
+	var was_phase := run.phase
+	var was_alive := player.alive
+	var was_processing := entity.is_physics_processing()
+	run.phase = Run.Phase.PLAYING
+	player.alive = true
+	player.net_god = true
+	player.leave_hide()
+	player.set_physics_process(false)
+	entity.set_physics_process(false)
+	entity.vanishing = false
+	entity.gone = false
+	entity.enraged = false
+	entity.hunt_only = false
+	entity.cry_pending = false
+	entity._grace = 0.0
+	entity._recover = 0.0
+	entity.state = Entity.State.STALKING
+	var held := player.inventory.get_slot("right")
+	player.has_camera = true
+	player.inventory.set_slot("right", "camcorder")
+	player.camcorder.battery = 100.0
+	player.camcorder.force_held = true
+	await _wait(Tuning.CAMCORDER_RAISE_TIME + 0.2)
+	var place := _wits_place(level, player, wits)
+	_check("wits: somewhere to wait for it with another way round", not place.is_empty(), "")
+	if not place.is_empty():
+		player.global_position = level.center(place[0])
+		player.set_view(place[2])
+		entity.resume()
+		entity.global_position = level.center(place[1])
+		entity.net_pos = entity.global_position
+		await _wait(0.1)
+		wits.saw(player)
+		entity._feints = 0
+		entity.target = player
+		entity._start_chase("prueba")
+		entity._learn(player, true, false)
+		entity._corner_cool = 60.0
+		entity.set_physics_process(true)
+		var shown := false       # did it come into the picture before it struck?
+		var struck := false
+		var moved_early := 0.0   # how far it ran before its scream was out
+		var turned := false
+		var t := 0.0
+		var struck_at := Vector3.ZERO
+		while t < 40.0 and not struck:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			if not turned:
+				entity._feint_cool = 0.0  # (rolls until it sees through you: it is a matter of chance)
+			turned = turned or entity.mode == Entity.Mode.FLANK
+			shown = shown or (entity.mode != Entity.Mode.CHASE and entity.flash_hits(player))
+			struck = turned and entity.mode == Entity.Mode.CHASE
+		var side := entity._flat(entity.global_position - player.global_position).normalized().dot(-player.global_transform.basis.z)
+		struck_at = entity.global_position
+		await _wait(Tuning.FLANK_TELL * 0.7)
+		moved_early = entity.global_position.distance_to(struck_at)
+		_check("wits: waited for with the camcorder up, it stops short of your view, comes another way and screams before it runs",
+				turned and struck and not shown and moved_early < 0.05 and side < Tuning.WARY_CONE,
+				"turned=%s struck=%s shown=%s moved=%.2f side=%.2f t=%.1f events=%s" % [turned, struck, shown, moved_early, side, t, entity.events.slice(0, 5)])
+	entity.set_physics_process(false)
+	# What it learns.
+	var before := wits.wariness()
+	wits.burned(Entity.Mode.LURK)
+	var learns := wits.wariness() > before and wits.trust(Entity.Mode.LURK) < 1.0 and wits.trust(Entity.Mode.STALK) == 1.0
+	for i in 20:
+		wits.burned(Entity.Mode.LURK)
+	_check("wits: each flash makes it warier, never certain; its stares get shorter, never too short",
+			learns and wits.wariness() < 0.95 and wits.stare(2.0) >= 1.0, "%.2f %.2f" % [before, wits.wariness()])
+	wits.saw(player)
+	var ahead := player.camera.global_position - player.global_transform.basis.z * 3.0
+	var aimed := wits.aims_at(player, ahead)
+	var behind := wits.aims_at(player, player.camera.global_position + player.global_transform.basis.z * 3.0)
+	wits.flash_spent(player)
+	_check("wits: with your flash spent, or your back to it, you are not waiting for it", aimed and not behind and not wits.aims_at(player, ahead),
+			"aimed=%s behind=%s" % [aimed, behind])
+	wits.found_hiding(HideSpot.Kind.BED)
+	_check("wits: finding people in hiding places, it looks into more of them", wits.hides_to_check() > 2, "")
+	entity.wits = EntityWits.new(entity)
+	entity.wits.cunning = false
+	player.camcorder.force_held = false
+	player.inventory.set_slot("right", held)
+	player.net_god = false
+	player.alive = was_alive
+	player.set_physics_process(true)
+	run.phase = was_phase
+	entity.resume()
+	entity.set_physics_process(was_processing)
+
+
+## [where to stand, where it starts, which way to look]: the way from it to
+## you comes into your view, and there is another one that does not.
+func _wits_place(level: Level, player: Player, wits: EntityWits) -> Array:
+	var cells: Array = level.layout.distances(level.nearest_walkable(level.cell_of(level.center(level.spots_of("P")[0])))).keys()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 400:
+		var me: Vector3i = cells[rng.randi() % cells.size()]
+		var its: Vector3i = cells[rng.randi() % cells.size()]
+		if me.y != 0 or its.y != 0:
+			continue
+		var path := level.path(its, me)
+		if path.size() < 7 or path.size() > 16:
+			continue
+		player.global_position = level.center(me)
+		wits.saw(player)
+		var at := wits.entry(player, path)
+		if at < 2 or level.center(path[at]).distance_to(level.center(me)) < 2.5 or wits.in_line(player, level.center(its)):
+			continue
+		var to := level.center(path[at]) - level.center(me)
+		player.set_view(atan2(-to.x, -to.z))
+		wits.saw(player)
+		var round_way := wits.route(player, its, me)
+		if wits.aims_at(player, level.center(path[at])) and wits.exposed_steps == 0 and round_way.size() <= 24:
+			return [me, its, atan2(-to.x, -to.z)]
+	return []
 
 
 ## Many places it can find you from with its head, worked out at once:

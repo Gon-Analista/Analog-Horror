@@ -349,6 +349,7 @@ func _process(delta: float) -> void:
 	voice_level = maxf(0.0, voice_level - delta * 4.0)
 	avatar.set_voice(voice_level)
 	avatar.set_fear(1.0 if avatar.dying or not alive else clampf(disturbance * 2.0, 0.0, 1.0))
+	avatar.self_eye = head.position.y
 	if not avatar.dying:
 		avatar.animate(delta, speed, _pitch, camcorder.raise, camcorder.filming, crouch_amount)
 	if viewmodel:

@@ -60,13 +60,19 @@ func _process(_delta: float) -> void:
 	# The moment before it strikes, the tape clears: you see its face.
 	calm *= lerpf(1.0, Tuning.FACE_STATIC, _entity.face_clear) if not hit else 1.0
 	_mat.set_shader_parameter("vhs", vhs)
+	# Taken: the interference comes in jolts and lets its face be seen; at
+	# full the whole time it hid the very thing you were meant to see.
+	var jolt := EntityAnim.grab_static(_run.scare_t, Tuning.SCREAMER_TIME)
+	if hit:
+		near = 0.0
+		ruined = 0.0
 	# Its head on the end of its neck has just found you: the picture breaks
 	# up (to the naked eye too: you feel it looking).
 	var glare := _entity.neck_glare if not spectating else 0.0
 	_mat.set_shader_parameter("static_amount", maxf(maxf(near if cam.filming or spectating else 0.0, ruined * 0.12), glare * 0.45) * calm)
-	_mat.set_shader_parameter("hit", (1.0 if hit else maxf(maxf(_run.rage_flash * 0.8, ruined * 0.22), glare * 0.5)) * calm)
+	_mat.set_shader_parameter("hit", (jolt if hit else maxf(maxf(_run.rage_flash * 0.8, ruined * 0.22), glare * 0.5)) * calm)
 	_mat.set_shader_parameter("dead", 1.0 if not spectating and cam.battery <= 0.0 and not hit else 0.0)
-	_mat.set_shader_parameter("signal_loss", _signal_loss(p) * calm)
+	_mat.set_shader_parameter("signal_loss", (jolt * 0.5 if hit else _signal_loss(p)) * calm)
 
 
 ## The Presentadora is footage: near her the whole picture loses its

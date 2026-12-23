@@ -35,6 +35,7 @@ const NODES := {
 	Entity.Mode.CORNER: Vector2(0, 104),
 	Entity.Mode.NECK: Vector2(104, 104),
 	Entity.Mode.RETREAT: Vector2(104, 0),
+	Entity.Mode.FLANK: Vector2(0, 0),
 }
 const CATCH := Vector2(52, 102)
 ## The transitions it can make (Entity._decide and the modes).
@@ -54,19 +55,22 @@ const EDGES := [
 	[Entity.Mode.CHASE, Entity.Mode.CORNER], [Entity.Mode.CORNER, Entity.Mode.CHASE], [Entity.Mode.CORNER, Entity.Mode.FLEE],
 	[Entity.Mode.WANDER, Entity.Mode.NECK], [Entity.Mode.SEARCH, Entity.Mode.NECK], [Entity.Mode.INVESTIGATE, Entity.Mode.NECK],
 	[Entity.Mode.NECK, Entity.Mode.CHASE], [Entity.Mode.NECK, Entity.Mode.WANDER], [Entity.Mode.NECK, Entity.Mode.FLEE],
+	[Entity.Mode.CHASE, Entity.Mode.FLANK], [Entity.Mode.LURK, Entity.Mode.FLANK], [Entity.Mode.CORNER, Entity.Mode.FLANK],
+	[Entity.Mode.FLANK, Entity.Mode.CHASE], [Entity.Mode.FLANK, Entity.Mode.LURK], [Entity.Mode.FLANK, Entity.Mode.SEARCH],
 	[Entity.Mode.WANDER, Entity.Mode.RETREAT], [Entity.Mode.RETREAT, Entity.Mode.WANDER],
 ]
 const NAMES := {
 	Entity.Mode.WANDER: "MERODEA", Entity.Mode.INVESTIGATE: "INVESTIGA", Entity.Mode.SEARCH: "BUSCA",  # i18n
 	Entity.Mode.CHASE: "PERSIGUE", Entity.Mode.FOLLOW: "SIGUE", Entity.Mode.LURK: "ACECHA",  # i18n
 	Entity.Mode.AMBUSH: "EMBOSCADA", Entity.Mode.CORPSE: "CADÁVER", Entity.Mode.FLEE: "HUYE", Entity.Mode.STALK: "SIGILO",  # i18n
-	Entity.Mode.PEEK: "SE ASOMA", Entity.Mode.CORNER: "ENCERRADO", Entity.Mode.NECK: "CUELLO", Entity.Mode.RETREAT: "SE RETIRA",  # i18n
+	Entity.Mode.PEEK: "SE ASOMA", Entity.Mode.CORNER: "ENCERRADO", Entity.Mode.NECK: "CUELLO", Entity.Mode.RETREAT: "SE RETIRA", Entity.Mode.FLANK: "RODEA",  # i18n
 }
 ## Every sound it makes, to listen to one by one.
 const SOUNDS := ["chase_scream", "chase_scream2", "chase_scream3", "voice_hunger", "voice_hunger2", "voice_agony", "voice_agony2", "flash_fire", "voice_line", "voice_line2", "voice_where", "voice_where2", "voice_where3",
 		"voice_cry", "voice_cry2", "voice_moan", "voice_moan2", "voice_frustrated", "voice_frustrated2",
 		"voice_giggle2", "voice_hum2", "laugh2", "voice_reverse", "voice_count", "voice_ready", "voice_lost",
 		"voice_found", "voice_hum", "voice_giggle", "laugh", "rage", "entity_step", "jingle", "drone",
+		"visita_bones", "visita_nails", "visita_throat", "visita_teeth", "visita_murmur", "visita_sniff", "visita_pant", "visita_burn",
 		"filmed_sting", "break_free", "caught", "death_scream", "intrusion_buzz", "body_thud"]
 
 var _entity: Entity

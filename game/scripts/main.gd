@@ -117,6 +117,9 @@ func _ready() -> void:
 		$UILayer.add_child(night)
 		$UILayer.move_child(night, 0)  # (under the viewfinder and the HUD)
 		night.setup(run, entity as Presenter)
+	var sounds := HouseSounds.new()
+	sounds.setup(level, run)
+	world.add_child(sounds)
 	var ambience := AudioStreamPlayer.new()
 	ambience.stream = Sfx.get_stream("station_ambience" if station else "house_ambience", true)
 	ambience.volume_db = -18.0 if station else -20.0  # the air of the place: there, but under everything
@@ -129,7 +132,7 @@ func _ready() -> void:
 
 	run.tapes_needed = Net.tape_count
 	var shots := args.find("--shots")
-	if station and (args.has("--smoke") or shots >= 0):
+	if station and (args.has("--smoke") or shots >= 0) and not args.has("--scare-only"):
 		run.start(run_seed, true)
 		var st := StationTest.new()
 		add_child(st)

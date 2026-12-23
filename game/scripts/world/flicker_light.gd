@@ -18,6 +18,8 @@ var base_energy := 1.0
 var spot: SpotLight3D
 ## A fluorescent tube (kitchen, bathroom): it stutters instead of dipping.
 var fluorescent := false
+## How lit it is right now: 1 steady, 0 out (HouseSounds hums along).
+var glow := 0.0
 var _stutter := 0.0
 var _t := 0.0
 var _dip := 0.0
@@ -59,6 +61,11 @@ func brushed() -> void:
 	_stutter = 1.2
 
 
+## How far from hanging straight (radians).
+func swing() -> float:
+	return _swing.length()
+
+
 func _swing_step(delta: float) -> void:
 	# Something going by underneath brushes it, harder the closer it is.
 	if disturbance > 0.05 and _rng.randf() < delta * 3.0:
@@ -93,6 +100,7 @@ func _process(delta: float) -> void:
 			e *= _rng.randf_range(0.0, 0.35)
 		if disturbance > 0.85:
 			e = 0.0
+	glow = e / maxf(ENERGY * base_energy, 0.001)
 	light_energy = e * 0.7  # the room's soft fill...
 	if spot:
 		spot.light_energy = e * 1.9  # ...and the pool under the lamp

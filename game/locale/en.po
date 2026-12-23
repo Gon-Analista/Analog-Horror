@@ -336,6 +336,9 @@ msgid "CUELLO"
 msgstr "NECK"
 
 #: scripts/ui/entity_monitor.gd:63
+msgid "RODEA"
+msgstr "FLANKS"
+
 msgid "SE RETIRA"
 msgstr "RETREATS"
 

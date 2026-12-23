@@ -87,11 +87,11 @@ const COMEBACK_GONE_MAX := 16.0
 const COMEBACK_CROWD_MULT := 0.7  # ...(this much sooner with 4 of you)
 const COMEBACK_NEAR := 6.0        # coming back it waits no nearer than this to anyone
 const GALLOP_SPEED_MULT := 1.35  # (on all fours: only fleeing the flash now)
-const CHASE_MIN_SPEED := 3.0      # ...but never slower than this (a little faster than you walk; 2.8 until 2026-12-11)
+const CHASE_MIN_SPEED := 3.25     # ...but never slower than this (a little faster than you walk; 3.0 until 2026-12-23)
 const CHASE_SPEED_MULT := 1.9    # chasing you it runs, upright (faster than filming, slower than sprinting; 1.75 until 2026-12-11)
 
 # Entity
-const ENTITY_SPEED := 1.25
+const ENTITY_SPEED := 1.35         # (1.25 until 2026-12-23)
 const ENTITY_SPEED_PER_TAPE := 0.3
 const ENTITY_UNSEEN_MULT := 1.6  # nobody even looks its way
 const ENTITY_WAKE_TIME := 120.0  # the alert cuts in by itself after this
@@ -153,6 +153,43 @@ const TRACE_MAX := 15.0
 const HIDE_MIN_DIST := 3.5       # it never sets up to wait closer than this to anyone
 const CEILING_WALK_CHANCE := 0.3 # each stretch it roams, the chance it does it on the ceiling     # lying in wait this long with nobody coming: it moves closer
 const FOUND_OUT_STARE := 2.0     # caught on camera lying in wait: it stares this long, then shrieks...
+const SCREAMER_TIME := 1.9       # taken: its face at your lens this long (as long as its sound, caught.wav)
+const FOUND_OUT_DUCK := 0.6      # ...or, if it has learned, this long, and back out of sight
+# Its wits (EntityWits, Mode.FLANK, user 2026-12-23): it learns that you
+# wait for it with the camcorder up, stops short of your view and comes
+# another way. It must stay fair: never certain, never for ever, and always
+# a scream and a moment before it runs at you.
+const WARY_BASE := 0.35          # the chance it sees through you waiting for it, before any flash...
+const WARY_PER_BURN := 0.2       # ...this much more for each flash that burned it...
+const WARY_MAX := 0.85           # ...up to this (it always might come head on)
+const WARY_CONE := 0.62          # cos of half the width it takes your camcorder to cover (~52 degrees)
+const WARY_MEMORY := 10.0        # it trusts how it last saw you standing this long
+const WARY_DISTRUST := 0.5       # each flash while hunting in one way: it hunts that way this much less
+const WARY_STARE_CUT := 0.3      # each flash: it stares at you (found out, at your door) this much less...
+const WARY_STARE_MIN := 1.1      # ...down to this
+const HEAR_CAMCORDER := 8        # steps at which it hears a camcorder running
+const HEAR_FLASH := 14           # ...and a flash going off
+const FLANK_TOO_NEAR := 4.5      # in your picture this close, it comes anyway
+const FLANK_FOUND_NEAR := 2.5    # ...(found behind its corner, it is out of it in a step: this close)
+const FLANK_MAX := 2             # turns away from you this often in one hunt, then it comes
+const FLANK_COMMIT := 8.0        # it decided to come: it does not think again for this long
+const FLANK_COOLDOWN := 10.0     # ...nor after going round you
+const FLANK_COVER_STEPS := 6     # it hides within this many steps...
+const FLANK_COVER_KEEP := 1.6    # ...no nearer to you than this...
+const FLANK_COVER_TIME := 2.5    # ...taking this long at most
+const FLANK_HOLD_MIN := 0.6      # still there this long...
+const FLANK_HOLD_MAX := 1.4
+const FLANK_DECOY := 0.5         # ...sometimes with a giggle (you know it is up to something)
+const FLANK_SPEED_MULT := 1.5    # round you at this pace, its steps low but there to be heard...
+const FLANK_MIN_SPEED := 2.6
+const FLANK_STEPS_MAX := 34      # ...by a way no longer than this
+const FLANK_SEEN_COST := 40      # (what a step in your picture costs it: how far round it will go instead)
+const FLANK_STRIKE := 5.0        # this close with you looking elsewhere, it comes out...
+const FLANK_TELL := 0.6          # ...screaming on the spot this long before it runs...
+const FLANK_TELL_NEAR := 1.4     # ...up to this long if it came out right by you
+const FLANK_WAIT_MIN := 5.0      # no other way: it waits for you to lower the camcorder this long
+const FLANK_WAIT_MAX := 8.0
+const FLANK_TIME := 30.0         # all of it, at most
 const FACE_TIME := 0.6            # on camera, just before it strikes, the picture clears and its face is seen, this long...
 const FACE_REACH := 7.0          # ...from no further than this...
 const FACE_BEND := 2.6           # ...(nearer than this it bends down, its face level with yours)...

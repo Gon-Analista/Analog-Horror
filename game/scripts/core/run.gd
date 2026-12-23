@@ -58,6 +58,8 @@ signal paused_changed(on: bool)
 signal flash
 ## The local player has just been taken: the screamer (viewfinder cuts).
 signal scared
+## Local: how long ago the screamer started (seconds).
+var scare_t := INF
 ## The night's best moments, played back at the end (see Replay).
 var replay: Replay
 var _moment_seq := 0
@@ -147,8 +149,8 @@ func _process(delta: float) -> void:
 	dazzle = maxf(0.0, dazzle - delta / Tuning.FLASH_BLIND_TIME)
 	if phase != Phase.PLAYING:
 		return
-	if not local_player.input_enabled and Net.is_solo() and pilot == null:
-		return  # (alone, reading the intro: the night waits)
+	if not local_player.input_enabled and local_player.alive and Net.is_solo() and pilot == null:
+		return  # (alone, reading the intro: the night waits; taken, it goes on: Replay tapes it)
 	time += delta
 	if multiplayer.is_server():
 		_host_tick(delta)
@@ -651,7 +653,7 @@ func _on_caught(p: Player) -> void:
 	_player_caught.rpc(p.peer_id)
 	# The last one: straight from its face to "no signal" (no glimpse of
 	# the house in between).
-	await get_tree().create_timer(1.6 if alive_players().is_empty() else 2.5).timeout
+	await get_tree().create_timer(Tuning.SCREAMER_TIME if alive_players().is_empty() else 2.5).timeout
 	if phase == Phase.PLAYING and not _check_all_caught():
 		entity.resume()
 
@@ -763,6 +765,7 @@ func _player_caught(id: int) -> void:
 	if p == null or not p.alive:
 		return
 	p.alive = false
+	entity.took(id)
 	replay.note_death(id, entity.global_position)
 	# Found in a hiding place: the others see the body dragged out of it.
 	var spot := level.get_node_or_null(p.net_hide) as HideSpot if p.net_hide != "" else null
@@ -781,7 +784,7 @@ func _player_caught(id: int) -> void:
 		p.camcorder.reveal = true
 		Sfx.play(self, "caught", -6.0)
 		_screamer(p)
-		await get_tree().create_timer(1.6).timeout
+		await get_tree().create_timer(Tuning.SCREAMER_TIME).timeout
 		if alive_players().is_empty():
 			return  # the end screen comes now; its face stays until then
 		p.camcorder.reveal = false
@@ -970,20 +973,25 @@ func _set_paused(on: bool) -> void:
 	paused_changed.emit(on)
 
 
-## Taken: its face slams into the lens, the picture shakes and punches in,
-## the frames cut between its face and its face closer, red and black,
-## the tape tearing; then the signal dies.
+## Taken: its face right at the lens, still for a moment; then it slams into
+## it screaming (EntityAnim's beats), the picture shaking and punching in;
+## then the signal dies.
 func _screamer(p: Player) -> void:
+	scare_t = 0.0
 	scared.emit()
-	entity.screamer(1.5)
-	p.camcorder.fov_kick = 22.0
-	var t := 0.0
-	while t < 1.5 and is_instance_valid(p):
-		var k := 1.0 - t / 1.5
-		p.camera.h_offset = randf_range(-1.0, 1.0) * 0.07 * k
-		p.camera.v_offset = randf_range(-1.0, 1.0) * 0.05 * k
+	entity.screamer(Tuning.SCREAMER_TIME)
+	var slammed := false
+	while scare_t < Tuning.SCREAMER_TIME and is_instance_valid(p):
+		if not slammed and scare_t >= EntityAnim.GRAB_SLAM:
+			slammed = true
+			p.camcorder.fov_kick = 16.0
+		var shake := 1.0 - smoothstep(0.0, 0.25, scare_t)
+		if slammed:
+			shake = maxf(shake, 0.75 * (1.0 - smoothstep(EntityAnim.GRAB_SLAM, Tuning.SCREAMER_TIME + 0.6, scare_t)))
+		p.camera.h_offset = randf_range(-1.0, 1.0) * 0.012 * shake
+		p.camera.v_offset = randf_range(-1.0, 1.0) * 0.009 * shake
 		await get_tree().process_frame
-		t += get_process_delta_time()
+		scare_t += get_process_delta_time()
 	if is_instance_valid(p):
 		p.camera.h_offset = 0.0
 		p.camera.v_offset = 0.0

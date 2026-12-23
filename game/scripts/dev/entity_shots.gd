@@ -6,6 +6,9 @@ extends Node3D
 
 const STEP := 1.0 / 30.0
 const LIT := Color(0.45, 0.43, 0.41)  # (the Visita's tint at a few metres)
+const REEL := [["stand", Entity.Pose.STAND, 2.0, 0.0], ["walk", Entity.Pose.WALK, 2.4, 1.2], ["creep", EntityAnim.Clip.CREEP, 2.0, 1.5],
+		["crouch", Entity.Pose.CROUCH, 1.4, 0.0], ["reach", Entity.Pose.REACH, 1.8, 0.0], ["tilt", Entity.Pose.TILT, 1.8, 0.0], ["stretch", Entity.Pose.STRETCH, 1.8, 0.0],
+		["run", Entity.Pose.RUN, 2.0, 4.0], ["stagger", EntityAnim.Clip.STAGGER, 1.6, 0.0], ["crawl", Entity.Pose.CRAWL, 1.6, 0.9], ["gallop", Entity.Pose.GALLOP, 1.4, 4.5]]
 
 var _camera := Camera3D.new()
 var _holder := Node3D.new()
@@ -72,12 +75,20 @@ func _visita(reel: bool) -> void:
 	_holder.add_child(model)
 	model.set_process(false)
 	if reel:
-		_frame(Vector3(1.6, 1.4, -4.6), Vector3(0, 1.15, 0), 42.0)
-		for i in 130:
-			var t := i / 20.0
-			var pose: int = [Entity.Pose.WALK, Entity.Pose.TILT, Entity.Pose.CROUCH, Entity.Pose.RUN, Entity.Pose.LUNGE][mini(4, int(t / 1.3))]
-			model.drive(0.05, pose, t * 1.6, -0.5 if pose == Entity.Pose.WALK else -0.2, _camera.position, false, LIT, 1.0, pose == Entity.Pose.RUN, pose != Entity.Pose.WALK)
-			await _save("visita_reel_%03d" % i)
+		# [clip, seconds, how fast it moves, on the ceiling]: one after the other, so
+		# how it goes from each to the next is seen too.
+		_frame(Vector3(3.4, 1.25, -3.6), Vector3(0, 1.1, 0), 40.0)
+		var n := 0
+		var walked := 0.0
+		for part: Array in REEL:
+			if _only != "" and _only != part[0]:
+				continue
+			for i in int(part[2] * 20.0):
+				walked += float(part[3]) * 0.05
+				var moving: bool = part[3] > 0.0
+				model.drive(0.05, part[1], walked, 0.0 if moving else -0.7, Vector3.INF if moving else _camera.position, false, LIT, 1.0, part[1] == Entity.Pose.RUN, not moving)
+				await _save("visita_reel_%03d_%s" % [n, part[0]])
+				n += 1
 		model.queue_free()
 		return
 	for pose: String in Entity.Pose.keys() + ["CEILING", "BACK"]:
@@ -98,7 +109,7 @@ func _visita(reel: bool) -> void:
 		for i in 30:
 			model.drive(STEP, Entity.Pose.STAND, 0.0, 0.0, Vector3.INF, false, LIT, 1.0, false)
 		model._head.global_rotation = Vector3(0, -0.2, 0)
-		model._set_face(face, 0)
+		model._set_face(face)
 		if model.get("_rig"):
 			model.get("_rig").sync()
 		var at := model._head.global_position + Vector3(0, 0.1, 0)

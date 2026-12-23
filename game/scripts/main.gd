@@ -129,7 +129,7 @@ func _ready() -> void:
 
 	run.tapes_needed = Net.tape_count
 	var shots := args.find("--shots")
-	if station and (args.has("--smoke") or shots >= 0):
+	if station and (args.has("--smoke") or shots >= 0) and not args.has("--scare-only"):
 		run.start(run_seed, true)
 		var st := StationTest.new()
 		add_child(st)

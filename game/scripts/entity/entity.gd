@@ -314,6 +314,11 @@ var _shown_state := State.DORMANT
 var _sting_cooldown := 0.0
 var _was_on_cam := false
 var _scare := 0.0
+var _scare_time := 0.0
+## Every machine: whom it took last and how long ago (the best moments show
+## the screamer again from their eyes: Replay).
+var taken_id := 0
+var taken_t := INF
 var _burn := 0.0
 var _turn := 0.0
 var _song_on := true
@@ -479,6 +484,13 @@ func lunge_at(p: Player) -> void:
 ## Local (the one taken): its face cutting in and out of the lens.
 func screamer(seconds: float) -> void:
 	_scare = seconds
+	_scare_time = seconds
+
+
+## Every machine (Run._player_caught): it has just taken this one.
+func took(id: int) -> void:
+	taken_id = id
+	taken_t = 0.0
 
 
 ## Host: after taking someone, it goes on with the rest (it does not know
@@ -2775,6 +2787,7 @@ func _under_boards() -> bool:
 # --- local presentation ------------------------------------------------------
 
 func _present(delta: float) -> void:
+	taken_t += delta
 	# Leaning into where you hide: you see its face, camcorder or not (it
 	# has opened the doors, it is right there).
 	if viewer:
@@ -2902,6 +2915,7 @@ func _present(delta: float) -> void:
 	if is_3d():
 		_present_model(shown_pose, running, shown, delta)
 	var here := state != State.DORMANT and not gone
+	_soot.visible = _scare <= 0.0  # (not between its face and the lens)
 	_soot.part(face_clear)
 	_soot.drive(delta, global_position, here and not piloted_here, here and not vanishing, state == State.FROZEN,
 			shown_pose in [Pose.CRAWL, Pose.GALLOP], on_ceiling, enraged, sneaking, _model if is_3d() else null)
@@ -2924,6 +2938,9 @@ func _present(delta: float) -> void:
 	# jolting, on the taken player's screen.
 	if _scare > 0.0:
 		_scare -= delta
+		if is_3d():
+			return  # (_hold_to_lens)
+		_sprite.modulate = Color(0.9, 0.85, 0.8)  # (seen: it was too dark to be)
 		var cut := int(_scare * 14.0) % 2 == 0
 		_sprite.frame = int(Pose.LUNGE) * sheet_columns() + (int(_scare * 20.0) % sheet_columns())
 		_sprite.scale = Vector3.ONE * (1.55 if cut else 1.0)
@@ -3017,7 +3034,13 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 	# (Its face at you at once when it peeks in or lunges: no turning round.)
 	var snap := mode == Mode.PEEK or state == State.FEEDING or _scare > 0.0
 	_model_yaw = want if snap else lerp_angle(_model_yaw, want, minf(1.0, delta * (14.0 if running else 6.0)))
-	var pose_now: int = Pose.LUNGE if _scare > 0.0 else shown_pose
+	var pose_now: int = shown_pose
+	if _scare > 0.0:
+		pose_now = EntityAnim.Clip.GRAB
+	elif vanishing or state == State.FROZEN:
+		pose_now = EntityAnim.Clip.STAGGER
+	elif shown_pose == Pose.WALK and mode in [Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.STALK, Mode.RETREAT] and not enraged:
+		pose_now = EntityAnim.Clip.CREEP
 	# The moment before it strikes, up close: bent down at you (its head
 	# would be over the top of the picture).
 	var bent := face_clear > 0.0 and mode in [Mode.CHASE, Mode.STALK] and state == State.STALKING and viewer != null \
@@ -3025,15 +3048,19 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 	if bent:
 		pose_now = Pose.LUNGE
 	var size := PEEK_LOW_SCALE if mode == Mode.PEEK and peek_low else (1.12 if enraged else 1.0)
-	if _scare > 0.0:
-		size *= 1.35 if int(_scare * 14.0) % 2 == 0 else 1.0  # (the screamer's cuts)
 	if _glitch > 0.0:
 		size *= 1.0 + _rng.randf_range(-0.15, 0.25)
 	var talking := voice.playing
 	_model.grin = grinning
 	_model.face_light = face_clear
-	model_args = [pose_now, _stride, _model_yaw, on_ceiling, _sprite.modulate, size, running, aware, talking]
+	model_args = [pose_now, _stride, _model_yaw, on_ceiling, _sprite.modulate, size, running, aware, talking, taken_t, taken_id]
 	_model.drive(delta, pose_now, _stride, _model_yaw, eye, on_ceiling, _sprite.modulate, size, running, aware, talking)
+	if _scare > 0.0 and viewer:
+		# It has you: its face at your lens, on this screen only.
+		_model.visible = true
+		_model.hold_to_lens(viewer.camera.global_transform, _scare_time - _scare, _rng.randf() if Settings.flash_scale() >= 1.0 else 0.0)
+		return
+	_model.let_go_of_lens()
 	_present_neck(delta, size, shown)
 	# Burned by the flash: the puppet comes apart the same way.
 	var apart := _coming_apart(0.0)

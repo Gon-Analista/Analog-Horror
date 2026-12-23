@@ -41,6 +41,7 @@ var _rng := RandomNumberGenerator.new()
 var _tilt := Vector3.ZERO
 var _tilt_in := 1.0
 var pose := Pose.IDLE
+var _lens_light: OmniLight3D
 var speed := 0.0
 
 
@@ -196,6 +197,30 @@ func _animate(delta: float) -> void:
 	hips.position.y = lerpf(hips.position.y, 1.0 - drop, k)
 	_hang_hair(clampf(delta * 6.0, 0.0, 1.0))
 	_rig.sync()
+
+
+## The screamer (EntityAnim's beats, like the Visita's): her painted face at
+## the lens of `cam`, `t` seconds in. It does not change: it only comes.
+func hold_to_lens(cam: Transform3D, t: float, flicker: float) -> void:
+	var at := EntityAnim.grab_face(t)
+	var size := EntityModel.LENS_SCALE
+	var far := float(at[0]) * 0.7  # (her face is smaller than the mask)
+	var facing := cam.basis.orthonormalized() * Basis(Vector3.UP, PI)
+	global_transform = Transform3D(facing.scaled(Vector3.ONE * size), cam.origin)
+	var head: Node3D = _joints["head"]
+	head.global_basis = (facing * Basis.from_euler(Vector3(at[3], at[4], at[5]))).scaled(Vector3.ONE * size)
+	global_position += cam * (Vector3(at[1], at[2], -far) * size) - head.global_transform * Vector3(0, 0.12, -0.1)
+	_hang_hair(1.0)
+	_rig.sync()
+	if _lens_light == null:
+		_lens_light = EntityAnim.lens_light(self, 1)
+	EntityAnim.aim_lens_light(_lens_light, cam, far * 0.2, flicker)
+
+
+func let_go_of_lens() -> void:
+	if _lens_light and _lens_light.visible:
+		_lens_light.visible = false
+		transform = Transform3D.IDENTITY
 
 
 ## Her hair falls towards the floor however she holds her head, a little

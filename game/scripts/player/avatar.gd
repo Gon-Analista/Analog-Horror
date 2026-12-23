@@ -15,8 +15,11 @@ extends Node3D
 
 ## Your own body's layer (left out of your camera).
 const SELF_LAYER := 16  # visual layer 5
-## The local body sits this far behind the eye (metres).
-const SELF_BACK := 0.0
+## The neck of the local body from the eye (metres): behind it, more so
+## looking down (the head goes forward), and never closer than this under it.
+const SELF_BACK := 0.14
+const SELF_BACK_DOWN := 0.21
+const SELF_UNDER := 0.15
 const HAND_GRIP := 0.085  # from the wrist to what the hand holds
 
 ## How each one moves. stride: leg swing; pace: steps per metre; sway: hips
@@ -31,8 +34,9 @@ const GAIT := [
 var tint := Color(0.85, 0.45, 0.15)
 ## Hidden while someone watches through this player's eyes (spectating).
 var hidden_for_view := false
-## The local player's own body (set_self_view).
+## The local player's own body (set_self_view), and the height of its eye.
 var _self := false
+var self_eye := 1.45
 ## Hidden under a bed or a table: lying face down, the head at the opening.
 var lying := false
 ## ...its feet this far back from the body's position (into the furniture).
@@ -303,11 +307,10 @@ func set_self_view() -> void:
 	arms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The rest down to the knees too (the eye sits right over it: from up
 	# here it would only be a big shape over your feet), but its shadow stays.
-	for part: String in ["Body", "Patch"]:
+	for part: String in ["Patch"]:
 		(_meshes[part] as MeshInstance3D).layers = SELF_LAYER
 	if _who == 3:
 		_loose.layers = SELF_LAYER
-	position.z = SELF_BACK
 	_self = true
 
 
@@ -316,16 +319,14 @@ func set_self_view() -> void:
 ## crouch: 0 standing .. 1 crouched (knees bent, hips low, leaning in).
 func animate(delta: float, speed: float, pitch: float, raise: float, filming: bool, crouch := 0.0) -> void:
 	_t += delta
-	if _self:
-		position.z = SELF_BACK  # right under the eye, where it belongs
-	elif lying:
+	if lying and not _self:
 		# Flat on the floor, face down, the head towards the opening (the
 		# body goes back into the furniture), arms in front.
 		rotation.x = -PI / 2
 		position = Vector3(0.0, 0.13, lie_back)
 		speed = 0.0
 		crouch = 0.0
-	elif rotation.x != 0.0 and not dying:
+	elif rotation.x != 0.0 and not dying and not _self:
 		rotation.x = 0.0
 		position = Vector3.ZERO
 	var gait: Dictionary = GAIT[_who]
@@ -371,7 +372,17 @@ func animate(delta: float, speed: float, pitch: float, raise: float, filming: bo
 		_reach(_arm_r, _fore_r, _hand_r, _head.position + Vector3(0.12, 0.1, -0.07), Vector3(1.0, 0.2, 0.0))
 		_hold(_cam, _arm_r, _fore_r, _hand_r, Basis(Vector3.RIGHT, PI / 2), Vector3(-0.07, 0.0, 0.0))
 		_hold(_light, _arm_l, _fore_l, _hand_l, Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO)
+	if _self:
+		_under_the_eye(pitch)
 	_pose_skeleton()
+
+
+## Your own body hangs from your eye: wherever the pose leaves the neck, it
+## goes behind and under it, so you look down your chest and never into it.
+func _under_the_eye(pitch: float) -> void:
+	var neck := _hips.transform * (_chest.transform * _head.position)
+	var back := lerpf(SELF_BACK, SELF_BACK_DOWN, smoothstep(0.3, 1.2, -pitch))
+	position = Vector3(-neck.x, minf(0.0, self_eye - SELF_UNDER - neck.y), back - neck.z)
 
 
 ## The arms. Right: swings, or lifts the camcorder to the eye (k = 1).

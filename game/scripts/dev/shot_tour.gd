@@ -54,6 +54,10 @@ func run_tour(main: Node, dir: String) -> void:
 		await gear_shots(main, dir)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--body-only"):  # dev: looking down at yourself
+		await body_shots(main, dir)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--soot-only"):  # dev: just the soot
 		await soot_shots(main, dir)
 		get_tree().quit()
@@ -975,6 +979,19 @@ func crew_shots(main: Node, dir: String) -> void:
 	await _wait(0.6)
 	await _shot(dir, "crew_07_own_feet")
 	print("CREW shots done")
+
+
+## Looking down at your own body, standing and crouched.
+##   godot --path game -- --shots <dir> --body-only
+func body_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	for pitch: float in [0.0, -0.7, -1.1, -1.4]:
+		player.set_view(player.rotation.y, pitch)
+		await _wait(0.6)
+		await _shot(dir, "body_stand_%02d" % roundi(-pitch * 10.0))
+	player._set_crouch(true)
+	await _wait(0.6)
+	await _shot(dir, "body_crouch_14")
 
 
 ## The toolbar, the inventory, the hands swapped, reaching for a battery and

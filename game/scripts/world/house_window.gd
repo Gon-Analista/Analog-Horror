@@ -24,13 +24,11 @@ const REVEAL := 0.3
 const SASH_BOTTOM := SILL_Y + 0.04
 const SASH_TOP := HEAD_Y - 0.05
 const SASH_H := 0.6
-const SASH_HALF_W := 0.37
 ## Across, the two panes of a sash.
 const PANES := [[-0.325, -0.011], [0.011, 0.325]]
 ## Depth into the wall of each sash's middle (the lower one runs in front).
 const LOWER_DEPTH := 0.14
 const UPPER_DEPTH := 0.2
-const SASH_THICK := 0.04
 ## How far the lower sash goes up, open.
 const LIFT := 0.48
 ## The curtains: from the rod down to the hem, beside the opening.

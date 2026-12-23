@@ -97,6 +97,7 @@ static func sheet_rows() -> int:
 
 const BOIL_FRAMES := 3
 const BOIL_FPS := 8.0
+const DASH_SPEED := 3.4  # going round you, faster than this it runs (metres per second)
 const HEIGHT := 2.4
 ## Height of the face centre in the LUNGE frame (metres above the feet).
 const LUNGE_FACE_HEIGHT := 1.52
@@ -3247,7 +3248,9 @@ func _present_model(shown_pose: Pose, running: bool, shown: bool, delta: float) 
 		pose_now = EntityAnim.Clip.GRAB
 	elif vanishing or state == State.FROZEN:
 		pose_now = EntityAnim.Clip.STAGGER
-	elif shown_pose == Pose.WALK and mode in [Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.STALK, Mode.RETREAT] and not enraged:
+	elif shown_pose == Pose.WALK and mode == Mode.FLANK and _gait_speed > DASH_SPEED:
+		pose_now = Pose.RUN  # (back out of your picture: a dash, not a creep in fast motion)
+	elif shown_pose == Pose.WALK and mode in [Mode.FOLLOW, Mode.LURK, Mode.AMBUSH, Mode.STALK, Mode.RETREAT, Mode.FLANK] and not enraged:
 		pose_now = EntityAnim.Clip.CREEP
 	# The moment before it strikes, up close: bent down at you (its head
 	# would be over the top of the picture).

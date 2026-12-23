@@ -97,22 +97,22 @@ func _build() -> void:
 	glow.omni_range = 1.6
 	glow.position = Vector3(0, 2.45, -0.2)
 	add_child(glow)
-	# The window in the door (see door_exit.png) and the gap under it.
+	# The window in the door (tools/gen_building.py) and the gap under it.
 	_window = GearModels.flat(HEADLIGHTS, 1.0).duplicate()
 	var win := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.37, 0.3)
+	q.size = Vector2(0.3, 0.44) if (get_parent() as Level).is_station() else Vector2(0.42, 0.4)
 	win.mesh = q
 	win.material_override = _window
-	win.position = Vector3(0, 2.07, -0.004)
+	win.position = Vector3(0, 1.62, -0.046) if (get_parent() as Level).is_station() else Vector3(0, 1.7, -0.036)
 	win.rotation.y = PI
 	add_child(win)
 	_leak = GearModels.flat(WARM, 1.0).duplicate()
 	var gap := MeshInstance3D.new()
 	var strip := QuadMesh.new()
-	strip.size = Vector2(0.86, 0.025)
+	strip.size = Vector2(0.82, 0.025)
 	gap.mesh = strip
 	gap.material_override = _leak
-	gap.position = Vector3(0, 0.013, -0.004)
+	gap.position = Vector3(0, 0.013, -0.033)
 	gap.rotation.y = PI
 	add_child(gap)

@@ -814,9 +814,9 @@ LATER = {
     "books": books,
     "enamel": enamel,
     "dressform": dressform,
-    "wallpaper_study": lambda: wallpaper((0.17, 0.25, 0.21), (0.52, 0.44, 0.25), "stripes"),
+    "wallpaper_study": None,  # (now tools/gen_surfaces.py; its place keeps the seeds)
     # The windows (real openings since 2026-11-20) and the night outside.
-    "window_frame": lambda: wood((0.40, 0.29, 0.18), 0.8, paint=(0.76, 0.73, 0.64)),
+    "window_frame": None,  # (now tools/gen_building.py)
     "curtain": curtain,
     "glass": glass,
     "outside": outside,
@@ -834,7 +834,7 @@ LATER = {
 def later(names) -> None:
     global rng
     for i, name in enumerate(LATER):
-        if names and name not in names:
+        if LATER[name] is None or (names and name not in names):
             continue
         rng = np.random.default_rng(7000 + i)
         _REPLACED.discard(name)
@@ -848,7 +848,10 @@ def main() -> None:
         return
     print("textures ->", OUT)
     _REPLACED.update(LATER)  # made below by later(), from their own seeds
-    _REPLACED.add("window")  # the old flat painted window (real openings now)
+    # The old walls, floors, ceilings and exit: gen_surfaces.py and
+    # gen_building.py make them now. Still drawn (not saved), so the ones
+    # after them keep their noise.
+    _REPLACED.update(["window", "wallpaper", "wallpaper_kid", "wallpaper_bed", "wall_tile", "floor_wood", "floor_tile", "ceiling", "door_exit"])
     save("wallpaper", wallpaper())
     save("wallpaper_kid", wallpaper((0.42, 0.50, 0.58), (0.80, 0.72, 0.35), "stars"))
     save("wallpaper_bed", wallpaper((0.42, 0.24, 0.22), (0.62, 0.52, 0.36), "stripes"))

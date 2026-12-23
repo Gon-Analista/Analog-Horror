@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ds1kly5dyc2e1"
-path="res://.godot/imported/door_dock.png-d5a6d2c3aa059145004bc72899a2d235.ctex"
+uid="uid://cvoqv0q1dx7wh"
+path="res://.godot/imported/wall_studio_n.png-dfc806069fe73a1281472441ba4aea1c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/door_dock.png"
-dest_files=["res://.godot/imported/door_dock.png-d5a6d2c3aa059145004bc72899a2d235.ctex"]
+source_file="res://assets/textures/wall_studio_n.png"
+dest_files=["res://.godot/imported/wall_studio_n.png-dfc806069fe73a1281472441ba4aea1c.ctex"]
 
 [params]
 

@@ -5,8 +5,8 @@ clock stopped at the minute of the broadcast. Nothing is on but the TV.
 
 Modelled and lit in Blender (Cycles) from the game's own pieces: the plush
 is gen_vecinito_3d.py's sculpture with the programme's fur, hair by hair
-(gen_tv.py); the stand, the plant and the clock come from furniture.glb.
-Only the set is modelled here, after TvBroadcast._build_set.
+(gen_tv.py); the stand, the plant and the clock come from furniture.glb,
+the panelling from building.glb, the wallpaper from gen_surfaces.py. Only the set is modelled here, after TvBroadcast._build_set.
 
 Two pictures of the same view, 4x the menu's 480x270 layout:
   game/assets/branding/menu_room.webp      what is there with the TV off,
@@ -34,6 +34,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, zoom
 
 import gen_furniture_3d as furniture
+import gen_surfaces as surfaces
 import gen_tv as tv
 import gen_vecinito_3d as bear
 import sculpt3d as s3
@@ -41,7 +42,7 @@ import vecinito3d as v3
 
 ROOT = Path(__file__).resolve().parent.parent
 BRANDING = ROOT / "game" / "assets" / "branding"
-MODELS = ROOT / "game" / "assets" / "models" / "furniture.glb"
+MODELS = ROOT / "game" / "assets" / "models"
 FONT = ROOT / "game" / "assets" / "fonts" / "VT323-Regular.ttf"
 
 # The layout, in menu units (480x270), and the scale of the set in it.
@@ -196,21 +197,23 @@ def television(tmp):
 
 
 def kit():
-    """furniture.glb: its pieces by name, with their texture."""
-    old = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=str(MODELS))
-    mat = furniture.show_material()
-    for n in mat.node_tree.nodes:
-        if n.type == "TEX_IMAGE":
-            n.interpolation = "Cubic"  # (seen close: no blocks)
+    """The pieces of furniture.glb and building.glb by name, with their
+    texture."""
     out = {}
-    for ob in set(bpy.data.objects) - old:
-        if ob.type != "MESH":
-            continue
-        ob.data.materials.clear()
-        ob.data.materials.append(mat)
-        ob.hide_render = True
-        out[ob.name] = ob
+    for sheet in ("furniture", "building"):
+        old = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(MODELS / f"{sheet}.glb"))
+        mat = furniture.show_material(sheet)
+        for n in mat.node_tree.nodes:
+            if n.type == "TEX_IMAGE":
+                n.interpolation = "Cubic"  # (seen close: no blocks)
+        for ob in set(bpy.data.objects) - old:
+            if ob.type != "MESH":
+                continue
+            ob.data.materials.clear()
+            ob.data.materials.append(mat)
+            ob.hide_render = True
+            out[ob.name] = ob
     return out
 
 
@@ -266,10 +269,14 @@ def plush(at, turn, scale):
 
 def room(tmp):
     tube = television(tmp)
-    wall = tv.material("wall", (0.95, 1.0, 0.95), 0.85, 0.6, (0.10, 0.10, 0.06), image="wallpaper.png", scale=1.5, bump=0.25)
-    next(n for n in wall.node_tree.nodes if n.type == "MAPPING").inputs["Location"].default_value[2] = 0.45  # (its skirting, below the frame)
+    surfaces.drawn_finer(surfaces.wallpaper, 4, tmp / "wallpaper.png")
+    wall = tv.material("wall", (0.95, 1.0, 0.95), 0.85, 0.35, (0.10, 0.10, 0.06), image=str(tmp / "wallpaper.png"), scale=surfaces.SIDE, bump=0.25)
+    floor = STAND_Y - 0.5
+    next(n for n in wall.node_tree.nodes if n.type == "MAPPING").inputs["Location"].default_value[2] = -floor / surfaces.TALL
     tv.box((-4, STAND_Y - 0.6, WALL - 0.1), (4, 3, WALL), wall, 0)
     pieces = kit()
+    for k in range(-2, 3):
+        put(pieces, "wainscot", (k + 0.3, floor, WALL))
     x = 0.155
     put(pieces, "tv_stand", (x, STAND_Y - 0.5, WALL + 0.02), scale=1.0)
     put(pieces, "plant", (-0.62, STAND_Y - 0.36, WALL + 0.30), 40)

@@ -103,6 +103,7 @@ def material(name, color, rough=0.8, dirt=0.0, dirt_color=(0.10, 0.07, 0.04), im
     if image:
         t = nt.nodes.new("ShaderNodeTexImage")
         t.image = bpy.data.images.load(str(TEX / image), check_existing=True)
+        t.image.alpha_mode = "CHANNEL_PACKED"  # (roughness, in the building's)
         t.projection, t.projection_blend = "BOX", 0.1
         g = nt.nodes.new("ShaderNodeMapping")
         w, h = t.image.size
@@ -325,12 +326,12 @@ def living_room(lit=1.0, lamp=True):
     sofa behind the host, a floor lamp, a framed photo of a family."""
     wood = material("wood", (0.95, 0.85, 0.75), 0.45, image="wood_dark.png", scale=0.9)
     dark = material("dark", (0.10, 0.07, 0.05), 0.5)
-    box((-4, 1.02, WALL_Z), (4, 4, WALL_Z + 0.1), material("wall", (1, 1, 1), 0.9, 0.45, (0.13, 0.12, 0.07), image="wallpaper.png", scale=2.3), 0)
+    box((-4, 1.02, WALL_Z), (4, 4, WALL_Z + 0.1), material("wall", (1, 1, 1), 0.9, 0.45, (0.13, 0.12, 0.07), image="wallpaper.png", scale=4.0 * BIG), 0)
     box((-4, 0, WALL_Z - 0.03), (4, 1.0, WALL_Z + 0.1), wood)
     for i in range(-9, 10):
         box((i * 0.42 - 0.012, 0, WALL_Z - 0.045), (i * 0.42 + 0.012, 1.0, WALL_Z), wood, 0.004)
     box((-4, 1.0, WALL_Z - 0.06), (4, 1.05, WALL_Z + 0.1), wood)
-    box((-4, -0.1, -4), (4, 0, WALL_Z), material("floor", (0.9, 0.85, 0.8), 0.4, image="floor_wood.png", scale=1.2), 0)
+    box((-4, -0.1, -4), (4, 0, WALL_Z), material("floor", (0.9, 0.85, 0.8), 0.4, image="floor_wood.png", scale=4.0), 0)
     sofa(material("sofa", (1.35, 1.25, 1.2), 0.95, 0.35, (0.16, 0.08, 0.05), image="sofa.png", scale=1.1, bump=0.6))
     # The lamp (left of the picture), the photo (right).
     x, z = 1.42, 1.62

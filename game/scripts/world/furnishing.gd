@@ -83,6 +83,8 @@ func _room(c: Vector3i) -> int:
 
 func _put(name: String, c: Vector3i, at: Vector3, front: Vector3, solid := false, turn := 0.0) -> void:
 	kit.add(name, _room(c), Transform3D(_facing(front) * Basis(Vector3.UP, turn), at), solid)
+	if HouseSounds.SOURCE_HEIGHT.has(name):
+		level.noisy.append([name, at])
 
 
 ## Against the wall on side `wall` of cell `c`.

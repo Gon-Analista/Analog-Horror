@@ -76,6 +76,11 @@ func run_test(main: Node) -> void:
 	for p: Player in run.players.values():
 		if p != me:
 			other = p
+	# Its body's noises: the host picks them, both machines play the same.
+	if multiplayer.is_server():
+		main.entity._noises._make("visita_bones")
+	await _wait(1.0)
+	print("NETNOISE role=%s sounds=%s" % [Net.test_role, main.entity.sounds.filter(func(s: String) -> bool: return s.contains("visita_"))])
 	print("NETTEST role=%s players=%d tapes=%d camera_start=%s camera_now=%s battery=%d voice_frames=%d other_at=%s entity_at=%s hidden=%s replay[%s]" % [
 		Net.test_role, run.players.size(), run.tapes_got, cameras_at_start, me.has_camera, int(me.camcorder.battery),
 		main.get_node("VoiceChat").frames_received,

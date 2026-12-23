@@ -335,6 +335,8 @@ var _rng := RandomNumberGenerator.new()
 @onready var steps: AudioStreamPlayer3D = $Steps
 ## Its breath on your neck while it stalks you from behind.
 var _breath := AudioStreamPlayer3D.new()
+## What its body does besides talking (the Visita's; not the Presentadora's).
+var _noises: EntityNoises
 
 
 func _ready() -> void:
@@ -353,6 +355,8 @@ func _ready() -> void:
 	_breath.max_distance = 6.0
 	_breath.position = Vector3.UP * 1.5
 	add_child(_breath)
+	_noises = EntityNoises.new(self)
+	add_child(_noises)
 	_breath.volume_db = LOUD
 	drone.volume_db += LOUD
 	for player: AudioStreamPlayer3D in [jingle, drone, voice, steps, _breath]:
@@ -2667,6 +2671,8 @@ func _transom_ahead() -> bool:
 func _burn_fx() -> void:
 	_burn = 1.0
 	_turn = 0.22
+	if _noises:
+		_noises.burn(global_position)
 
 
 ## Every machine: the thump of it landing from the ceiling.

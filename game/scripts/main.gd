@@ -9,6 +9,7 @@ extends Node
 ##   --tapes N       tapes to recover (5-12, the house grows with it)
 ##   --shots <dir>   fixed camera tour that saves screenshots and quits
 ##   --smoke         checks the core rules headless and quits
+##   --frights-only  with --smoke or --shots: the building's own frights (FrightTest)
 ##   --station       the second night (Canal 9, the Presentadora); with --smoke or
 ##                   --shots, its own checks and tour
 
@@ -117,6 +118,11 @@ func _ready() -> void:
 		$UILayer.add_child(night)
 		$UILayer.move_child(night, 0)  # (under the viewfinder and the HUD)
 		night.setup(run, entity as Presenter)
+	var frights := Frights.new()
+	frights.setup(level, run)
+	world.add_child(frights)
+	if args.has("--smoke") or args.has("--shots"):
+		frights.set_physics_process(false)  # (nothing of its own in the middle of a check)
 	var sounds := HouseSounds.new()
 	sounds.setup(level, run)
 	world.add_child(sounds)
@@ -132,7 +138,12 @@ func _ready() -> void:
 
 	run.tapes_needed = Net.tape_count
 	var shots := args.find("--shots")
-	if station and (args.has("--smoke") or shots >= 0) and not args.has("--scare-only"):
+	if args.has("--frights-only"):  # dev: the building's frights: their rules, or (with --shots) each one, frame by frame
+		run.start(run_seed, true)
+		var ft := FrightTest.new()
+		add_child(ft)
+		ft.run_test(self, frights, args[shots + 1] if shots >= 0 and shots + 1 < args.size() else "")
+	elif station and (args.has("--smoke") or shots >= 0) and not args.has("--scare-only"):
 		run.start(run_seed, true)
 		var st := StationTest.new()
 		add_child(st)

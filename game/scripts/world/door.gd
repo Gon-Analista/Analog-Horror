@@ -15,6 +15,7 @@ extends Area3D
 const SWING_TIME := 0.5
 const ENTITY_SWING_TIME := 1.1
 const COOLDOWN := 0.9
+const SLAM_TIME := 0.13
 const WIDTH := 0.9
 const HEIGHT := 2.04
 const THICK := 0.045
@@ -171,6 +172,20 @@ func set_open(on: bool, slow := false, toward := -1) -> void:
 		for lamp in level.lamps:
 			if lamp.global_position.distance_to(global_position) < 3.5:
 				lamp.nudge(0.12 if on else 0.2)
+
+
+## Every machine (Frights): it slams shut by itself.
+func slam() -> void:
+	if not is_open:
+		return
+	is_open = false
+	_swing = SLAM_TIME
+	_cool = COOLDOWN + _swing
+	Sfx.play_3d(self, global_position + Vector3.UP * 1.2, "fright_door", Frights.DB)
+	var level := get_parent() as Level
+	for lamp in level.lamps:
+		if lamp.global_position.distance_to(global_position) < 5.0:
+			lamp.nudge(0.7)
 
 
 func _process(delta: float) -> void:

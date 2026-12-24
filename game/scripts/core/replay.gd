@@ -133,7 +133,7 @@ func _sample() -> Array:
 	for i in run.level.doors.size():
 		if run.level.doors[i].is_open:
 			doors |= 1 << i
-	var dark := not run.level.lamps.is_empty() and run.level.lamps[0].dead
+	var dark := run.level.lamps.all(func(l: FlickerLight) -> bool: return l.dead)
 	var bodies := {}
 	for c in run.corpses:
 		if is_instance_valid(c):
@@ -473,9 +473,9 @@ func _apply_frame(snap: bool) -> void:
 			d._apply()
 	for i in run.level.lamps.size():
 		var lamp: FlickerLight = run.level.lamps[i]
-		lamp.dead = a[4]
+		lamp.dead = a[4] or lamp.broken
 		lamp.disturbance = 0.0
-		lamp.shadow_enabled = _lamp_shadows[i] and not a[4]
+		lamp.shadow_enabled = _lamp_shadows[i] and not lamp.dead
 	# The bodies of the taken, where they were (dragged off, thrown).
 	var bodies: Dictionary = a[5] if a.size() > 5 else {}
 	var bodies_b: Dictionary = b[5] if b.size() > 5 else {}

@@ -24,6 +24,7 @@ const KICK_COOLDOWN := 0.35   # s per thing
 const ENTITY_KICK := 1.4      # it is heavy and does not look where it steps
 const KICK_SHARE := 0.45      # of the foot's speed the thing takes
 const KICK_MAX := 3.2         # m/s at most
+const FLING := 3.0            # m/s, thrown by nobody (Frights)
 const MAX_PER_ROOM := 2
 const HIT_SPEED := 0.7        # m/s lost in one step that makes a sound
 const DRAW_RANGE := 8.0
@@ -331,6 +332,21 @@ func _physics_process(delta: float) -> void:
 		if _last_speed[i] - now > HIT_SPEED:
 			_sound(body, i, minf(1.0, (_last_speed[i] - now) / 3.0))
 		_last_speed[i] = now
+
+
+## The things, in the order they were put (the same on every machine).
+func things() -> Array[RigidBody3D]:
+	return _props
+
+
+## Every machine (Frights): it goes flying across the floor by itself.
+func fling(body: RigidBody3D, angle: float) -> void:
+	var i := _props.find(body)
+	body.sleeping = false
+	body.apply_central_impulse(Vector3(cos(angle) * FLING, 1.3, sin(angle) * FLING) * body.mass)
+	body.apply_torque_impulse(Vector3(sin(angle), 0.3, -cos(angle)) * body.mass * 0.03)
+	_cool[i] = KICK_COOLDOWN
+	_sound(body, i, 1.0)
 
 
 func _can_kick(foot: Node3D) -> bool:

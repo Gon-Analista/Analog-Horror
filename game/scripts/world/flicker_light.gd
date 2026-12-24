@@ -24,6 +24,10 @@ var _stutter := 0.0
 var _t := 0.0
 var _dip := 0.0
 var _rng := RandomNumberGenerator.new()
+## Its bulb blew (Frights): dead for the rest of the night.
+var broken := false
+## Counting down to the pop: the filament flares.
+var _surge := 0.0
 ## A pendant lamp hangs from this (its cord's top, at the ceiling): it
 ## swings when something it cannot see goes by under it (the entity's
 ## disturbance, also its head out on its neck), and when a door slams or
@@ -36,6 +40,8 @@ var pendant: Node3D
 var _swing := Vector2.ZERO
 var _swing_v := Vector2.ZERO
 
+const SURGE_TIME := 0.32    # s from the flare to the pop (as in its sound)
+const SURGE := 1.6          # how much brighter it gets
 const SWING_OMEGA := 3.3     # rad/s: a cord of about 0.9 m with the shade's weight
 const SWING_DAMP := 0.22     # 1/s: it keeps swinging a good while
 const SWING_MAX := 0.45      # rad
@@ -59,6 +65,45 @@ func nudge(strength: float) -> void:
 func brushed() -> void:
 	nudge(0.9)
 	_stutter = 1.2
+
+
+## Every machine (Frights): it flares, and the bulb blows.
+func burst() -> void:
+	_surge = SURGE_TIME
+	Sfx.play_3d(self, global_position, "fright_bulb", Frights.DB)
+
+
+func _pop() -> void:
+	dead = true
+	broken = true
+	shadow_enabled = false
+	nudge(1.4)
+	var sparks := CPUParticles3D.new()
+	sparks.one_shot = true
+	sparks.explosiveness = 0.95
+	sparks.amount = 26
+	sparks.lifetime = 0.8
+	sparks.direction = Vector3.DOWN
+	sparks.spread = 75.0
+	sparks.initial_velocity_min = 0.8
+	sparks.initial_velocity_max = 3.0
+	sparks.gravity = Vector3.DOWN * 7.0
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1.0, 0.85, 0.5, 1.0))
+	fade.set_color(1, Color(1.0, 0.25, 0.05, 0.0))
+	sparks.color_ramp = fade
+	var bit := BoxMesh.new()
+	bit.size = Vector3.ONE * 0.014
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	bit.material = m
+	sparks.mesh = bit
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sparks)
+	sparks.finished.connect(sparks.queue_free)
+	sparks.emitting = true
 
 
 ## How far from hanging straight (radians).
@@ -99,6 +144,13 @@ func _process(delta: float) -> void:
 		if disturbance > 0.0 and _rng.randf() < disturbance * 0.6:
 			e *= _rng.randf_range(0.0, 0.35)
 		if disturbance > 0.85:
+			e = 0.0
+	if _surge > 0.0:
+		_surge -= delta
+		# (With fewer flashes, it only goes out.)
+		e = ENERGY * base_energy * (1.0 + SURGE * (1.0 - maxf(_surge, 0.0) / SURGE_TIME) * Settings.flash_scale())
+		if _surge <= 0.0:
+			_pop()
 			e = 0.0
 	glow = e / maxf(ENERGY * base_energy, 0.001)
 	light_energy = e * 0.7  # the room's soft fill...

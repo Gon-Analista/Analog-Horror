@@ -54,9 +54,16 @@ const IN_CORNERS_STATION := {
 	"office": ["plant"], "breakroom": ["plant", "bucket"], "storage": ["bucket"], "restroom": ["bucket"], "dressing": ["floor_lamp"],
 }
 
+## Rooms with an old set in a corner (SpareTv), and with a pipe up the wall.
+const TV_ROOMS := ["bedroom", "kid", "kitchen", "study", "sewing", "storage", "breakroom", "dressing", "office", "archive"]
+const MAX_TVS := 4
+const RISER_ROOMS := ["kitchen", "bathroom", "laundry", "storage", "pantry"]
+
 var level: Level
 var kit: FurnitureKit
 var _rng := RandomNumberGenerator.new()
+## Corners and stretches of wall already taken: [cell, side].
+var _taken := {}
 var _count := {}  # piece family -> how many so far (to alternate its variants)
 
 
@@ -85,6 +92,8 @@ func _put(name: String, c: Vector3i, at: Vector3, front: Vector3, solid := false
 	kit.add(name, _room(c), Transform3D(_facing(front) * Basis(Vector3.UP, turn), at), solid)
 	if HouseSounds.SOURCE_HEIGHT.has(name):
 		level.noisy.append([name, at])
+	if name == "speaker":
+		level.speakers.append(at + Vector3.UP * 2.2 + front * 0.17)
 
 
 ## Against the wall on side `wall` of cell `c`.
@@ -350,6 +359,14 @@ func dress_rooms() -> void:
 		var kind := str(room.type)
 		_dress_walls(i, room, (ON_WALLS_STATION if station else ON_WALLS).get(kind, []))
 		_dress_corners(i, room, (IN_CORNERS_STATION if station else IN_CORNERS).get(kind, []))
+	# What the frights use (their own generator: the rest stays as it was).
+	_rng.seed = hash([_rng.seed, "frights"])
+	for i in level.layout.rooms.size():
+		var kind := str(level.layout.rooms[i].type)
+		if kind in TV_ROOMS and level.spare_tvs.size() < MAX_TVS:
+			_spare_tv(i)
+		if kind in RISER_ROOMS and not station:
+			_riser(i)
 
 
 func _dress_walls(i: int, room: Dictionary, wanted: Array) -> void:
@@ -378,6 +395,7 @@ func _dress_walls(i: int, room: Dictionary, wanted: Array) -> void:
 			if used.any(func(p: Vector3) -> bool: return p.distance_to(at) < 1.9):
 				continue
 			_put_on_wall(name, c, spot[1])
+			_taken[c] = true
 			used.append(at)
 			left -= 1
 			break
@@ -417,5 +435,66 @@ func _dress_corners(i: int, room: Dictionary, wanted: Array) -> void:
 			if level.char_at(c + Vector3i(-s.x, 0, 0)) in ["D", "U"] or level.char_at(c + Vector3i(0, 0, -s.y)) in ["D", "U"]:
 				continue
 			_put(name, c, level.center(c) + Vector3(s.x, 0, s.y) * 0.27, Vector3(s.x, 0, s.y), false, 0.0 if name == "bucket" else _rng.randf() * TAU)
+			_taken[c] = true
 			corners.erase(spot)
 			break
+
+
+## A little set on a crate in a free corner of room `i`, turned to the room.
+func _spare_tv(i: int) -> void:
+	for spot in _room_walls(i):
+		var c: Vector3i = spot[0]
+		var d: Vector2i = spot[1]
+		var side := Vector2i(-d.y, d.x)
+		for s: Vector2i in [side, -side]:
+			if level.char_at(c + Vector3i(s.x, 0, s.y)) != "#":
+				continue
+			# (Room to walk round it: it does stop you.)
+			var past := c - Vector3i(d.x + s.x, 0, d.y + s.y)
+			if not level.is_walkable(past) or not level.is_walkable(c - Vector3i(d.x, 0, d.y)) or not level.is_walkable(c - Vector3i(s.x, 0, s.y)):
+				continue
+			var out := (-_dir(d) - _dir(s)).normalized()
+			var at := level.center(c) + (_dir(d) + _dir(s)) * 0.26
+			level._box("wood_dark", at + Vector3.UP * 0.21, Vector3(0.46, 0.42, 0.46))
+			level.add_bump(at + Vector3.UP * 0.4, Vector3(0.42, 0.8, 0.42))
+			var tube := at + Vector3.UP * 0.606 + out * 0.24
+			_put("monitor", c, tube, out)
+			var tv := SpareTv.new()
+			tv.name = "SpareTv%d" % level.spare_tvs.size()
+			tv.transform = Transform3D(_facing(out), tube - out * 0.012)
+			level.add_child(tv)
+			level.spare_tvs.append(tv)
+			_taken[c] = true
+			return
+
+
+## A pipe from floor to ceiling with a joint at chest height.
+func _riser(i: int) -> void:
+	for spot in _room_walls(i):
+		var c: Vector3i = spot[0]
+		var out := -_dir(spot[1])
+		var foot := level.center(c) - out * (CELL * 0.5 - 0.07)
+		level.riser("metal", foot, Level.HEIGHT, 0.035)
+		for y: float in [0.5, 1.45, 2.2]:
+			level.riser("metal", foot + Vector3.UP * (y - 0.045), 0.09, 0.052)
+		level.pipes.append([foot + Vector3.UP * 1.45 + out * 0.06, out])
+		_taken[c] = true
+		return
+
+
+## The bare stretches of wall of room `i`, shuffled: [cell, side].
+func _room_walls(i: int) -> Array:
+	var room: Dictionary = level.layout.rooms[i]
+	var out: Array = []
+	for c in level.cells_of(room.rect, int(room.floor)):
+		if _room(c) != i or _taken.has(c) or not level.char_at(c) in [".", ","]:
+			continue
+		for d in Level.DIRS:
+			if not level.is_dressed(c, d) and level.char_at(c + Vector3i(d.x, 0, d.y)) == "#" and not _by_door(c):
+				out.append([c, d])
+	HouseGenerator._shuffle(out, _rng)
+	return out
+
+
+func _by_door(c: Vector3i) -> bool:
+	return Level.DIRS.any(func(d: Vector2i) -> bool: return level.char_at(c + Vector3i(d.x, 0, d.y)) in ["D", "U", "S", "X"])

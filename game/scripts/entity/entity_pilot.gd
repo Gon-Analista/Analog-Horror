@@ -612,7 +612,8 @@ func _listen(delta: float) -> void:
 
 
 func _heard(id: String, pos: Vector3, _volume_db: float, _max_db: float) -> void:
-	if body == null:
+	# (Frights go off by the crew: they would give them away.)
+	if body == null or id.begins_with("fright_"):
 		return
 	var d := pos.distance_to(body.global_position)
 	if d > 2.5 and d < Tuning.PILOT_HEAR_SOUND and not id.begins_with("voice_") and not id.begins_with("visita_") and not id.begins_with("chase_scream"):

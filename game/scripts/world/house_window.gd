@@ -14,6 +14,10 @@ extends Area3D
 
 const SLIDE_TIME := 0.7
 const COOLDOWN := 0.6
+const SLAM_TIME := 0.12
+## Something hits it from outside: the sash jumps this far up, twice.
+const JOLT := 0.05
+const JOLT_TIME := 0.5
 ## The opening, from the floor of its storey; across, from its middle.
 const SILL_Y := 0.82
 const HEAD_Y := 2.06
@@ -43,6 +47,8 @@ var is_open := false
 ## 0 closed .. 1 open (animated on every machine).
 var amount := 0.0
 var _cool := 0.0
+var _slide := SLIDE_TIME
+var _jolt := 0.0
 var _sash: MeshInstance3D
 var _curtains: MeshInstance3D
 var _audio: AudioStreamPlayer3D
@@ -55,10 +61,12 @@ static var _glass: StandardMaterial3D
 static var _curtain_mat: ShaderMaterial
 
 
-func setup(p_cell: Vector3i, p_inward: Vector2i, p_torn: bool) -> void:
+func setup(p_cell: Vector3i, p_inward: Vector2i, p_torn: bool, start_open := false) -> void:
 	cell = p_cell
 	inward = p_inward
 	torn = p_torn
+	is_open = start_open
+	amount = 1.0 if start_open else 0.0
 
 
 func _ready() -> void:
@@ -125,6 +133,7 @@ func set_open(on: bool) -> void:
 	if on == is_open:
 		return
 	is_open = on
+	_slide = SLIDE_TIME
 	_cool = COOLDOWN + SLIDE_TIME
 	_audio.stream = Sfx.get_stream("window_slide" if on else "window_shut")
 	_audio.volume_db = -3.0
@@ -132,12 +141,28 @@ func set_open(on: bool) -> void:
 	Sfx.heard("window_slide" if on else "window_shut", global_position + Vector3.UP * 1.3, -3.0, 3.0)
 
 
+## Every machine (Frights): open, it drops like a guillotine; shut,
+## something hits it from outside.
+func slam() -> void:
+	_cool = COOLDOWN + JOLT_TIME
+	if is_open:
+		is_open = false
+		_slide = SLAM_TIME
+	else:
+		_jolt = JOLT_TIME
+	Sfx.play_3d(self, global_position + Vector3.UP * 1.3, "fright_window" if _jolt <= 0.0 else "fright_window_hit", Frights.DB)
+
+
 func _process(delta: float) -> void:
 	_cool = maxf(0.0, _cool - delta)
 	var target := 1.0 if is_open else 0.0
 	if amount != target:
-		amount = move_toward(amount, target, delta / SLIDE_TIME)
+		amount = move_toward(amount, target, delta / _slide)
 		_apply()
+	elif _jolt > 0.0:
+		_jolt = maxf(0.0, _jolt - delta)
+		var u := 1.0 - _jolt / JOLT_TIME
+		_sash.position.y = JOLT * absf(sin(u * TAU)) * (1.0 - u)
 
 
 func _apply() -> void:

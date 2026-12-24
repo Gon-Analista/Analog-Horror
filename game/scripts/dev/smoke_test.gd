@@ -1017,7 +1017,7 @@ func _check_windows(run: Run, player: Player) -> void:
 	var was_alive := player.alive
 	run.phase = Run.Phase.PLAYING
 	player.alive = true
-	var w: HouseWindow = level.windows[0]
+	var w: HouseWindow = level.windows.filter(func(v: HouseWindow) -> bool: return not v.is_open)[0]  # (some start open)
 	var room := w.cell + Vector3i(w.inward.x, 0, w.inward.y)
 	player.global_position = level.center(room)
 	run._request_window(String(w.name))

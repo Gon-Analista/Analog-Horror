@@ -80,6 +80,12 @@ var hide_spots: Array[HideSpot] = []
 var windows: Array[HouseWindow] = []
 ## Pieces that make a sound of their own (HouseSounds): [name, position].
 var noisy: Array[Array] = []
+## Where a pipe can burst (Frights): [its joint, out of the wall].
+var pipes: Array[Array] = []
+## Little television sets in the corners, off (Furnishing).
+var spare_tvs: Array[SpareTv] = []
+## The public address speakers on the walls of Canal 9.
+var speakers: Array[Vector3] = []
 var _window_at := {}
 ## [cell, inward, torn curtain] of each window, made after the walls.
 var _window_plan: Array = []
@@ -148,7 +154,7 @@ func build(p_layout: HouseLayout, decor_seed := 14) -> void:
 	add_child(_furniture_body)
 	add_child(_bump_body)
 	_build_doors(decor_seed)
-	_build_windows()
+	_build_windows(decor_seed)
 	if not is_station():
 		clutter = Clutter.new()
 		clutter.name = "Clutter"
@@ -247,11 +253,13 @@ func window_at(c: Vector3i) -> HouseWindow:
 	return _window_at.get(c)
 
 
-func _build_windows() -> void:
+func _build_windows(decor_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([decor_seed, "windows left open"])
 	for plan: Array in _window_plan:
 		var w := HouseWindow.new()
 		w.name = "Window%d" % windows.size()
-		w.setup(plan[0], plan[1], plan[2])
+		w.setup(plan[0], plan[1], plan[2], rng.randf() < Tuning.WINDOW_OPEN_CHANCE)
 		add_child(w)
 		windows.append(w)
 		_window_at[plan[0]] = w
@@ -629,6 +637,18 @@ func _quad(key: String, p: Array, uv: Array, n: Vector3) -> void:
 		st.set_normal(n)
 		st.set_uv(uv[i] * scaled)
 		st.add_vertex(p[i])
+
+
+## An upright pipe (six sides), for the risers of the wet rooms.
+func riser(key: String, foot: Vector3, height: float, radius: float) -> void:
+	for k in 6:
+		var a := Vector3(cos(TAU * k / 6.0), 0, sin(TAU * k / 6.0)) * radius
+		var b := Vector3(cos(TAU * (k + 1) / 6.0), 0, sin(TAU * (k + 1) / 6.0)) * radius
+		var up := Vector3.UP * height
+		var u0 := k / 6.0 * TAU * radius
+		var u1 := (k + 1) / 6.0 * TAU * radius
+		_quad(key, [foot + a, foot + b, foot + b + up, foot + a + up],
+				[Vector2(u0, height), Vector2(u1, height), Vector2(u1, 0), Vector2(u0, 0)], (a + b).normalized())
 
 
 ## Axis-aligned box with world-space UVs (1 texture repeat per metre); the
@@ -1450,6 +1470,9 @@ func _add_top_trim(c: Vector3i, d: Vector2i, _base: float) -> void:
 	if kind == "hall" and d == Vector2i(0, 1) and _has_pipes(c):
 		_dressed[[_n(c, d), -d]] = true
 		_place("pipes", c, d)
+		var out := Vector3(d.x, 0, d.y)
+		if is_walkable(_n(c, d)):
+			pipes.append([center(c) + out * (CELL * 0.5 + 0.12) + Vector3.UP * 2.4, out])
 
 
 ## Pipes run along the corridors' walls from one cross wall to the next:

@@ -1868,7 +1868,7 @@ func _add_tube_lamp(c: Vector3i, dead: bool) -> void:
 			power = 0.9
 		_:
 			power = 0.75
-	power *= _decor.randf_range(0.8, 1.1)
+	power *= _decor.randf_range(0.8, 1.1) * (1.35 if is_school() else 1.0)  # (its rooms are big and its walls dark)
 	bulb.albedo_color = tone
 	bulb.emission_enabled = true
 	bulb.emission = tone

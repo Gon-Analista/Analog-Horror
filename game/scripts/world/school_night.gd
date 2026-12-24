@@ -65,8 +65,8 @@ func _label(top: float, bottom: float, size_px: int) -> Label:
 	l.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	l.offset_top = top
 	l.offset_bottom = bottom
-	l.offset_left = 30
-	l.offset_right = -30
+	l.offset_left = 90
+	l.offset_right = -90
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	l.add_theme_font_size_override("font_size", size_px)
@@ -124,7 +124,7 @@ func _on_told(key: String) -> void:
 func b_text(key: String) -> String:
 	match key:
 		"tiles":
-			return tr("La Cara B. Sal antes de que te cubra la tinta: solo aguantan las baldosas que se ven por la cámara")
+			return tr("Sal antes de que te cubra la tinta. Solo aguantan las baldosas marcadas: míralas con la cámara")
 		"lamps":
 			return tr("Que no te dé la luz: agáchate detrás de los cajones")
 		"doors":

@@ -67,6 +67,7 @@ var rate := INK_RATE
 
 var _rng := RandomNumberGenerator.new()
 var _safe := {}                 # Vector2i(col, row) -> true
+var _floor_tiles: MultiMesh
 var _tiles := {}                # Vector2i -> {node, shape}
 var _ink_plane: MeshInstance3D
 var _lamps: Array[SpotLight3D] = []
@@ -135,7 +136,7 @@ func _wall() -> StandardMaterial3D:
 
 
 func _floor() -> StandardMaterial3D:
-	return _mat("floor_terrazzo", Color(0.30, 0.30, 0.36), 0.35)
+	return _mat("floor_terrazzo", Color(0.52, 0.53, 0.60), 0.35)
 
 
 ## A box you can stand on, bump into and not see through.
@@ -206,7 +207,7 @@ func _dim(at: Vector3, color: Color, energy: float, reach: float) -> void:
 	var o := OmniLight3D.new()
 	o.position = at
 	o.light_color = color
-	o.light_energy = energy
+	o.light_energy = energy * 1.9
 	o.omni_range = reach
 	o.shadow_enabled = false
 	add_child(o)
@@ -236,7 +237,8 @@ func _build_rooms() -> void:
 	for s: float in [-1.0, 1.0]:  # (the tiles do not reach the walls: a gap of nothing)
 		_solid(Vector3(s * 3.4, -1.0, (TILES_Z + after) * 0.5), Vector3(0.2, 0.2, TILE * ROWS))
 	_across(HALL_Z, 4.0)
-	_dim(Vector3(0, 2.6, -7.0), Color(0.45, 0.55, 0.9), 0.35, 8.0)
+	_dim(Vector3(0, 2.6, -3.5), Color(0.45, 0.55, 0.9), 0.45, 7.0)
+	_dim(Vector3(0, 2.6, -10.5), Color(0.45, 0.55, 0.9), 0.45, 7.0)
 	_stretch(HALL_Z, DOORS_Z, 4.0, true)
 	_across(DOORS_Z, 4.0)
 	_stretch(DOORS_Z, END_Z, 4.0, true)
@@ -266,28 +268,42 @@ func _tile_at(c: Vector2i) -> Vector3:
 
 
 func _build_tiles() -> void:
+	# (All the tiles in one draw, and so the chalk.)
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(TILE - 0.05, 0.2, TILE - 0.05)
+	_floor_tiles = MultiMesh.new()
+	_floor_tiles.transform_format = MultiMesh.TRANSFORM_3D
+	_floor_tiles.mesh = mesh
+	_floor_tiles.instance_count = ROWS * COLS
+	var chalk := MultiMesh.new()
+	chalk.transform_format = MultiMesh.TRANSFORM_3D
+	var q := PlaneMesh.new()
+	q.size = Vector2(TILE - 0.14, TILE - 0.14)
+	chalk.mesh = q
+	chalk.instance_count = _safe.size()
+	var marks := 0
 	for row in ROWS:
 		for col in COLS:
 			var c := Vector2i(col, row)
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = _floor()
-			mi.position = _tile_at(c)
-			add_child(mi)
-			_tiles[c] = {"node": mi, "body": _solid(_tile_at(c), Vector3(TILE, 0.2, TILE)), "gone": false}
+			var i := row * COLS + col
+			_floor_tiles.set_instance_transform(i, Transform3D(Basis.IDENTITY, _tile_at(c)))
+			_tiles[c] = {"index": i, "body": _solid(_tile_at(c), Vector3(TILE, 0.2, TILE)), "gone": false}
 			if _safe.has(c):
 				# The chalk: a square drawn on it, for the camcorder only.
-				var mark := MeshInstance3D.new()
-				var q := PlaneMesh.new()
-				q.size = Vector2(TILE - 0.14, TILE - 0.14)
-				mark.mesh = q
-				mark.material_override = _chalk_square()
-				mark.layers = Entity.LAYER_MASK
-				mark.position = _tile_at(c) + Vector3.UP * 0.112
-				mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(mark)
+				chalk.set_instance_transform(marks, Transform3D(Basis.IDENTITY, _tile_at(c) + Vector3.UP * 0.112))
+				marks += 1
+	_many(_floor_tiles, _floor())
+	_many(chalk, _chalk_square()).layers = Entity.LAYER_MASK
+
+
+func _many(multi: MultiMesh, material: Material) -> MultiMeshInstance3D:
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = multi
+	mi.material_override = material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-COLS * TILE, -4.0, TILES_Z - (ROWS + 1) * TILE), Vector3(COLS * TILE * 2.0, 5.0, (ROWS + 2) * TILE))
+	add_child(mi)
+	return mi
 
 
 static func _chalk_square() -> StandardMaterial3D:
@@ -335,7 +351,8 @@ func _drop_tile(c: Vector2i) -> void:
 	(t.body as Node).queue_free()
 	Sfx.play_3d(self, to_global(_tile_at(c)), "b_crack", 2.0)
 	var tw := create_tween()
-	tw.tween_property(t.node, "position:y", -3.0, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(y: float) -> void: _floor_tiles.set_instance_transform(t.index, Transform3D(Basis(Vector3.RIGHT, y * -0.25), _tile_at(c) + Vector3.UP * y)), 0.0, -3.0, 0.7) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 # --- 2: the lamps -----------------------------------------------------------------------

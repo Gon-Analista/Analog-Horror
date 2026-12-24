@@ -71,6 +71,7 @@ const IN_CORNERS_SCHOOL := {
 
 ## Rooms with an old set in a corner (SpareTv), and with a pipe up the wall.
 const TV_ROOMS := ["bedroom", "kid", "kitchen", "study", "sewing", "storage", "breakroom", "dressing", "office", "archive", "staff"]
+const TV_ROOMS_SCHOOL := ["library", "classroom", "staff", "office", "canteen", "storage"]
 const MAX_TVS := 4
 const RISER_ROOMS := ["kitchen", "bathroom", "laundry", "storage", "pantry"]
 
@@ -400,7 +401,7 @@ func dress_rooms() -> void:
 	_rng.seed = hash([_rng.seed, "frights"])
 	for i in level.layout.rooms.size():
 		var kind := str(level.layout.rooms[i].type)
-		if kind in TV_ROOMS and level.spare_tvs.size() < MAX_TVS:
+		if kind in (TV_ROOMS_SCHOOL if school else TV_ROOMS) and level.spare_tvs.size() < MAX_TVS:
 			_spare_tv(i)
 		if kind in RISER_ROOMS and level.is_house():
 			_riser(i)

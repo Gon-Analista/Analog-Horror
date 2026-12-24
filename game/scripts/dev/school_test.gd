@@ -29,6 +29,10 @@ func run_test(p_main: Node, shots_dir: String) -> void:
 		await _tour(shots_dir)
 		get_tree().quit()
 		return
+	if args.has("--soak"):
+		await _soak()
+		get_tree().quit()
+		return
 	_check_generation()
 	_check_build()
 	await _check_boy()
@@ -404,11 +408,57 @@ func _covered(place: CaraB) -> bool:
 	return found >= 5
 
 
+## Four minutes of the night at speed, walking from tape to tape without ever
+## raising the camera nor looking at him: what he does to somebody who ignores
+## him, and that he is never stuck.
+func _soak() -> void:
+	Engine.time_scale = 4.0
+	player.net_god = true
+	var log := {"steps": 0, "screams": 0, "catches": 0, "none": 0.0}
+	boy.caught.connect(func(_p: Player) -> void: log.catches += 1)
+	var tapes := get_tree().get_nodes_in_group("pickups").filter(func(p: Node) -> bool: return (p as Pickup).kind == Pickup.Kind.TAPE)
+	run._request_pickup(String((tapes[0] as Pickup).name))
+	var cells: Array = level.layout.distances(level.nearest_walkable(level.cell_of(boy.global_position)), "U").keys().filter(func(c: Vector3i) -> bool: return level.is_walkable(c))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = run.run_seed
+	var at := level.nearest_walkable(level.cell_of(player.global_position))
+	var route: Array[Vector3i] = []
+	var step := boy.step_n
+	var phase := boy.phase
+	var idle := 0.0
+	var worst := 0.0
+	var t := 0.0
+	while t < 240.0:
+		if route.is_empty():
+			route = level.layout.path(at, cells[rng.randi() % cells.size()])
+		if not route.is_empty():
+			var next: Vector3i = route.pop_front()
+			var way := level.center(next) - level.center(at)
+			if way.length() > 0.1:
+				player.set_view(atan2(-way.x, -way.z))
+			at = next
+			player.global_position = level.center(at)
+		await _wait(0.45)
+		t += 0.45
+		if boy.step_n != step or boy.phase != phase:
+			log.steps += int(boy.step_n > step)
+			log.screams += int(boy.phase == Castigado.Phase.SCREAM and phase != Castigado.Phase.SCREAM)
+			step = boy.step_n
+			phase = boy.phase
+			idle = 0.0
+		idle += 0.45
+		worst = maxf(worst, idle)
+	Engine.time_scale = 1.0
+	_check("soak seed %d: %d steps, %d screams, %d catches in %d s; at most %.0f s without moving" % [run.run_seed, log.steps, log.screams, log.catches, int(t), worst],
+			log.catches + log.screams >= 2 and worst < 45.0, "")
+
+
 # --- pictures ------------------------------------------------------------------------------
 
 func _tour(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	boy.set_physics_process(false)
+	player.light_on = true
 	await _wait(1.0)
 	for t: String in ["classroom", "gym", "canteen", "library", "staff", "office", "restroom", "storage", "hall"]:
 		await _room_shot(t, dir, "c_" + t)
@@ -516,6 +566,14 @@ func _look(from: Vector3, at: Vector3, dir: String, shot_name: String) -> void:
 func _shot(dir: String, shot_name: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dir.path_join(shot_name + ".png"))
+	print("PERF %s draws=%d shadowed=%d" % [shot_name, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), _shadowed()])
+
+
+func _shadowed() -> int:
+	var n := 0
+	for l: Light3D in get_tree().root.find_children("*", "Light3D", true, false):
+		n += int(l.is_visible_in_tree() and l.shadow_enabled and l.light_energy > 0.0 and l.global_position.distance_to(player.global_position) < 14.0)
+	return n
 
 
 func _check(what: String, ok: bool, detail: String) -> void:

@@ -62,8 +62,8 @@ const FLASH_REACH := 4.5
 const CATCH := 1.0
 ## Quiet between hunts (less in company, much less with all the tapes), and
 ## after taking someone.
-const CALM_MIN := 13.0
-const CALM_MAX := 20.0
+const CALM_MIN := 18.0
+const CALM_MAX := 28.0
 const CALM_FED := 16.0
 const CROWD_MULT := 0.8
 const RAGE_MULT := 0.5
@@ -268,9 +268,9 @@ func _physics_process(delta: float) -> void:
 		_clock += delta
 		_flash_immune = maxf(0.0, _flash_immune - delta)
 		_relay_in = maxf(0.0, _relay_in - delta)
-		for p: Player in _immune.keys():
+		for p: Variant in _immune.keys():  # (whoever left the game is no Player any more)
 			_immune[p] = float(_immune[p]) - delta
-			if _immune[p] <= 0.0:
+			if _immune[p] <= 0.0 or not is_instance_valid(p):
 				_immune.erase(p)
 		var here := _here()
 		_watch_them(here, delta)

@@ -71,6 +71,19 @@ func _rules() -> void:
 	var far := frights.tense([player])
 	e.mode = Entity.Mode.CHASE
 	var hunting := frights.tense([player])
+	if e is Castigado:
+		# (He is always at somebody's back: close is his last steps.)
+		var boy := e as Castigado
+		var before := [boy.phase, boy.step_n]
+		boy.phase = Castigado.Phase.STALK
+		boy.step_n = 3
+		close = frights.tense([player])
+		boy.step_n = 0
+		far = frights.tense([player])
+		boy.phase = Castigado.Phase.CHASE
+		hunting = frights.tense([player])
+		boy.phase = before[0]
+		boy.step_n = before[1]
 	e.state = was[0]
 	e.mode = was[1]
 	e.global_position = was[2]
@@ -103,6 +116,8 @@ func _rules() -> void:
 		_check("frights: %s goes off, not twice, and then a long rest" % kind, ok and not frights.can(s) and frights.rest >= Tuning.FRIGHT_REST_MIN and not frights.may(),
 				"done=%s again=%s rest=%.0f moved=%.2f" % [ok, frights.can(s), frights.rest, (s.thing as Node3D).global_position.distance_to(before) if s.thing else 0.0])
 	frights.rest = 0.0
+	while frights.gone_off.size() < Tuning.FRIGHT_MAX and kinds.size() < Tuning.FRIGHT_MAX:
+		frights.gone_off.append(kinds[0])  # (fewer kinds here than frights in a night)
 	_check("frights: only a few in a night", frights.gone_off.size() >= Tuning.FRIGHT_MAX and not frights.may(), str(frights.gone_off))
 
 

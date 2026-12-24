@@ -10,8 +10,8 @@ import numpy as np
 
 import rec_music
 from rec_audio import (LEVELS, SR, bp, cut, echo, ending, fill, hp, hump, join, lay, lp, norm, rec, reverb, rng_of, room, saturate,
-    say, shadow, shape, silence, snow, sound, speed, strikes, stutter, takes, tape, tape_stop, together, vcr,
-    whispered)
+    say, shadow, shape, silence, snow, sound, speed, strikes, stutter, takes, tape, target, tape_stop, together, vcr,
+    whispered, worn)
 
 HALL = ((0.13, 0.3), (0.27, 0.2), (0.41, 0.13), (0.58, 0.08))
 LOW, OLD, GIRL = 4, 9, 1   # the voices that read for her
@@ -40,13 +40,16 @@ def her(text: str, seconds: float, deep: float = 0.72, child: float = 0.28, beas
     return breathed_in(x[:n], before) if before else x
 
 
-def on_tape(x, wow=0.03, dull=3600, drops=1, drag=0.6, stop=0.0, hall=HALL, tail=0.8):
-    x = vcr(np.concatenate([x, silence(0.1)]), wow, dull, drops, [(len(x) / SR * drag, 0.22, 0.25)] if drag else ())
+def on_tape(x, wow=0.03, dull=3600, drops=1, drag=0.6, stop=0.0, hall=HALL, tail=0.8, metal=0.32, metal_hz=41, grit=0.5):
+    x = echo(np.concatenate([x, silence(tail)]), hall)   # (the room is on the tape too)
+    x = ending(lp(hp(reverb(x, 1.2, 0.13, 3000), 180), 6000), tail * 0.8)
+    spoken = len(x) / SR - tail
+    runs_on = (stop + tail * 0.6) * 0.45 if stop else 0.0   # (what stopping it eats)
+    x = np.concatenate([x, np.zeros(max(0, target() + int(runs_on * SR) - len(x)))])   # the tape is still turning when she is done
+    x = worn(x, wow * 1.25, dull * 0.62, drops + 1, [(spoken * drag, 0.32, 0.28)] if drag else (), metal, metal_hz, grit=grit)
     if stop:
-        x = tape_stop(x, stop)
-    x = echo(np.concatenate([x, silence(tail)]), hall)
-    x = lp(hp(reverb(x, 1.2, 0.13, 3000), 180), min(9000, dull * 1.8), 4)
-    return ending(x, tail * 0.9)
+        x = tape_stop(x, stop + tail * 0.6)
+    return x
 
 
 # --- what she says --------------------------------------------------------------------
@@ -79,7 +82,7 @@ def voice_whisper():
     for at, name in ((0.3, "oga/eat-1"), (1.2, "oga/eat-4"), (2.0, "oga/squish-3")):
         lay(x, hump(cut(rec(name, 0.9), 0.09)), at, 0.13)
     x *= 0.55 + 0.45 * np.sin(2 * np.pi * 0.4 * np.arange(len(x)) / SR + 1.0) ** 2
-    return room(x, 0.3, 0.1, 5000, 0.0)
+    return worn(room(x, 0.3, 0.1, 5000, 0.0), 0.03, 3600, 1, metal=0.25, hiss=0.035)
 
 
 @takes("voice_where", 3)
@@ -300,7 +303,7 @@ def chase_scream(v):
             lay(x, hump(cut(rec("oga/horse-1", 0.95)[::-1], 0.22)), at, 0.4)
         at += 0.24
     x = echo(np.concatenate([x, silence(0.25)]), ((0.08, 0.25), (0.17, 0.14), (0.3, 0.07)))
-    return saturate(norm(x), 2.0)
+    return worn(saturate(norm(x), 3.0), 0.02, 4600, 1, metal=0.28, metal_hz=33, bits=5, grit=0.45, hiss=0.03, copies=1)
 
 
 @sound("wake_cry")
@@ -324,14 +327,15 @@ def wake_cry():
     lay(x, hump(cut(rec("oga/horse-1", 0.8)[::-1], 0.5)), 3.25, 0.2)
     x = saturate(norm(x), 3.0)
     x = echo(np.concatenate([x, silence(0.7)]), ((0.21, 0.36), (0.43, 0.24), (0.7, 0.14)))
-    return lp(reverb(x, 1.7, 0.4, 2600), 3400)
+    return worn(reverb(x, 1.7, 0.4, 2600), 0.035, 2500, 2, [(1.9, 0.3, 0.3)], metal_hz=47, hiss=0.025)
 
 
 # --- her body ---------------------------------------------------------------------------------
 
 def near(x, tail: float = 0.35):
     """In the room with you, on the same worn tape as her voice."""
-    return lp(tape(hp(room(norm(x), 0.7, 0.14, 3200, tail), 110), wow=0.008), 7500)
+    x = hp(room(norm(x), 0.7, 0.14, 3200, tail), 110)
+    return worn(x, 0.018, 4600, 1, metal=0.2, metal_hz=57, bits=6, grit=0.4, hiss=0.022)
 
 
 @takes("visita_bones", 3)
@@ -372,8 +376,8 @@ def visita_throat(v):
     lay(x, cut(croak, d, 0.6), 0.0, 0.9)
     lay(x, cut(rec("oga/frog-2", 0.36), d, 0.6), 0.25, 0.5)
     lay(x, cut(rec("oga/zombie-2", 0.42), d, 0.8), 0.0, 0.4)
-    lay(x, hump(fill(bp(rec("oga/whoosh-3", 0.6), 500, 3000), d)), 0.0, 0.07)
-    return near(x)
+    lay(x, hump(fill(bp(rec("oga/whoosh-3", 0.6), 500, 3000), d)), 0.0, 0.12)
+    return near(hp(x, 260) + bp(x, 900, 3000, 1) * 1.6)
 
 
 @takes("visita_teeth", 2)
@@ -463,7 +467,7 @@ def neck_breath():
         lay(x, hump(cut(rec("oga/frog-1", 0.27 + 0.03 * k), b * 0.9, 0.5)), at + 0.1, 0.3)
         lay(x, hump(cut(lp(rec("oga/zombie-2", 0.42), 800), b)), at, 0.28)
         at += b + 0.5 + 0.2 * k
-    return lp(x, 5200)
+    return worn(x, 0.015, 3800, 1, metal=0.2, metal_hz=33, grit=0.35, hiss=0.02, is_loop=True)
 
 
 LEN_NECK = LEVELS["neck_breath"]["samples"]
@@ -504,7 +508,7 @@ def filmed_sting():
     lay(x, rec("kit/cinematic-hits/cinematic-drum-big", 0.8), 0.0, 0.5)
     lay(x, rec("kit/mechanical/mechanical-latch-heavy"), 0.0, 0.35)
     lay(x, rec("kit/mechanical/mechanical-switch-heavy", 0.8), 0.82, 0.25)
-    return lp(saturate(norm(x), 1.5), 3000)
+    return worn(saturate(norm(x), 1.5), 0.02, 3000, 1, metal=0.15, hiss=0.03)
 
 
 @sound("break_free")
@@ -516,7 +520,7 @@ def break_free():
     lay(x, cut(rec("sp/vinyl_scratch", 0.8), 0.33), 0.03, 0.45)
     lay(x, rec("oga/zombie-5", 0.75), 0.05, 0.9)
     lay(x, cut(rec("oga/squish-1", 0.7), 0.4), 0.12, 0.2)
-    return lp(saturate(norm(x), 2.2), 6500)
+    return worn(saturate(norm(x), 2.2), 0.03, 4200, 1, metal=0.3, hiss=0.03)
 
 
 @sound("rage")
@@ -536,8 +540,8 @@ def rage():
     x += np.interp(np.arange(n) * 2.2, np.arange(len(song)), song) * 0.7
     lay(x, rec("kit/cinematic-hits/cinematic-slam-massive"), 0.0, 1.0)
     lay(x, rec("fx/Moments/Boom-Low-Distant"), 0.0, 0.8)
-    x = saturate(norm(x), 4.0) * np.clip((d - np.arange(n) / SR) / 0.7, 0, 1)
-    return saturate(echo(x, ((0.13, 0.4), (0.29, 0.25), (0.47, 0.15))), 2.2)
+    x = worn(saturate(norm(x), 4.0), 0.03, 4200, 1, metal=0.25, metal_hz=61, bits=5, hiss=0.02, copies=1) * np.clip((d - np.arange(n) / SR) / 0.7, 0, 1)
+    return saturate(echo(x, ((0.13, 0.4), (0.29, 0.25), (0.47, 0.15))), 3.4)
 
 
 @sound("caught")
@@ -561,8 +565,8 @@ def caught():
     song = rec_music.song()
     x += np.interp(np.arange(n) * 1.9, np.arange(len(song)), song) * 0.7
     x += snow(n) * (np.sin(2 * np.pi * 18 * t) > 0.2) * 0.3
-    x = saturate(norm(x), 5.0)
-    x = saturate(tape_stop(x, 0.35), 2.0) * np.interp(t, [0, 0.3, 0.56, 0.6, 1.9], [1, 0.9, 0.35, 1, 1])   # (a breath before the lunge)
+    x = worn(saturate(norm(x), 5.0), 0.02, 5200, 0, metal=0.28, metal_hz=61, bits=5, hiss=0.03, copies=1)
+    x = saturate(tape_stop(x, 0.35), 2.6) * np.interp(t, [0, 0.3, 0.56, 0.6, 1.9], [1, 0.9, 0.35, 1, 1])   # (a breath before the lunge)
     x[:40] *= np.linspace(0, 1, 40)
     return x
 

@@ -534,15 +534,20 @@ func _tapes_button() -> Button:
 func _night_button() -> Button:
 	var b := _button(_night_label(), func() -> void: pass)
 	b.pressed.connect(func() -> void:
-		Net.night = Net.Night.STATION if Net.night == Net.Night.HOUSE else Net.Night.HOUSE
+		Net.night = ((Net.night + 1) % Net.Night.size()) as Net.Night
 		b.text = b.text.left(2) + _night_label()
 		_refresh_lobby())
-	b.tooltip_text = tr("Noche 1: la casa y la Visita · noche 2: la emisora y la Presentadora")
+	b.tooltip_text = tr("Noche 1: la casa y la Visita · noche 2: la emisora y la Presentadora · noche 3: el colegio y el Castigado")
 	return b
 
 
 func _night_label() -> String:
-	return tr("NOCHE 1 · LA CASA") if Net.night == Net.Night.HOUSE else tr("NOCHE 2 · LA EMISORA")
+	match Net.night:
+		Net.Night.STATION:
+			return tr("NOCHE 2 · LA EMISORA")
+		Net.Night.SCHOOL:
+			return tr("NOCHE 3 · EL COLEGIO")
+	return tr("NOCHE 1 · LA CASA")
 
 
 func _mode_label() -> String:

@@ -19,6 +19,9 @@ var _thanks: Label
 var station := false
 ## The end of the first night offers the second (host: N).
 var offer_station := false
+## The third night (the school, El Castigado), and the end of the second offering it.
+var school := false
+var offer_school := false
 
 
 func _ready() -> void:
@@ -47,6 +50,11 @@ func show_intro(player_count: int, tapes: int, entity_name := "") -> void:
 	if station:
 		# The second night: the master tapes, the Presentadora, the loading dock.
 		_show(Color.BLACK, tr("15-OCT-1989 · 03:10 · CANAL 9 · ESTUDIOS · %s\n\n1. ENCUENTRA %d MÁSTERES DEL PROGRAMA\n2. SAL POR EL MUELLE DE CARGA\n\nLa presentadora dirige un concurso: obedece solo si dice «Canal 9 dice». Si pierdes una prueba, va a por ti.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)") % [crew, tapes])
+		_text.add_theme_font_size_override("font_size", FONT_SIZE - 3)
+		_waiting_intro = true
+		return
+	if school:
+		_show(Color.BLACK, tr("16-OCT-1989 · 02:40 · COLEGIO PÚBLICO DEL BARRIO · %s\n\n1. ENCUENTRA %d CINTAS DE LA FUNCIÓN\n2. SAL POR DONDE ENTRASTE\n\nEl Castigado sigue de cara a la pared. Con la cámara, obedece. Con los ojos, no: si le miras, grita y corre a por ti.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)") % [crew, tapes])
 		_text.add_theme_font_size_override("font_size", FONT_SIZE - 3)
 		_waiting_intro = true
 		return
@@ -108,7 +116,7 @@ func show_escaped(tapes: int, needed: int, time: float, crew: int, escaper: Stri
 	col.add_theme_constant_override("separation", 3)
 	add_child(col)
 	col.add_child(_win_label(tr("CINTA RECUPERADA"), 20, WIN_ACCENT))
-	col.add_child(_win_label(tr("15-OCT-89 · CANAL 9 · MÁSTERES") if station else tr("14-OCT-89 · «¡TE ESTOY VIENDO!»"), 11, WIN_DIM))
+	col.add_child(_win_label(tr("16-OCT-89 · COLEGIO · FUNCIÓN ESCOLAR") if school else tr("15-OCT-89 · CANAL 9 · MÁSTERES") if station else tr("14-OCT-89 · «¡TE ESTOY VIENDO!»"), 11, WIN_DIM))
 	var lines := [tr("Cintas: %d/%d") % [tapes, needed], tr("Tiempo: %s") % _clock(time)]
 	if crew > 1:
 		lines.append(tr("Salió primero: %s") % escaper)
@@ -257,6 +265,8 @@ static func _corrupt(word: String) -> String:
 func _next_line(is_host: bool) -> String:
 	if is_host and offer_station:
 		return tr("R: otra noche · N: la emisora · M: menú")
+	if is_host and offer_school:
+		return tr("R: otra noche · N: el colegio · M: menú")
 	return tr("R: otra noche · M: menú") if is_host else tr("Esperando al anfitrión · M: menú")
 
 

@@ -638,8 +638,76 @@ def ceiling_tiles():
     return s
 
 
+# --- the school (the third night) ---------------------------------------------------------
+
+def wall_school():
+    """Plaster: gloss petrol blue to 1.3 m, limewash above, thirty years of
+    shoulders, satchels and pencils along it."""
+    s = Surface(41, (164, 157, 134), WALL_H, 0.9)
+    low = s.up < 1.3
+    s.rgb = np.where(low[..., None], np.array([52, 74, 84]) / 255, s.rgb)
+    s.rough = np.where(low, 0.38, 0.9)
+    s.z = 0.0007 * s.noise(0.05) + 0.0003 * s.noise(0.012)
+    s.shade(1 + 0.035 * s.noise(0.02, 0.05) * np.where(low, 0.6, 1.0))
+    s.tint((92, 40, 34), 0.95 * (np.abs(s.up - 1.315) < 0.02))
+    # The paint coming off in scabs, the plaster under it going grey.
+    where = s.noise(0.022) + 0.8 * s.cloud(0.3) + 0.8 * np.clip(1 - s.up / 0.7, 0, 1)
+    chip = low & (where > 2.7)
+    rim = gaussian_filter(chip.astype(float), 1.3, mode="wrap") * ~chip
+    s.tint((140, 132, 112), 0.85 * chip)
+    s.z -= 0.0016 * chip
+    s.rough = np.where(chip, 0.97, s.rough)
+    s.shade(1 + 0.3 * rim)
+    # Rubbed pale at the height of the shoulders, grey hands above the line.
+    s.shade(1 + 0.12 * np.exp(-((s.up - 0.95) / 0.16) ** 2) * np.clip(s.cloud(0.25), 0, 1.5))
+    s.tint((70, 62, 50), 0.3 * np.exp(-((s.up - 1.42) / 0.1) ** 2) * np.clip(s.cloud(0.12), 0, 1.4))
+    for _ in range(46):  # scratched with compasses, or a pencil dragged along
+        x, y, l = s.rng.uniform(0, SIDE), s.rng.uniform(0.5, 1.45), s.rng.uniform(0.04, 0.5)
+        dx = s.wrap(x)
+        m = (np.abs(dx) < l / 2) & (np.abs(s.up - y - s.rng.uniform(-0.25, 0.25) * dx - 0.01 * np.sin(dx * 30)) < 0.55 / D)
+        s.tint((150, 146, 128) if y < 1.3 else (72, 68, 60), 0.5 * m)
+    s.cracks(5, 1.1)
+    s.soil(1.1)
+    s.damp(1.1)
+    return s
+
+
+def floor_terrazzo():
+    """Terrazzo in 0.4 m slabs: chips of stone in grey cement, polished
+    along the way everyone walked."""
+    s = Surface(42, (112, 106, 94), rough=0.35)
+    t = 0.4
+    n, edge, z = tiles(s, t, t, joint=0.002, bevel=0.002, lip=0.0006)
+    s.shade(each(s, n, 0.9, 1.06))
+    for color, sigma, cut in (((158, 148, 124), 0.0075, 1.15), ((52, 48, 46), 0.006, 1.5), ((104, 58, 44), 0.007, 1.95), ((176, 170, 152), 0.0045, 1.7)):
+        s.tint(color, 0.85 * np.clip((s.noise(sigma) - cut) / 0.12, 0, 1))
+    worn = np.clip(0.5 + 0.55 * s.cloud(0.5), 0, 1)
+    s.rough = 0.22 + 0.42 * worn
+    s.z = z
+    s.shade(np.where(edge < 0.8 / D, 0.6, 1.0))
+    s.cracks(4, 0.8, 0.001)
+    s.shade(1 + 0.07 * s.cloud(0.6))
+    s.damp(0.7)
+    return s
+
+
+def floor_gym():
+    """The gym's boards, varnished, with the courts' lines one over another."""
+    s = Surface(43, (0, 0, 0))
+    boards(s, 44, (124, 84, 48), 0.1, gloss=0.3)
+    wear = np.clip(0.8 + 0.35 * s.noise(0.04), 0.2, 1)
+    s.tint((148, 142, 122), 0.7 * wear * (np.abs(s.x - 1.0) < 0.025))
+    s.tint((96, 34, 28), 0.7 * wear * (np.abs(s.y - 2.6) < 0.025))
+    r = np.hypot(s.x - 2.6, s.y - 1.3)
+    s.tint((44, 62, 88), 0.65 * wear * (np.abs(r - 0.9) < 0.022))
+    s.shade(1 + 0.07 * s.cloud(0.5))
+    s.damp(0.8)
+    return s
+
+
 SURFACES = [wallpaper, wallpaper_bed, wallpaper_kid, wallpaper_study, wall_tile, floor_wood, floor_tile, ceiling,
-            wall_block, wall_studio, floor_lino, floor_studio, carpet, ceiling_tiles]
+            wall_block, wall_studio, floor_lino, floor_studio, carpet, ceiling_tiles,
+            wall_school, floor_terrazzo, floor_gym]
 
 
 def drawn_finer(fn, times, path):

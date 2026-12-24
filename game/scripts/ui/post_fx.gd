@@ -79,6 +79,10 @@ func _process(_delta: float) -> void:
 ## signal, to the naked eye too; more when she runs at you, and in a spike
 ## when the picture of her jumps or freezes.
 func _signal_loss(p: Player) -> float:
+	var boy := _entity as Castigado
+	if boy and not p.away:
+		# (He is no footage; the camcorder's picture jumps when he obeys it.)
+		return clampf(boy.glitch * clampf(1.0 - p.global_position.distance_to(boy.global_position) / 14.0, 0.0, 1.0), 0.0, 0.7)
 	var pr := _entity as Presenter
 	if pr == null or pr.state == Entity.State.DORMANT or not pr.visible:
 		return 0.0

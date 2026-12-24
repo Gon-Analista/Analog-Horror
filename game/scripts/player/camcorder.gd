@@ -50,9 +50,10 @@ func _process(delta: float) -> void:
 		else:
 			_was_held = held
 		raise = move_toward(raise, 1.0 if held else 0.0, delta / Tuning.CAMCORDER_RAISE_TIME)
-		if filming:
+		if filming and not _player.away:  # (the Cara B asks for it all the time: it is free there)
 			var drain := Tuning.BATTERY_DRAIN * (Tuning.SOLO_BATTERY_MULT if Net.is_solo() else 1.0)
 			battery = maxf(0.0, battery - drain * delta)
+		if filming:
 			tape_time += delta
 		if filming != _was_filming:
 			_was_filming = filming

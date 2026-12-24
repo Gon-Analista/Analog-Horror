@@ -23,6 +23,9 @@ func run_test(main: Node) -> void:
 	if run.entity_peer != 0:
 		await _versus(main, run, me)
 		return
+	if main.entity is Castigado:
+		await _school(main, run, me)
+		return
 	if multiplayer.is_server():
 		run._wake_entity.rpc()  # the tapes appear with it
 	await _wait(1.0)
@@ -133,3 +136,72 @@ func _versus(main: Node, run: Run, me: Player) -> void:
 		Net.test_role, run.entity_peer, run.pilot != null, host.alive if host else false, main.entity.state, run.phase])
 	await _wait(1.0 if not multiplayer.is_server() else 2.5)
 	get_tree().quit()
+
+
+## With "--school": the guest looks at him, runs, is caught and dragged to the
+## Cara B, comes back, is caught again and stays there. The host decides; both
+## machines must tell the same story.
+func _school(main: Node, run: Run, me: Player) -> void:
+	var boy: Castigado = main.entity
+	var hosting := multiplayer.is_server()
+	var line := run.level.find_line(8)
+	var dir: Vector2i = line[1]
+	var start: Vector3i = line[0]
+	var here := run.level.center(start)
+	var there := run.level.center(start + Vector3i(dir.x * 7, 0, dir.y * 7))
+	if hosting:
+		run._wake_entity.rpc()
+	else:
+		me.global_position = here
+		me.set_view(atan2(-dir.x, -dir.y))
+		me.light_on = true
+	await _wait(1.5)
+	var guest: Player = me
+	for p: Player in run.players.values():
+		if p.peer_id != 1:
+			guest = p
+	if hosting:
+		boy.state = Entity.State.STALKING
+		boy.target = guest
+		boy.target_id = guest.peer_id
+		boy._go_phase(Castigado.Phase.STALK, Entity.Mode.STALK, "prueba de red")
+		boy.step_n = 2
+		boy._next_step = 99.0
+		boy.global_position = there
+		boy.net_pos = there
+	await _wait(1.6)
+	print("NETBOY role=%s phase=%s pose=%d target_is_guest=%s at=%s" % [Net.test_role, Castigado.Phase.keys()[boy.phase], boy.look, boy.target_id == guest.peer_id,
+			str(boy.global_position.snapped(Vector3.ONE))])
+	# (He gets there: the guest does not move.)
+	await _until(func() -> bool: return guest.away, 8.0)
+	await _wait(2.2)
+	print("NETDRAG role=%s away=%s alive=%s place=%s host_phase=%d" % [Net.test_role, guest.away, guest.alive, str(guest.global_position.snapped(Vector3(8, 8, 8))), run.phase])
+	if not hosting:
+		# Too soon to be honest: the host must not believe it.
+		(run.cara_b[me.peer_id] as CaraB).home_door().use()
+	await _wait(1.0)
+	print("NETHASTE role=%s away=%s" % [Net.test_role, guest.away])
+	if hosting:
+		run._drag_since[guest.peer_id] = run.time - 30.0
+	await _wait(0.5)
+	if not hosting:
+		run._request_return.rpc_id(1)
+	await _wait(1.5)
+	print("NETBACK role=%s away=%s alive=%s in_school=%s" % [Net.test_role, guest.away, guest.alive, guest.global_position.x < 200.0])
+	if hosting:
+		run._on_caught(guest)
+	await _until(func() -> bool: return guest.away, 4.0)
+	await _wait(3.0)
+	if not hosting:
+		(run.cara_b[me.peer_id] as CaraB).ink = 2.3
+	await _until(func() -> bool: return not guest.alive, 10.0)
+	await _wait(0.5)
+	print("NETSTAY role=%s alive=%s away=%s phase=%d" % [Net.test_role, guest.alive, guest.away, run.phase])
+	await _wait(1.0 if not hosting else 2.5)
+	get_tree().quit()
+
+
+func _until(done: Callable, most: float) -> void:
+	while most > 0.0 and not done.call():
+		await _wait(0.1)
+		most -= 0.1

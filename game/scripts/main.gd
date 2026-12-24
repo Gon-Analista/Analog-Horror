@@ -10,6 +10,7 @@ extends Node
 ##   --shots <dir>   fixed camera tour that saves screenshots and quits
 ##   --smoke         checks the core rules headless and quits
 ##   --frights-only  with --smoke or --shots: the building's own frights (FrightTest)
+##   --school        the third night (the school, El Castigado); same flags
 ##   --station       the second night (Canal 9, the Presentadora); with --smoke or
 ##                   --shots, its own checks and tour
 
@@ -48,23 +49,22 @@ func _ready() -> void:
 	Net.tape_count = clampi(Net.tape_count, HouseGenerator.MIN_TAPES, HouseGenerator.MAX_TAPES)
 	if args.has("--station"):
 		Net.night = Net.Night.STATION
+	elif args.has("--school"):
+		Net.night = Net.Night.SCHOOL
 	if i < 0 and (args.has("--smoke") or args.has("--shots")):
 		run_seed = 1
 	var station := Net.night == Net.Night.STATION
+	var school := Net.night == Net.Night.SCHOOL
 	var tv: TvBroadcast = null
 	if station:
 		# The second night: Canal 9's studios, and the Presentadora in place
 		# of the Visita (the same node name and path on every machine).
-		var announcer := (load("res://scenes/presenter.tscn") as PackedScene).instantiate() as Presenter
-		var at := entity.get_index()
-		entity.name = "VisitaUnused"
-		world.remove_child(entity)
-		entity.queue_free()
-		announcer.name = "Entity"
-		world.add_child(announcer)
-		world.move_child(announcer, at)
-		entity = announcer
+		_replace_entity("res://scenes/presenter.tscn")
 		level.build(StationGenerator.generate(run_seed, Net.tape_count), run_seed)
+	elif school:
+		# The third: the neighbourhood's school, and El Castigado.
+		_replace_entity("res://scenes/castigado.tscn")
+		level.build(SchoolGenerator.generate(run_seed, Net.tape_count), run_seed)
 	else:
 		# The house: generated from the run's seed, sized for the tapes.
 		level.build(HouseGenerator.generate(run_seed, Net.tape_count), run_seed)
@@ -118,6 +118,12 @@ func _ready() -> void:
 		$UILayer.add_child(night)
 		$UILayer.move_child(night, 0)  # (under the viewfinder and the HUD)
 		night.setup(run, entity as Presenter)
+	elif school:
+		var night := SchoolNight.new()
+		night.name = "SchoolNight"
+		$UILayer.add_child(night)
+		$UILayer.move_child(night, 0)
+		night.setup(run, entity as Castigado)
 	var frights := Frights.new()
 	frights.setup(level, run)
 	world.add_child(frights)
@@ -127,11 +133,17 @@ func _ready() -> void:
 	sounds.setup(level, run)
 	world.add_child(sounds)
 	var ambience := AudioStreamPlayer.new()
-	ambience.stream = Sfx.get_stream("station_ambience" if station else "house_ambience", true)
-	ambience.volume_db = -18.0 if station else -20.0  # the air of the place: there, but under everything
+	ambience.stream = Sfx.get_stream("station_ambience" if station else "school_ambience" if school else "house_ambience", true)
+	ambience.volume_db = -18.0 if station or school else -20.0  # the air of the place: there, but under everything
 	ambience.bus = "Effects"
 	add_child(ambience)
 	ambience.play()
+	if school:
+		# In the Cara B, nothing of the school's.
+		run.dragged.connect(func(_p: Player, _at: CaraB) -> void: create_tween().tween_property(ambience, "volume_db", -60.0, 0.4))
+		run.given_back.connect(func(p: Player) -> void:
+			if p == player:
+				create_tween().tween_property(ambience, "volume_db", -18.0, 2.0))
 	# Watching the TV, only the TV: the air of the house goes quiet.
 	run.read.connect(func(open: bool) -> void:
 		create_tween().tween_property(ambience, "volume_db", -60.0 if open else -20.0, 0.6))
@@ -148,6 +160,11 @@ func _ready() -> void:
 		var st := StationTest.new()
 		add_child(st)
 		st.run_test(self, args[shots + 1] if shots >= 0 and shots + 1 < args.size() else "")
+	elif school and (args.has("--smoke") or shots >= 0) and not args.has("--scare-only"):
+		run.start(run_seed, true)
+		var sch := SchoolTest.new()
+		add_child(sch)
+		sch.run_test(self, args[shots + 1] if shots >= 0 and shots + 1 < args.size() else "")
 	elif args.has("--smoke"):
 		run.start(run_seed, true)
 		var smoke := SmokeTest.new()
@@ -215,6 +232,20 @@ func _update_filter() -> void:
 	var ratio := float(get_viewport().get_visible_rect().size.y) * get_viewport().get_final_transform().get_scale().y / float(world.size.y)
 	var whole := absf(ratio - roundf(ratio)) < 0.05
 	$WorldView.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if whole else CanvasItem.TEXTURE_FILTER_LINEAR
+
+
+## The other nights have someone else in place of the Visita (the same node
+## name and path on every machine).
+func _replace_entity(scene: String) -> void:
+	var other := (load(scene) as PackedScene).instantiate() as Entity
+	var at := entity.get_index()
+	entity.name = "VisitaUnused"
+	world.remove_child(entity)
+	entity.queue_free()
+	other.name = "Entity"
+	world.add_child(other)
+	world.move_child(other, at)
+	entity = other
 
 
 ## One body per player of the session, with the same names on every

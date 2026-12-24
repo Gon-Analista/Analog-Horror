@@ -1,8 +1,9 @@
 class_name FurnitureKit
 extends RefCounted
-## What is modelled in Blender, in two sheets: the furniture and props
+## What is modelled in Blender, in three sheets: the furniture and props
 ## (tools/gen_furniture_3d.py) and what the building is finished with,
-## panelling, casings, cornices (tools/gen_building.py). Each sheet is one
+## panelling, casings, cornices (tools/gen_building.py); and what only the
+## school has (tools/gen_school.py). Each sheet is one
 ## .glb with a mesh per piece, one texture and one material. What is placed
 ## with add() is merged into meshes with a single surface: the furniture by
 ## room, so a furnished room is one draw call however much there is in it
@@ -11,7 +12,7 @@ extends RefCounted
 ## Pieces that go against a wall have their back at z = 0 and come out
 ## towards +z; the rest are centred on the floor, their front towards +z.
 
-const SHEETS := ["furniture", "building"]
+const SHEETS := ["furniture", "building", "school"]
 ## Big rooms (the station's corridors) are split in blocks this wide, so
 ## there is something to cull.
 const BLOCK := 8.0

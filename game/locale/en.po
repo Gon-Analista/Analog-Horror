@@ -7,139 +7,155 @@ msgstr ""
 "Language: en\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: scripts/core/run.gd:313
+#: scripts/core/run.gd:326
 msgid "No llevas cámara: quédate cerca de quien la lleva"
 msgstr "You have no camcorder: stay close to whoever has one"
 
-#: scripts/core/run.gd:385
+#: scripts/core/run.gd:400
 msgid "%s se ha desconectado"
 msgstr "%s has disconnected"
 
-#: scripts/core/run.gd:410
+#: scripts/core/run.gd:426
 msgid "No te caben más baterías"
 msgstr "You can't carry more batteries"
 
-#: scripts/core/run.gd:464
+#: scripts/core/run.gd:482
 msgid "Algo la sujeta desde el otro lado"
 msgstr "Something is holding it from the other side"
 
-#: scripts/core/run.gd:545
+#: scripts/core/run.gd:563
 msgid "Ya llevas una cámara"
 msgstr "You already have a camcorder"
 
-#: scripts/core/run.gd:556
+#: scripts/core/run.gd:574
 msgid "No llevas baterías"
 msgstr "You have no batteries"
 
-#: scripts/core/run.gd:558
+#: scripts/core/run.gd:576
 msgid "No llevas cámara"
 msgstr "You have no camera"
 
-#: scripts/core/run.gd:560
+#: scripts/core/run.gd:578
 msgid "La cámara ya está cargada"
 msgstr "The camera is fully charged"
 
-#: scripts/core/run.gd:567
+#: scripts/core/run.gd:585
 msgid "Batería cargada"
 msgstr "Battery charged"
 
-#: scripts/core/run.gd:633
+#: scripts/core/run.gd:651
 msgid "Has soltado la cámara"
 msgstr "You dropped the camcorder"
 
-#: scripts/core/run.gd:633
+#: scripts/core/run.gd:651
 msgid "%s ha soltado la cámara"
 msgstr "%s dropped the camcorder"
 
-#: scripts/core/run.gd:684
-msgid "Se oyen cintas rebobinándose por toda la casa"
-msgstr "Tapes are rewinding all over the house"
+#: scripts/core/run.gd:738
+msgid "Se ha llevado a %s a la Cara B"
+msgstr "He has taken %s to Side B"
 
-#: scripts/core/run.gd:704
-msgid "Llevas la cámara (%d%%)"
-msgstr "You have the camcorder (%d%%)"
+#: scripts/core/run.gd:850
+msgid "Has vuelto de la Cara B"
+msgstr "You are back from Side B"
 
-#: scripts/core/run.gd:706
-msgid "%s lleva la cámara"
-msgstr "%s has the camcorder"
+#: scripts/core/run.gd:855
+msgid "%s ha vuelto de la Cara B"
+msgstr "%s is back from Side B"
 
-#: scripts/core/run.gd:710
-msgid "Batería guardada"
-msgstr "Battery stored"
+#: scripts/core/run.gd:869
+msgid "%s se queda en la Cara B"
+msgstr "%s stays on Side B"
 
-#: scripts/core/run.gd:720
-msgid "¡Tienen todas las cintas! Van a la puerta de entrada"
-msgstr "They have all the tapes! They're heading for the front door"
-
-#: scripts/core/run.gd:723
-msgid "¡TENÉIS TODAS LAS CINTAS!"
-msgstr "YOU HAVE ALL THE TAPES!"
-
-#: scripts/core/run.gd:723
-msgid "¡TIENES TODAS LAS CINTAS!"
-msgstr "YOU HAVE ALL THE TAPES!"
-
-#: scripts/core/run.gd:724
-msgid "Salid por la puerta por la que entrasteis"
-msgstr "Get out through the door you came in by"
-
-#: scripts/core/run.gd:724
-msgid "Sal por la puerta por la que entraste"
-msgstr "Get out through the door you came in by"
-
-#: scripts/core/run.gd:725
-msgid "▶ Volved a la puerta de entrada"
-msgstr "▶ Back to the front door"
-
-#: scripts/core/run.gd:725
-msgid "▶ Vuelve a la puerta de entrada"
-msgstr "▶ Back to the front door"
-
-#: scripts/core/run.gd:727
-msgid "¡Corred a la furgoneta!"
-msgstr "Everyone, run to the van!"
-
-#: scripts/core/run.gd:727
-msgid "¡Corre a la furgoneta!"
-msgstr "Run to the van!"
-
-#: scripts/core/run.gd:729
-msgid "%s encontró una cinta (%d de %d)"
-msgstr "%s found a tape (%d of %d)"
-
-#: scripts/core/run.gd:731
-msgid "Cinta %d de %d"
-msgstr "Tape %d of %d"
-
-#: scripts/core/run.gd:764
-msgid "Se ha ido la luz"
-msgstr "The power is out"
-
-#: scripts/core/run.gd:798
+#: scripts/core/run.gd:878 scripts/core/run.gd:1016
 msgid "Clic: cambiar de cámara"
 msgstr "Click: switch camera"
 
-#: scripts/core/run.gd:801
+#: scripts/core/run.gd:902
+msgid "Se oyen cintas rebobinándose por toda la casa"
+msgstr "Tapes are rewinding all over the house"
+
+#: scripts/core/run.gd:922
+msgid "Llevas la cámara (%d%%)"
+msgstr "You have the camcorder (%d%%)"
+
+#: scripts/core/run.gd:924
+msgid "%s lleva la cámara"
+msgstr "%s has the camcorder"
+
+#: scripts/core/run.gd:928
+msgid "Batería guardada"
+msgstr "Battery stored"
+
+#: scripts/core/run.gd:938
+msgid "¡Tienen todas las cintas! Van a la puerta de entrada"
+msgstr "They have all the tapes! They're heading for the front door"
+
+#: scripts/core/run.gd:941
+msgid "¡TENÉIS TODAS LAS CINTAS!"
+msgstr "YOU HAVE ALL THE TAPES!"
+
+#: scripts/core/run.gd:941
+msgid "¡TIENES TODAS LAS CINTAS!"
+msgstr "YOU HAVE ALL THE TAPES!"
+
+#: scripts/core/run.gd:942
+msgid "Salid por la puerta por la que entrasteis"
+msgstr "Get out through the door you came in by"
+
+#: scripts/core/run.gd:942
+msgid "Sal por la puerta por la que entraste"
+msgstr "Get out through the door you came in by"
+
+#: scripts/core/run.gd:943
+msgid "▶ Volved a la puerta de entrada"
+msgstr "▶ Back to the front door"
+
+#: scripts/core/run.gd:943
+msgid "▶ Vuelve a la puerta de entrada"
+msgstr "▶ Back to the front door"
+
+#: scripts/core/run.gd:945
+msgid "¡Corred a la furgoneta!"
+msgstr "Everyone, run to the van!"
+
+#: scripts/core/run.gd:945
+msgid "¡Corre a la furgoneta!"
+msgstr "Run to the van!"
+
+#: scripts/core/run.gd:947
+msgid "%s encontró una cinta (%d de %d)"
+msgstr "%s found a tape (%d of %d)"
+
+#: scripts/core/run.gd:949
+msgid "Cinta %d de %d"
+msgstr "Tape %d of %d"
+
+#: scripts/core/run.gd:982
+msgid "Se ha ido la luz"
+msgstr "The power is out"
+
+#: scripts/core/run.gd:1019
 msgid "%s ha desaparecido"
 msgstr "%s is gone"
 
-#: scripts/core/run.gd:810
+#: scripts/core/run.gd:1028
 msgid "Solo el anfitrión puede crear bots"
 msgstr "Only the host can add bots"
 
-#: scripts/core/run.gd:815 scripts/main.gd:242 scripts/ui/menu.gd:303
+#: scripts/core/run.gd:1033 scripts/main.gd:273 scripts/ui/menu.gd:303
 msgid "Bot %d"
 msgstr "Bot %d"
 
-#: scripts/core/run.gd:834
+#: scripts/core/run.gd:1052
 msgid "%s se une a la noche"
 msgstr "%s joins the night"
 
-#: scripts/core/run.gd:1046
+#: scripts/core/run.gd:1264
 msgid "La Visita era %s"
 msgstr "The Visitor was %s"
 
-#: scripts/core/run.gd:1118
+#: scripts/core/run.gd:1337
 msgid "La Visita se ha desconectado: ahora la controla la casa"
 msgstr "The Visitor disconnected: the house controls it now"
 
@@ -147,7 +163,7 @@ msgstr "The Visitor disconnected: the house controls it now"
 msgid "[E] Cerrar la puerta"
 msgstr "[E] Close the door"
 
-#: scripts/entity/entity_pilot.gd:588 scripts/world/door.gd:135
+#: scripts/entity/entity_pilot.gd:588 scripts/world/cara_b.gd:94 scripts/world/door.gd:135
 msgid "[E] Abrir la puerta"
 msgstr "[E] Open the door"
 
@@ -563,7 +579,7 @@ msgstr "LAN"
 msgid "OPCIONES"
 msgstr "OPTIONS"
 
-#: scripts/ui/menu.gd:442 scripts/ui/menu.gd:684
+#: scripts/ui/menu.gd:442 scripts/ui/menu.gd:689
 msgid "CRÉDITOS"
 msgstr "CREDITS"
 
@@ -608,146 +624,150 @@ msgid "Clic: más cintas · clic derecho: menos"
 msgstr "Click: more tapes · right click: fewer"
 
 #: scripts/ui/menu.gd:540
-msgid "Noche 1: la casa y la Visita · noche 2: la emisora y la Presentadora"
-msgstr "Night 1: the house and the Visitor · night 2: the station and the Hostess"
+msgid "Noche 1: la casa y la Visita · noche 2: la emisora y la Presentadora · noche 3: el colegio y el Castigado"
+msgstr "Night 1: the house and the Visitor · night 2: the station and the Hostess · night 3: the school and the Punished Boy"
 
-#: scripts/ui/menu.gd:545
-msgid "NOCHE 1 · LA CASA"
-msgstr "NIGHT 1 · THE HOUSE"
-
-#: scripts/ui/menu.gd:545
+#: scripts/ui/menu.gd:547
 msgid "NOCHE 2 · LA EMISORA"
 msgstr "NIGHT 2 · THE STATION"
 
+#: scripts/ui/menu.gd:549
+msgid "NOCHE 3 · EL COLEGIO"
+msgstr "NIGHT 3 · THE SCHOOL"
+
 #: scripts/ui/menu.gd:550
+msgid "NOCHE 1 · LA CASA"
+msgstr "NIGHT 1 · THE HOUSE"
+
+#: scripts/ui/menu.gd:555
 msgid "MODO: NORMAL"
 msgstr "MODE: NORMAL"
 
-#: scripts/ui/menu.gd:551
+#: scripts/ui/menu.gd:556
 msgid "MODO: VISITA AL AZAR"
 msgstr "MODE: RANDOM VISITOR"
 
-#: scripts/ui/menu.gd:551
+#: scripts/ui/menu.gd:556
 msgid "MODO: VISITA ES %s"
 msgstr "MODE: %s IS THE VISITOR"
 
-#: scripts/ui/menu.gd:556
+#: scripts/ui/menu.gd:561
 msgid "casa pequeña"
 msgstr "small house"
 
-#: scripts/ui/menu.gd:556
+#: scripts/ui/menu.gd:561
 msgid "casa grande"
 msgstr "big house"
 
-#: scripts/ui/menu.gd:556
+#: scripts/ui/menu.gd:561
 msgid "dos plantas"
 msgstr "two floors"
 
-#: scripts/ui/menu.gd:556
+#: scripts/ui/menu.gd:561
 msgid "casa enorme"
 msgstr "huge house"
 
-#: scripts/ui/menu.gd:557
+#: scripts/ui/menu.gd:562
 msgid "CINTAS: %d · %s"
 msgstr "TAPES: %d · %s"
 
-#: scripts/ui/menu.gd:571 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:576 scripts/ui/pause_menu.gd:55
 msgid "GENERAL"
 msgstr "MASTER"
 
-#: scripts/ui/menu.gd:571 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:576 scripts/ui/pause_menu.gd:55
 msgid "MÚSICA"
 msgstr "MUSIC"
 
-#: scripts/ui/menu.gd:571 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:576 scripts/ui/pause_menu.gd:55
 msgid "EFECTOS"
 msgstr "EFFECTS"
 
-#: scripts/ui/menu.gd:571 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:576 scripts/ui/pause_menu.gd:55
 msgid "CHAT DE VOZ"
 msgstr "VOICE CHAT"
 
-#: scripts/ui/menu.gd:634 scripts/ui/menu.gd:666 scripts/ui/menu.gd:702
+#: scripts/ui/menu.gd:639 scripts/ui/menu.gd:671 scripts/ui/menu.gd:707
 msgid "VOLVER"
 msgstr "BACK"
 
-#: scripts/ui/menu.gd:635 scripts/ui/menu.gd:660
+#: scripts/ui/menu.gd:640 scripts/ui/menu.gd:665
 msgid "CONTROLES Y ACCESIBILIDAD"
 msgstr "CONTROLS & ACCESSIBILITY"
 
-#: scripts/ui/menu.gd:663
+#: scripts/ui/menu.gd:668
 msgid "WASD moverse · RATÓN mirar · SHIFT correr\nC agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"
 msgstr "WASD move · MOUSE look · SHIFT run\nC crouch · E use · F flashlight · R batteries\nRIGHT CLICK camera · LEFT CLICK flash\nTAB inventory · V talk · ESC pause"
 
-#: scripts/ui/menu.gd:687
+#: scripts/ui/menu.gd:692
 msgid "UN JUEGO DE"
 msgstr "A GAME BY"
 
-#: scripts/ui/menu.gd:688
+#: scripts/ui/menu.gd:693
 msgid "MÚSICA Y SONIDO"
 msgstr "MUSIC AND SOUND"
 
-#: scripts/ui/menu.gd:689
+#: scripts/ui/menu.gd:694
 msgid "VOCES"
 msgstr "VOICES"
 
-#: scripts/ui/menu.gd:689
+#: scripts/ui/menu.gd:694
 msgid "generadas por IA (Supertonic 3)"
 msgstr "AI-generated (Supertonic 3)"
 
-#: scripts/ui/menu.gd:690
+#: scripts/ui/menu.gd:695
 msgid "MOTOR"
 msgstr "ENGINE"
 
-#: scripts/ui/menu.gd:691
+#: scripts/ui/menu.gd:696
 msgid "ONLINE"
 msgstr "ONLINE"
 
-#: scripts/ui/menu.gd:692
+#: scripts/ui/menu.gd:697
 msgid "FUENTE"
 msgstr "FONT"
 
-#: scripts/ui/menu.gd:700
+#: scripts/ui/menu.gd:705
 msgid "Gracias por grabar con nosotros."
 msgstr "Thank you for recording with us."
 
-#: scripts/ui/menu.gd:718 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:723 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: COMPLETA (F11)"
 msgstr "SCREEN: FULL (F11)"
 
-#: scripts/ui/menu.gd:718 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:723 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: VENTANA (F11)"
 msgstr "SCREEN: WINDOW (F11)"
 
-#: scripts/ui/menu.gd:722
+#: scripts/ui/menu.gd:727
 msgid "GRÁFICOS: ALTOS (960x540)"
 msgstr "GRAPHICS: HIGH (960x540)"
 
-#: scripts/ui/menu.gd:722
+#: scripts/ui/menu.gd:727
 msgid "GRÁFICOS: BAJOS (480x270)"
 msgstr "GRAPHICS: LOW (480x270)"
 
-#: scripts/ui/menu.gd:726
+#: scripts/ui/menu.gd:731
 msgid "IDIOMA: %s"
 msgstr "LANGUAGE: %s"
 
-#: scripts/ui/menu.gd:731 scripts/ui/pause_menu.gd:172
+#: scripts/ui/menu.gd:736 scripts/ui/pause_menu.gd:172
 msgid "EL DEL SISTEMA"
 msgstr "SYSTEM DEFAULT"
 
-#: scripts/ui/menu.gd:734
+#: scripts/ui/menu.gd:739
 msgid "ENTRADA: %s"
 msgstr "INPUT: %s"
 
-#: scripts/ui/menu.gd:760
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: ABIERTO"
 msgstr "MICROPHONE: OPEN"
 
-#: scripts/ui/menu.gd:760
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: PULSA V"
 msgstr "MICROPHONE: PUSH V"
 
-#: scripts/ui/menu.gd:760
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: APAGADO"
 msgstr "MICROPHONE: OFF"
 
@@ -811,115 +831,127 @@ msgstr "◀ ▶ change · SPACE: all in a row · R: another night · M: menu"
 msgid "Elige el anfitrión · M: menú"
 msgstr "The host picks · M: menu"
 
-#: scripts/ui/screens.gd:44
+#: scripts/ui/screens.gd:47
 msgid "EQUIPO DE %d"
 msgstr "TEAM OF %d"
 
-#: scripts/ui/screens.gd:44
+#: scripts/ui/screens.gd:47
 msgid "VAS SOLO"
 msgstr "ALONE"
 
-#: scripts/ui/screens.gd:46
+#: scripts/ui/screens.gd:49
 msgid "LA VISITA ES %s"
 msgstr "THE VISITOR IS %s"
 
-#: scripts/ui/screens.gd:49
+#: scripts/ui/screens.gd:52
 msgid "15-OCT-1989 · 03:10 · CANAL 9 · ESTUDIOS · %s\n\n1. ENCUENTRA %d MÁSTERES DEL PROGRAMA\n2. SAL POR EL MUELLE DE CARGA\n\nLa presentadora dirige un concurso: obedece solo si dice «Canal 9 dice». Si pierdes una prueba, va a por ti.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)"
 msgstr "15-OCT-1989 · 03:10 · CHANNEL 9 · STUDIOS · %s\n\n1. FIND %d MASTER TAPES OF THE SHOW\n2. GET OUT THROUGH THE LOADING DOCK\n\nThe hostess runs a game show: obey only when she says «Channel 9 says». Lose a round and she comes for you.\n\nRIGHT CLICK: camera · LEFT CLICK: flash · E: use / hide · TAB: inventory\n\n(click to start)"
 
-#: scripts/ui/screens.gd:55
+#: scripts/ui/screens.gd:57
+msgid "16-OCT-1989 · 02:40 · COLEGIO PÚBLICO DEL BARRIO · %s\n\n1. ENCUENTRA %d CINTAS DE LA FUNCIÓN\n2. SAL POR DONDE ENTRASTE\n\nEl Castigado sigue de cara a la pared. Con la cámara, obedece. Con los ojos, no: si le miras, grita y corre a por ti.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)"
+msgstr "OCT-16-1989 · 02:40 · NEIGHBORHOOD PUBLIC SCHOOL · %s\n\n1. FIND %d TAPES OF THE SCHOOL PLAY\n2. LEAVE THE WAY YOU CAME IN\n\nThe Punished Boy is still facing the wall. Through the camera, he obeys. With your own eyes, he does not: look at him and he screams and runs at you.\n\nRIGHT CLICK: camera · LEFT CLICK: flash · E: use / hide · TAB: inventory\n\n(click to start)"
+
+#: scripts/ui/screens.gd:63
 msgid "14-OCT-1989 · 23:52 · CALLE OLMOS 14 · %s\n\n1. INVESTIGA LA EXTRAÑA MÚSICA\n2. ENCUENTRA %d CINTAS\n3. VUELVE A LA FURGONETA\n\nAlgo vive en esta casa. Solo la cámara lo ve.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)"
 msgstr "OCT-14-1989 · 23:52 · 14 OLMOS STREET · %s\n\n1. LOOK INTO THE STRANGE MUSIC\n2. FIND %d TAPES\n3. GET BACK TO THE VAN\n\nSomething lives in this house. Only the camera sees it.\n\nRIGHT CLICK: camera · LEFT CLICK: flash · E: use / hide · TAB: inventory\n\n(click to start)"
 
-#: scripts/ui/screens.gd:61
+#: scripts/ui/screens.gd:69
 msgid "SIN SEÑAL\n\nCintas recuperadas: %d/%d · %s\n\n%s"
 msgstr "NO SIGNAL\n\nTapes recovered: %d/%d · %s\n\n%s"
 
-#: scripts/ui/screens.gd:62
+#: scripts/ui/screens.gd:70
 msgid "SIN SEÑAL\n\nCintas recuperadas: %d/%d · %s"
 msgstr "NO SIGNAL\n\nTapes recovered: %d/%d · %s"
 
-#: scripts/ui/screens.gd:110
+#: scripts/ui/screens.gd:118
 msgid "CINTA RECUPERADA"
 msgstr "TAPE RECOVERED"
 
-#: scripts/ui/screens.gd:111
+#: scripts/ui/screens.gd:119
+msgid "16-OCT-89 · COLEGIO · FUNCIÓN ESCOLAR"
+msgstr "OCT-16-89 · SCHOOL · SCHOOL PLAY"
+
+#: scripts/ui/screens.gd:119
 msgid "15-OCT-89 · CANAL 9 · MÁSTERES"
 msgstr "15-OCT-89 · CHANNEL 9 · MASTERS"
 
-#: scripts/ui/screens.gd:111
+#: scripts/ui/screens.gd:119
 msgid "14-OCT-89 · «¡TE ESTOY VIENDO!»"
 msgstr "OCT-14-89 · \"I CAN SEE YOU!\""
 
-#: scripts/ui/screens.gd:112
+#: scripts/ui/screens.gd:120
 msgid "Cintas: %d/%d"
 msgstr "Tapes: %d/%d"
 
-#: scripts/ui/screens.gd:112
+#: scripts/ui/screens.gd:120
 msgid "Tiempo: %s"
 msgstr "Time: %s"
 
-#: scripts/ui/screens.gd:114
+#: scripts/ui/screens.gd:122
 msgid "Salió primero: %s"
 msgstr "First out: %s"
 
-#: scripts/ui/screens.gd:116
+#: scripts/ui/screens.gd:124
 msgid "Volvieron: %s"
 msgstr "Made it back: %s"
 
-#: scripts/ui/screens.gd:116
+#: scripts/ui/screens.gd:124
 msgid "No volvieron: %d"
 msgstr "Never came back: %d"
 
-#: scripts/ui/screens.gd:117
+#: scripts/ui/screens.gd:125
 msgid "GRACIAS POR JUGAR LA DEMO"
 msgstr "THANK YOU FOR PLAYING THE DEMO"
 
-#: scripts/ui/screens.gd:124
+#: scripts/ui/screens.gd:132
 msgid "Canal 9"
 msgstr "Channel 9"
 
-#: scripts/ui/screens.gd:138
+#: scripts/ui/screens.gd:146
 msgid "Las copias serán destruidas."
 msgstr "The copies will be destroyed."
 
-#: scripts/ui/screens.gd:141
+#: scripts/ui/screens.gd:149
 msgid "destruidas."
 msgstr "destroyed."
 
-#: scripts/ui/screens.gd:142
+#: scripts/ui/screens.gd:150
 msgid "emitidas."
 msgstr "broadcast."
 
-#: scripts/ui/screens.gd:145
+#: scripts/ui/screens.gd:153
 msgid "Las copias serán %s"
 msgstr "The copies will be %s"
 
-#: scripts/ui/screens.gd:259
+#: scripts/ui/screens.gd:267
 msgid "R: otra noche · N: la emisora · M: menú"
 msgstr "R: another night · N: the station · M: menu"
 
-#: scripts/ui/screens.gd:260
+#: scripts/ui/screens.gd:269
+msgid "R: otra noche · N: el colegio · M: menú"
+msgstr "R: another night · N: the school · M: menu"
+
+#: scripts/ui/screens.gd:270
 msgid "R: otra noche · M: menú"
 msgstr "R: another night · M: menu"
 
-#: scripts/ui/screens.gd:260
+#: scripts/ui/screens.gd:270
 msgid "Esperando al anfitrión · M: menú"
 msgstr "Waiting for the host · M: menu"
 
-#: scripts/ui/screens.gd:291
+#: scripts/ui/screens.gd:301
 msgid "ERES LA VISITA\n\nHay %d en tu casa. Buscan %d cintas para llevárselas.\n\nCógelos a todos antes de que escapen. Solo te ven por la cámara; su flash te ciega.\n\nWASD andar · SHIFT correr · C agacharse · ESPACIO techo\nCLIC IZQ embestir gritando · Q sentirlos · E puerta / esconderte / mirar\n\n(clic para empezar)"
 msgstr "YOU ARE THE VISITOR\n\nThere are %d in your house. They want %d tapes to take away.\n\nCatch them all before they escape. They only see you through the camera; their flash blinds you.\n\nWASD walk · SHIFT run · C crouch · SPACE ceiling\nLMB screaming charge · Q sense · E door / hide / look\n\n(click to start)"
 
-#: scripts/ui/screens.gd:298
+#: scripts/ui/screens.gd:308
 msgid "LA CASA ES TUYA"
 msgstr "THE HOUSE IS YOURS"
 
-#: scripts/ui/screens.gd:298
+#: scripts/ui/screens.gd:308
 msgid "SE HAN ESCAPADO"
 msgstr "THEY GOT AWAY"
 
-#: scripts/ui/screens.gd:299
+#: scripts/ui/screens.gd:309
 msgid "Cintas que se llevaron: %d/%d · %s"
 msgstr "Tapes they took: %d/%d · %s"
 
@@ -938,6 +970,10 @@ msgstr "TAPES %d/%d · click: other camera"
 #: scripts/ui/viewfinder.gd:99
 msgid "SIN BATERÍA"
 msgstr "NO BATTERY"
+
+#: scripts/world/cara_b.gd:229 scripts/world/level.gd:1993
+msgid "No me daré la vuelta."
+msgstr "I will not turn around."
 
 #: scripts/world/crouch_hint.gd:14
 msgid "[C] Agáchate para pasar"
@@ -981,6 +1017,18 @@ msgstr "[E] Close the window"
 msgid "[E] Abrir la ventana"
 msgstr "[E] Open the window"
 
+#: scripts/world/level.gd:1993
+msgid "No le miraré a los ojos."
+msgstr "I will not look him in the eye."
+
+#: scripts/world/level.gd:1993
+msgid "Está detrás de mí."
+msgstr "He is behind me."
+
+#: scripts/world/level.gd:1993
+msgid "Con la cámara, sí."
+msgstr "With the camera, yes."
+
 #: scripts/world/pickup.gd:59
 msgid "[E] Recoger máster"
 msgstr "[E] Take master tape"
@@ -1004,6 +1052,62 @@ msgstr "[E] Read the notice"
 #: scripts/world/readable_screen.gd:21
 msgid "[E] Sentarse a ver la tele"
 msgstr "[E] Sit down to watch TV"
+
+#: scripts/world/school_night.gd:100
+msgid "Hay alguien detrás de ti. No le mires: levanta la cámara y grábale."
+msgstr "Someone is behind you. Do not look: raise the camera and film him."
+
+#: scripts/world/school_night.gd:102
+msgid "LE HAS MIRADO. ¡CORRE! Cierra puertas a tu paso"
+msgstr "YOU LOOKED AT HIM. RUN! Shut doors behind you"
+
+#: scripts/world/school_night.gd:102
+msgid "%s le ha mirado. Si le miras tú, irá a por ti"
+msgstr "%s looked at him. If you look too, he will come for you"
+
+#: scripts/world/school_night.gd:104
+msgid "AHORA VA A POR TI. ¡CORRE!"
+msgstr "HE IS COMING FOR YOU NOW. RUN!"
+
+#: scripts/world/school_night.gd:104
+msgid "%s se lo ha llevado consigo"
+msgstr "%s has drawn him away"
+
+#: scripts/world/school_night.gd:106
+msgid "Demasiado lejos: el flash, cuando lo tengas encima"
+msgstr "Too far: use the flash when he is right on top of you"
+
+#: scripts/world/school_night.gd:108
+msgid "Se ha dado la vuelta"
+msgstr "He has turned around"
+
+#: scripts/world/school_night.gd:127
+msgid "Sal antes de que te cubra la tinta. Solo aguantan las baldosas marcadas: míralas con la cámara"
+msgstr "Get out before the ink covers you. Only the marked tiles hold: look at them through the camera"
+
+#: scripts/world/school_night.gd:129
+msgid "Que no te dé la luz: agáchate detrás de los cajones"
+msgstr "Stay out of the light: crouch behind the boxes"
+
+#: scripts/world/school_night.gd:131
+msgid "Escucha las tres puertas: vuelve por la que suene a cinta rebobinándose"
+msgstr "Listen to the three doors: go back through the one that sounds like a tape rewinding"
+
+#: scripts/world/school_night.gd:133
+msgid "Esa no aguantaba"
+msgstr "That one did not hold"
+
+#: scripts/world/school_night.gd:135
+msgid "Te han visto"
+msgstr "You have been seen"
+
+#: scripts/world/school_night.gd:137
+msgid "Esa no era. Han cambiado de sitio"
+msgstr "Not that one. They have changed places"
+
+#: scripts/world/school_night.gd:144
+msgid "● LA CARA B  ·  %d DE 3"
+msgstr "● SIDE B  ·  %d OF 3"
 
 #: scripts/world/station_night.gd:99
 msgid "● CANAL 9 DICE"

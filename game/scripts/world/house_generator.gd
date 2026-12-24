@@ -28,7 +28,7 @@ const UPPER_THEMES: Array[String] = ["bedroom", "study", "sewing", "playroom", "
 ## Furniture built cell by cell (a box, a washer, a figure): side by side
 ## they stay separate things. The rest join into one piece, which has to
 ## stay a rectangle (an L-shaped group was built as its bounding box).
-const SINGLE_CELL_FURNITURE := "cmn"
+const SINGLE_CELL_FURNITURE := "cmndy"
 
 
 static func generate(p_seed: int, tapes: int) -> HouseLayout:

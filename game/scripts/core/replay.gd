@@ -29,6 +29,9 @@ const KINDS := {
 	"found": [55, 4.0, 5.0],
 	"close": [50, 6.0, 3.0],
 	"door": [45, 5.0, 3.0],
+	"back": [75, 9.0, 2.0],
+	"look": [68, 4.0, 6.0],
+	"relay": [62, 4.0, 5.0],
 	"dazzle": [40, 3.0, 3.0],
 	"rage": [35, 2.0, 5.0],
 }
@@ -71,7 +74,7 @@ var _ent: Sprite3D
 var _ent_face: Sprite3D
 var _ent_model: EntityModel
 var _lens_t := 0.0  # (the screamer: how far in, running smoothly between frames)
-var _ann: PresenterModel
+var _ann: Node3D  # (the Presentadora's puppet, or El Castigado's: both take set_frame)
 var _restore := {}
 var _gap := 0.0
 
@@ -129,6 +132,9 @@ func _sample() -> Array:
 	if e is Presenter:
 		var a := e as Presenter
 		ent.append([a.look, a._rig.rotation.y, a._rig.phase(), a._shown_speed])  # [16]: the Presentadora's frame
+	elif e is Castigado:
+		var b := e as Castigado
+		ent.append([b.look, b._rig.rotation.y, b._rig.phase(), b._shown_speed])
 	var doors := 0
 	for i in run.level.doors.size():
 		if run.level.doors[i].is_open:
@@ -394,6 +400,9 @@ func _begin() -> void:
 	if run.entity is Presenter:
 		_ann = PresenterModel.new()
 		_root.add_child(_ann)
+	elif run.entity is Castigado:
+		_ann = CastigadoModel.new()
+		_root.add_child(_ann)
 	elif Entity.is_3d():
 		var holder := Node3D.new()  # (the puppet places itself on its parent, like on the entity)
 		_root.add_child(holder)
@@ -558,7 +567,7 @@ func _apply_frame(snap: bool) -> void:
 		_ann.visible = ea[1]
 		_ann.global_position = at
 		_ann.rotation.y = ea[16][1]
-		_ann.set_frame(ea[16][0], ea[16][3], ea[16][2])
+		_ann.call("set_frame", ea[16][0], ea[16][3], ea[16][2])
 	if _ent_model and is_instance_valid(_ent_model):
 		var args: Array = ea[15] if ea.size() > 15 else []
 		_ent.visible = false

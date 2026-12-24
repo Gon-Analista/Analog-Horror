@@ -45,6 +45,17 @@ const ON_WALLS_STATION := {
 	"wardrobe": [["coats", "speaker"], 2],
 	"dressing": [["coats", "speaker"], 2],
 }
+const ON_WALLS_SCHOOL := {
+	"hall": [["smock_pegs", "school_bell", "smock_pegs_empty", "notice_board", "extinguisher", "smock_pegs", "wall_clock", "smock_pegs_empty", "notice_board",
+			"smock_pegs", "extinguisher", "smock_pegs_empty"], 12],
+	"classroom": [["cross", "map_roll", "wall_clock", "radiator"], 2],
+	"gym": [["wall_bars", "hoop", "wall_bars", "wall_bars", "wall_bars", "hoop", "wall_bars", "wall_bars", "extinguisher"], 4],
+	"canteen": [["wall_clock", "cross", "notice_board"], 2],
+	"library": [["map_roll", "wall_clock", "radiator"], 2],
+	"staff": [["notice_board", "coats", "wall_clock", "calendar"], 3],
+	"office": [["cross", "calendar", "wall_clock"], 2],
+	"storage": [["fuse_box"], 1],
+}
 ## What stands in the free corners.
 const IN_CORNERS := {
 	"living": ["floor_lamp", "plant"], "dining": ["plant"], "study": ["floor_lamp"], "bedroom": ["plant", "floor_lamp"],
@@ -54,8 +65,13 @@ const IN_CORNERS_STATION := {
 	"office": ["plant"], "breakroom": ["plant", "bucket"], "storage": ["bucket"], "restroom": ["bucket"], "dressing": ["floor_lamp"],
 }
 
+const IN_CORNERS_SCHOOL := {
+	"office": ["plant"], "staff": ["plant"], "storage": ["bucket"], "restroom": ["bucket"], "canteen": ["bucket"],
+}
+
 ## Rooms with an old set in a corner (SpareTv), and with a pipe up the wall.
-const TV_ROOMS := ["bedroom", "kid", "kitchen", "study", "sewing", "storage", "breakroom", "dressing", "office", "archive"]
+const TV_ROOMS := ["bedroom", "kid", "kitchen", "study", "sewing", "storage", "breakroom", "dressing", "office", "archive", "staff"]
+const TV_ROOMS_SCHOOL := ["library", "classroom", "staff", "office", "canteen", "storage"]
 const MAX_TVS := 4
 const RISER_ROOMS := ["kitchen", "bathroom", "laundry", "storage", "pantry"]
 
@@ -147,12 +163,12 @@ func furnish(ch: String, r: Rect2i, f: int) -> bool:
 		"h":
 			_shelves(cells, r, f, kind, centre, full)
 		"w":
-			full.y = 1.9 if station else 2.0
+			full.y = 2.0 if level.is_house() else 1.9
 			var at := centre + Vector3.UP * full.y * 0.5
 			var spot := level.add_hide_spot(ch, r, f, at, full)
 			# Its doors open where you go in.
 			var front := spot.facing if spot else -_dir(wall)
-			_put("lockers" if station else "wardrobe", c0, centre - front * 0.46, front)
+			_put("wardrobe" if level.is_house() else "lockers", c0, centre - front * 0.46, front)
 			kit.add_solid_box(at, full)
 			level.add_bump(at, full)
 		"V":
@@ -170,11 +186,23 @@ func furnish(ch: String, r: Rect2i, f: int) -> bool:
 			level.add_bump(centre + _dir(wall) * 0.16 + Vector3.UP * 0.39, Vector3(0.46, 0.78, 0.68) if wall.y != 0 else Vector3(0.68, 0.78, 0.46))
 		"m":
 			for c in cells:
-				var name := "fridge" if kind in ["kitchen", "breakroom"] else ("rack" if station else "washer")
+				var name := "fridge" if kind in ["kitchen", "breakroom", "canteen"] else ("rack" if station else "washer")
 				_put_on_wall(name, c, wall, true)
 				if name == "rack":
 					_rack_lights(c, wall)
 			_bump_run(r, f, wall, 0.88 if kind == "laundry" else 1.8)
+		"d":
+			# Facing the blackboard; one here and there as it was left.
+			var to: Vector2i = level.layout.rooms[_room(c0)].get("front", Vector2i(0, -1))
+			for c in cells:
+				var roll := _rng.randf()
+				_put("pupil_desk" if roll < 0.6 else ("pupil_desk_b" if roll < 0.82 else "pupil_desk_c"), c, level.center(c), _dir(to), false, _rng.randf_range(-0.06, 0.06))
+				level.add_bump(level.center(c) + _dir(to) * 0.05 + Vector3.UP * 0.4, Vector3(0.66, 0.8, 0.7) if to.y != 0 else Vector3(0.7, 0.8, 0.66))
+		"y":
+			for c in cells:
+				var name := _next(["vault_box", "mat_pile", "ball_cart"])
+				_put(name, c, level.center(c), level._toward_middle(c), name != "ball_cart", _rng.randf_range(-0.2, 0.2))
+				level.add_bump(level.center(c) + Vector3.UP * 0.45, Vector3(0.8, 0.9, 0.7))
 		"n" when not station and kind != "playroom":
 			# (Not solid: nothing to hide behind, nothing that stops a flash.)
 			for c in cells:
@@ -205,7 +233,7 @@ func _table(r: Rect2i, f: int, c0: Vector3i, kind: String, centre: Vector3, full
 		front = Vector3.BACK if long_x else Vector3.RIGHT
 	var name := "table_1"
 	if maxi(r.size.x, r.size.y) >= 2:
-		name = "desk_steel" if kind == "office" else ("desk" if kind in ["study", "sewing"] else "table_2")
+		name = "canteen_table" if kind == "canteen" else "desk_steel" if kind == "office" else ("desk" if kind in ["study", "sewing"] else "table_2")
 	_put(name, c0, centre, front, true)
 	full.y = 0.78
 	_bump(centre, full, full.y)
@@ -215,7 +243,14 @@ func _table(r: Rect2i, f: int, c0: Vector3i, kind: String, centre: Vector3, full
 	match kind:
 		"kitchen", "dining":
 			_put("set_table", c0, top, front)
-		"breakroom":
+		"canteen":
+			if _rng.randf() < 0.5:
+				_put("trays", c0, top + along * _rng.randf_range(-0.5, 0.5), front, false, _rng.randf_range(-0.4, 0.4))
+		"classroom":
+			_put("papers", c0, top + along * 0.4, front, false, 0.2)
+			if _rng.randf() < 0.4:
+				_put("table_lamp", c0, top - along * 0.6 - front * 0.2, front)
+		"breakroom", "staff":
 			_put("papers", c0, top + along * 0.5, front, false, 0.3)
 		"study":
 			_put("typewriter", c0, top, front)
@@ -228,7 +263,7 @@ func _table(r: Rect2i, f: int, c0: Vector3i, kind: String, centre: Vector3, full
 			_put("telephone", c0, top + along * 0.66 - front * 0.12, front, false, -0.25)
 			_put(_next(["typewriter", "table_lamp"]), c0, top + along * 0.05, front)
 			_put("papers", c0, top - along * 0.5, front, false, -0.2)
-	if name == "table_2" and not by_wall:
+	if name == "table_2" and not by_wall and kind != "classroom":
 		var side := front
 		if spot and absf(spot.facing.dot(front)) > 0.5:
 			side = -spot.facing
@@ -278,7 +313,9 @@ func _counter(cells: Array[Vector3i], r: Rect2i, f: int, kind: String, wall: Vec
 ## Shelves, one a cell; the free-standing rows, back to back.
 func _shelves(cells: Array[Vector3i], r: Rect2i, f: int, kind: String, centre: Vector3, full: Vector3) -> void:
 	var family := ["bookcase_a", "bookcase_b"]
-	if level.is_station():
+	if level.is_school():
+		family = ["bookcase_a", "bookcase_b"] if kind == "library" else (["pantry_shelf"] if kind == "storage" else ["office_shelf"])
+	elif level.is_station():
 		family = ["tape_shelf_a", "tape_shelf_b"] if kind in ["archive", "storage"] else ["office_shelf"]
 	elif kind in ["pantry", "storage"]:
 		family = ["pantry_shelf"]
@@ -354,18 +391,19 @@ func _mirror_bulbs(c: Vector3i, wall: Vector2i) -> void:
 ## the furniture and the pictures).
 func dress_rooms() -> void:
 	var station := level.is_station()
+	var school := level.is_school()
 	for i in level.layout.rooms.size():
 		var room: Dictionary = level.layout.rooms[i]
 		var kind := str(room.type)
-		_dress_walls(i, room, (ON_WALLS_STATION if station else ON_WALLS).get(kind, []))
-		_dress_corners(i, room, (IN_CORNERS_STATION if station else IN_CORNERS).get(kind, []))
+		_dress_walls(i, room, (ON_WALLS_SCHOOL if school else (ON_WALLS_STATION if station else ON_WALLS)).get(kind, []))
+		_dress_corners(i, room, (IN_CORNERS_SCHOOL if school else (IN_CORNERS_STATION if station else IN_CORNERS)).get(kind, []))
 	# What the frights use (their own generator: the rest stays as it was).
 	_rng.seed = hash([_rng.seed, "frights"])
 	for i in level.layout.rooms.size():
 		var kind := str(level.layout.rooms[i].type)
-		if kind in TV_ROOMS and level.spare_tvs.size() < MAX_TVS:
+		if kind in (TV_ROOMS_SCHOOL if school else TV_ROOMS) and level.spare_tvs.size() < MAX_TVS:
 			_spare_tv(i)
-		if kind in RISER_ROOMS and not station:
+		if kind in RISER_ROOMS and level.is_house():
 			_riser(i)
 
 

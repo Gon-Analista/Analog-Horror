@@ -9,6 +9,7 @@ extends Node
 ##     one of each kind, frame by frame
 
 const KINDS_HOUSE := ["door", "window", "pipe", "tv", "lamp", "thing"]
+const KINDS_SCHOOL := ["door", "window", "tv", "lamp"]
 const KINDS_STATION := ["door", "pipe", "tv", "lamp", "speaker"]
 
 var _fails := 0
@@ -32,8 +33,12 @@ func run_test(main: Node, p_frights: Frights, shots_dir: String) -> void:
 	get_tree().quit(1 if _fails > 0 else 0)
 
 
+func _kinds() -> Array:
+	return KINDS_STATION if run.level.is_station() else KINDS_SCHOOL if run.level.is_school() else KINDS_HOUSE
+
+
 func _rules() -> void:
-	var kinds: Array = KINDS_STATION if run.level.is_station() else KINDS_HOUSE
+	var kinds := _kinds()
 	var have := {}
 	for s in frights.spots:
 		have[s.kind] = int(have.get(s.kind, 0)) + 1
@@ -66,6 +71,19 @@ func _rules() -> void:
 	var far := frights.tense([player])
 	e.mode = Entity.Mode.CHASE
 	var hunting := frights.tense([player])
+	if e is Castigado:
+		# (He is always at somebody's back: close is his last steps.)
+		var boy := e as Castigado
+		var before := [boy.phase, boy.step_n]
+		boy.phase = Castigado.Phase.STALK
+		boy.step_n = 3
+		close = frights.tense([player])
+		boy.step_n = 0
+		far = frights.tense([player])
+		boy.phase = Castigado.Phase.CHASE
+		hunting = frights.tense([player])
+		boy.phase = before[0]
+		boy.step_n = before[1]
 	e.state = was[0]
 	e.mode = was[1]
 	e.global_position = was[2]
@@ -98,6 +116,8 @@ func _rules() -> void:
 		_check("frights: %s goes off, not twice, and then a long rest" % kind, ok and not frights.can(s) and frights.rest >= Tuning.FRIGHT_REST_MIN and not frights.may(),
 				"done=%s again=%s rest=%.0f moved=%.2f" % [ok, frights.can(s), frights.rest, (s.thing as Node3D).global_position.distance_to(before) if s.thing else 0.0])
 	frights.rest = 0.0
+	while frights.gone_off.size() < Tuning.FRIGHT_MAX and kinds.size() < Tuning.FRIGHT_MAX:
+		frights.gone_off.append(kinds[0])  # (fewer kinds here than frights in a night)
 	_check("frights: only a few in a night", frights.gone_off.size() >= Tuning.FRIGHT_MAX and not frights.may(), str(frights.gone_off))
 
 
@@ -184,7 +204,7 @@ func _shots(dir: String) -> void:
 	frights.set_physics_process(false)
 	run.entity.set_physics_process(false)
 	await _wait(1.0)
-	for kind: String in (KINDS_STATION if run.level.is_station() else KINDS_HOUSE):
+	for kind: String in _kinds():
 		var i := -1
 		var from := Vector3i(-1, -1, -1)
 		for k in frights.spots.size():

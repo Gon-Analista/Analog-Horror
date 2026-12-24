@@ -119,7 +119,7 @@ func _ready() -> void:
 func _build_panel(level: Level, body: Node3D, along: Vector3) -> void:
 	var leaf := MeshInstance3D.new()
 	leaf.name = "Leaf"
-	leaf.mesh = FurnitureKit.piece("door_station" if level.is_station() else ("door_house_low" if transom else "door_house"))
+	leaf.mesh = FurnitureKit.piece("door_station" if not level.is_house() else ("door_house_low" if transom else "door_house"))
 	leaf.material_override = FurnitureKit.material()
 	leaf.rotation.y = atan2(-along.z, along.x)
 	body.add_child(leaf)

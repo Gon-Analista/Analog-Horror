@@ -149,6 +149,10 @@ func tense(crew: Array[Player]) -> bool:
 	var e := run.entity
 	if e.state == Entity.State.DORMANT:
 		return false
+	if e is Castigado:
+		# (Always at somebody's back: only when it is in earnest.)
+		var c := e as Castigado
+		return e.state == Entity.State.FEEDING or c.phase in [Castigado.Phase.SCREAM, Castigado.Phase.CHASE] or c.step_n >= 2
 	if e.state == Entity.State.FEEDING or e.mode in [Entity.Mode.CHASE, Entity.Mode.STALK, Entity.Mode.CORNER, Entity.Mode.PEEK, Entity.Mode.FLANK]:
 		return true
 	if e is Presenter and (e as Presenter).game != Presenter.Game.NONE:

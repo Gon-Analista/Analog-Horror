@@ -122,6 +122,7 @@ func start(p_seed: int, skip_intro := false) -> void:
 		screens.show_pilot_intro(players.size() - 1, tapes_needed)
 	else:
 		screens.station = level.is_station()
+		screens.school = level.is_school()
 		screens.show_intro(players.size() - (1 if entity_peer else 0), tapes_needed, Net.name_of(entity_peer) if entity_peer else "")
 	await screens.intro_done
 	local_player.input_enabled = pilot == null
@@ -157,6 +158,7 @@ func _process(delta: float) -> void:
 	if reading and tv and not local_player.seated and local_player.global_position.distance_to(tv.global_position) > Tuning.READ_RANGE:
 		_close_reading()
 	_disturb()
+	_tell_ink()
 
 
 func _host_tick(delta: float) -> void:
@@ -165,6 +167,10 @@ func _host_tick(delta: float) -> void:
 	# is no TV: the first master tape taken wakes the Presentadora.)
 	if tv == null:
 		_watch_close_calls(delta)
+		for id: int in cara_b.keys():
+			var p: Player = players.get(id)
+			if p and p.alive and p.away and time - float(_drag_since.get(id, time)) > CARA_B_MAX:
+				_stay(p)
 		return
 	if tv.state == TvBroadcast.State.SHOW and time > Tuning.ENTITY_WAKE_TIME * (0.5 if entity_peer else 1.0):
 		tv.interrupt()
@@ -228,6 +234,12 @@ func _disturb() -> void:
 	var station := level.is_station()
 	var running := station and awake and entity.mode == Entity.Mode.CHASE
 	var reach := Tuning.FLICKER_RANGE * ((0.9 if running else 0.45) if station else 1.0)
+	if level.is_school():
+		# El Castigado: the tubes give out over him wherever he goes, and all
+		# along the way he runs; the torches only shiver as he comes.
+		running = awake and entity.mode == Entity.Mode.CHASE
+		station = true
+		reach = Tuning.FLICKER_RANGE * (1.2 if running else 0.55)
 	# (Its head out on its neck, rooms away: the lamps fail round it too.)
 	var head := entity.head_pos()
 	for lamp in level.lamps:
@@ -271,8 +283,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("restart") and not event.is_echo() and multiplayer.is_server():
 		Net.start_game(randi())
 	elif event is InputEventKey and event.pressed and (event as InputEventKey).physical_keycode == KEY_N \
-			and multiplayer.is_server() and phase == Phase.ESCAPED and not level.is_station():
-		Net.night = Net.Night.STATION  # the second night: Canal 9
+			and multiplayer.is_server() and phase == Phase.ESCAPED and not level.is_school():
+		# The next night: Canal 9, then the school.
+		Net.night = Net.Night.SCHOOL if level.is_station() else Net.Night.STATION
 		Net.start_game(randi())
 	elif event is InputEventKey and event.pressed and (event as InputEventKey).physical_keycode == KEY_M:
 		Net.end_session()
@@ -323,6 +336,8 @@ func _spawn_entity() -> void:
 	entity.net_pos = entity.global_position
 	if entity is Presenter:
 		(entity as Presenter).place_dormant(entity.global_position)  # on the show's set, waiting for her cue
+	elif entity is Castigado:
+		(entity as Castigado).place_dormant(entity.global_position)  # in the corner where he was left
 
 
 ## Same seed on every machine: the same pickups in the same places, with
@@ -332,8 +347,8 @@ func _spawn_pickups() -> void:
 	var batteries := level.spots_of("B")
 	for i in batteries.size():
 		_place_pickup(Pickup.Kind.BATTERY, batteries[i], "Battery%d" % i, _rng)
-	if level.is_station():
-		_spawn_tapes()  # (the masters are on the shelves from the start)
+	if not level.is_house():
+		_spawn_tapes()  # (they are on the shelves from the start)
 
 
 func _spawn_tapes() -> void:
@@ -386,6 +401,7 @@ func _on_players_changed() -> void:
 			if spectating == p:
 				spectating = null
 				_spectate_next()
+			_close_cara_b(id)
 			p.queue_free()
 	if multiplayer.is_server():
 		_check_all_caught()
@@ -418,6 +434,8 @@ func _on_interact(target: Node) -> void:
 		reading = true
 		read.emit(true)
 		_set_watching.rpc_id(1, true)
+	elif target is CaraB.BDoor:
+		(target as CaraB.BDoor).use()
 	elif target is ExitDoor and (target as ExitDoor).is_open():
 		_request_escape.rpc_id(1)
 	elif target is Door:
@@ -649,6 +667,9 @@ func _on_caught(p: Player) -> void:
 	if p.net_god and phase == Phase.PLAYING:
 		entity.resume()  # immortal (Alt+F1): it lets go
 		return
+	if level.is_school() and phase == Phase.PLAYING and p.alive and not p.away and not p.is_bot:
+		_drag(p)
+		return
 	if phase != Phase.PLAYING or not p.alive:
 		if phase == Phase.PLAYING and entity.state == Entity.State.FEEDING:
 			entity.resume()  # (already taken: nothing to hold)
@@ -668,6 +689,203 @@ func _check_all_caught() -> bool:
 		_end.rpc(Phase.CAUGHT, time, 0)
 		return true
 	return false
+
+
+# --- the Cara B (the third night) --------------------------------------------------
+
+## The other side of the school, one for each player in it (peer id ->
+## CaraB), how many times each has been dragged there, and (host) since when.
+signal dragged(p: Player, place: CaraB)
+signal given_back(p: Player)
+var cara_b := {}
+var _drags := {}
+var _drag_since := {}
+const CARA_B_MIN := 8.0     # nobody gets out sooner (host: a check on what a machine says)
+const CARA_B_MAX := 260.0   # nor lasts longer (the ink is long over their head)
+
+
+## Host: El Castigado has someone: not dead, taken away.
+func _drag(p: Player) -> void:
+	entity.lunge_at(p)
+	_moment("caught", p)
+	_drag_since[p.peer_id] = time
+	_dragged.rpc(p.peer_id)
+	await get_tree().create_timer(Tuning.SCREAMER_TIME + 0.4).timeout
+	if phase == Phase.PLAYING:
+		entity.resume()
+
+
+@rpc("authority", "call_local", "reliable")
+func _dragged(id: int) -> void:
+	var p: Player = players.get(id)
+	if p == null or not p.alive:
+		return
+	p.away = true
+	entity.took(id)
+	var times: int = _drags.get(id, 0)
+	_drags[id] = times + 1
+	var ids := players.keys()
+	ids.sort()
+	_close_cara_b(id)
+	var place := CaraB.new()
+	place.name = "CaraB%d" % id
+	place.setup(run_seed * 31 + id % 9973 + times * 101, ids.find(id), times, level)
+	cara_b[id] = place
+	level.get_parent().add_child(place)
+	Sfx.play_3d(level, p.global_position + Vector3.UP * 0.2, "b_swell", 0.0)
+	_ink_stain(p.global_position)
+	if p != local_player:
+		message.emit(tr("Se ha llevado a %s a la Cara B") % p.display_name)
+		return
+	if reading:
+		_close_reading()
+	p.input_enabled = false
+	p.camcorder.reveal = true
+	Sfx.play(self, "caught", -6.0)
+	_screamer(p)
+	await get_tree().create_timer(Tuning.SCREAMER_TIME).timeout
+	p.camcorder.reveal = false
+	if phase != Phase.PLAYING or not is_instance_valid(place):
+		return
+	if p.hiding:
+		p.leave_hide()
+	place.escaped.connect(func() -> void: _request_return.rpc_id(1))
+	place.drowned.connect(func() -> void: _request_drowned.rpc_id(1))
+	dragged.emit(p, place)
+	place.play(p)
+	p.input_enabled = true
+
+
+## What is left on the floor where he took them: a stain of ink.
+func _ink_stain(at: Vector3) -> void:
+	var stain := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.62
+	disc.bottom_radius = 0.66
+	disc.height = 0.006
+	disc.radial_segments = 14
+	stain.mesh = disc
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.012, 0.012, 0.02)
+	m.roughness = 0.12
+	stain.material_override = m
+	stain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	level.add_child(stain)
+	stain.global_position = Vector3(at.x, level.center(level.cell_of(at)).y + 0.005, at.z)
+	stain.scale = Vector3(0.05, 1.0, 0.05)
+	create_tween().tween_property(stain, "scale", Vector3(1.0, 1.0, 0.85), 1.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## Whoever is in there tells the others how high the ink is (they may be
+## watching over their shoulder).
+func _tell_ink() -> void:
+	var place: CaraB = cara_b.get(local_player.peer_id)
+	if place and place.player and Engine.get_physics_frames() % 15 == 0 and players.size() > 1:
+		_ink_at.rpc(place.ink, place.trap)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _ink_at(ink: float, trap: int) -> void:
+	var place: CaraB = cara_b.get(multiplayer.get_remote_sender_id())
+	if place and place.player == null:
+		place.ink = ink
+		place.trap = trap
+
+
+## Host: they opened the right door. Back in the school, far from him.
+@rpc("any_peer", "call_local", "reliable")
+func _request_return() -> void:
+	var p: Player = players.get(_sender())
+	if not multiplayer.is_server() or phase != Phase.PLAYING or p == null or not p.alive or not p.away:
+		return
+	if time - float(_drag_since.get(p.peer_id, time)) < CARA_B_MIN:
+		return
+	(entity as Castigado).forgive(p)
+	_returned.rpc(p.peer_id, _way_back())
+	_moment("back", p)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_drowned() -> void:
+	var p: Player = players.get(_sender())
+	if multiplayer.is_server() and phase == Phase.PLAYING and p and p.alive and p.away:
+		_stay(p)
+
+
+## Host: the ink has them.
+func _stay(p: Player) -> void:
+	_drowned.rpc(p.peer_id)
+	await get_tree().create_timer(2.6).timeout
+	_check_all_caught()
+
+
+## A cell to come back to: a room as far from him as there is, not in
+## front of anybody.
+func _way_back() -> Vector3i:
+	var here := entity.global_position
+	var best := level.nearest_walkable(level.spots_of("P")[0])
+	var best_d := -INF
+	for r: Dictionary in level.layout.rooms:
+		var rr: Rect2i = r.rect
+		var c := level.nearest_walkable(Vector3i(rr.position.x + rr.size.x / 2, 0, rr.position.y + rr.size.y / 2))
+		var d := level.center(c).distance_to(here) + _rng.randf() * 6.0
+		if d > best_d and not level.char_at(c) in ["D", "U"]:
+			best_d = d
+			best = c
+	return best
+
+
+@rpc("authority", "call_local", "reliable")
+func _returned(id: int, cell: Vector3i) -> void:
+	var p: Player = players.get(id)
+	if p == null:
+		return
+	p.away = false
+	p.wade = 1.0
+	var at := level.center(cell)
+	if p == local_player:
+		p.global_position = at + Vector3.UP * 0.02
+		p.set_view(atan2(-level._toward_middle(cell).x, -level._toward_middle(cell).z))
+		Sfx.play(self, "b_back", -4.0)
+		message.emit(tr("Has vuelto de la Cara B"))
+	else:
+		p.global_position = at
+		p.net_pos = at
+		Sfx.play_3d(level, at + Vector3.UP, "b_back", -4.0)
+		message.emit(tr("%s ha vuelto de la Cara B") % p.display_name)
+	given_back.emit(p)
+	_close_cara_b(id)
+
+
+## They stay there. (No body to find: their camcorder, where he took them.)
+@rpc("authority", "call_local", "reliable")
+func _drowned(id: int) -> void:
+	var p: Player = players.get(id)
+	if p == null or not p.alive:
+		return
+	p.alive = false
+	replay.note_death(id, p.global_position)
+	if p != local_player:
+		message.emit(tr("%s se queda en la Cara B") % p.display_name)
+		_close_cara_b(id)
+		return
+	p.input_enabled = false
+	Sfx.play(self, "b_drown", -2.0)
+	await get_tree().create_timer(2.4).timeout
+	given_back.emit(p)
+	if phase == Phase.PLAYING and not alive_players().is_empty():
+		_spectate_next()
+		message.emit(tr("Clic: cambiar de cámara"))
+	_close_cara_b(id)
+
+
+func _close_cara_b(id: int) -> void:
+	var place: CaraB = cara_b.get(id)
+	cara_b.erase(id)
+	if place and is_instance_valid(place):
+		place.player = null
+		place.name = "Gone%d" % place.get_instance_id()
+		place.queue_free()
 
 
 # --- events (everyone) ----------------------------------------------------------
@@ -731,8 +949,8 @@ func _pickup_taken(pickup_name: String, by: int) -> void:
 			message.emit(tr("Cinta %d de %d") % [tapes_got, tapes_needed])
 		if multiplayer.is_server() and tapes_got == Tuning.TV_CORRUPT_AT and tv:
 			tv.set_corrupted()
-		# The first master tape off the shelf wakes the costume.
-		if multiplayer.is_server() and level.is_station() and entity.state == Entity.State.DORMANT:
+		# The first tape off the shelf wakes who lives there (no TV to do it).
+		if multiplayer.is_server() and not level.is_house() and entity.state == Entity.State.DORMANT:
 			entity.wake()
 		if tapes_got == blackout_at():
 			_blackout()
@@ -1035,7 +1253,7 @@ func _end(p_phase: Phase, p_time: float, by: int) -> void:
 		read.emit(false)
 	var survivors := PackedStringArray()
 	for pl: Player in players.values():
-		if pl.alive:
+		if pl.alive and not pl.away:  # (whoever is still in the Cara B stays there)
 			survivors.append(pl.display_name)
 	if multiplayer.is_server():
 		_send_clips()
@@ -1045,7 +1263,8 @@ func _end(p_phase: Phase, p_time: float, by: int) -> void:
 	if entity_peer:
 		screens.note(tr("La Visita era %s") % Net.name_of(entity_peer))
 	if phase == Phase.ESCAPED:
-		screens.offer_station = not level.is_station()
+		screens.offer_station = level.is_house()
+		screens.offer_school = level.is_station()
 		screens.show_escaped(tapes_got, tapes_needed, p_time, players.size(), Net.name_of(by), survivors, multiplayer.is_server())
 	else:
 		screens.show_caught(tapes_got, tapes_needed, p_time, multiplayer.is_server())
@@ -1086,7 +1305,7 @@ func _stop_replay() -> void:
 ## body, no camera, not counted among the living); the AI stays asleep.
 func _pick_entity_player() -> void:
 	entity_peer = 0
-	if Net.game_mode == Net.GameMode.VERSUS and players.size() >= 2 and players.has(Net.entity_peer) and not level.is_station():
+	if Net.game_mode == Net.GameMode.VERSUS and players.size() >= 2 and players.has(Net.entity_peer) and level.is_house():
 		entity_peer = Net.entity_peer
 	entity.pilot_id = entity_peer
 	if entity_peer == 0:

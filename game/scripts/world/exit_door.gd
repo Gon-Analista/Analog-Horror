@@ -101,10 +101,10 @@ func _build() -> void:
 	_window = GearModels.flat(HEADLIGHTS, 1.0).duplicate()
 	var win := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.3, 0.44) if (get_parent() as Level).is_station() else Vector2(0.42, 0.4)
+	q.size = Vector2(0.3, 0.44) if not (get_parent() as Level).is_house() else Vector2(0.42, 0.4)
 	win.mesh = q
 	win.material_override = _window
-	win.position = Vector3(0, 1.62, -0.046) if (get_parent() as Level).is_station() else Vector3(0, 1.7, -0.036)
+	win.position = Vector3(0, 1.62, -0.046) if not (get_parent() as Level).is_house() else Vector3(0, 1.7, -0.036)
 	win.rotation.y = PI
 	add_child(win)
 	_leak = GearModels.flat(WARM, 1.0).duplicate()

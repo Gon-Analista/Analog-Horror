@@ -14,7 +14,7 @@ const LINTEL := 2.1
 const TRANSOM_LINTEL := 1.9          # a door with a broken window over it is lower: a big gap above
 const WALL_TEX_WIDTH := 4.0         # metres covered by one repeat of a wall texture
 const SURFACE_SIZE := 4.0           # and of a floor or a ceiling (tools/gen_surfaces.py)
-const FLAT_SURFACES := ["floor_wood", "floor_tile", "ceiling", "floor_lino", "floor_studio", "carpet", "ceiling_tiles"]
+const FLAT_SURFACES := ["floor_wood", "floor_tile", "ceiling", "floor_lino", "floor_studio", "carpet", "ceiling_tiles", "floor_terrazzo", "floor_gym"]
 const TV_STAND_HEIGHT := 0.5
 const FURNITURE_CHARS := HouseLayout.FURNITURE_CHARS
 ## The house's rooms panelled to the waist.
@@ -113,6 +113,9 @@ var _furnishing: Furnishing
 var _dressed := {}
 ## Outer corners that have their moulding: [piece, where].
 var _turned := {}
+## The blackboards of the school: the middle of each, and out of its wall.
+var boards: Array[Vector3] = []
+var board_faces: Array[Vector3] = []
 ## Loose things on the floor (house only): rigid bodies kicked about.
 var clutter: Clutter
 
@@ -146,16 +149,19 @@ func build(p_layout: HouseLayout, decor_seed := 14) -> void:
 		_build_set()
 	else:
 		_build_facade()
+	if is_school():
+		_build_boards()
 	_kit.commit(self)
 	_commit()
 	if not is_station():
 		_build_outside()
+	if is_house():
 		_add_air()
 	add_child(_furniture_body)
 	add_child(_bump_body)
 	_build_doors(decor_seed)
 	_build_windows(decor_seed)
-	if not is_station():
+	if is_house():
 		clutter = Clutter.new()
 		clutter.name = "Clutter"
 		add_child(clutter)
@@ -176,11 +182,13 @@ func _plan_doors(seed_value: int) -> void:
 				if char_at(c) != "D":
 					continue
 				var axis := Vector2i(1, 0) if not _is_solid(char_at(_n(c, Vector2i(1, 0)))) else Vector2i(0, 1)
-				if rng.randf() > Tuning.DOOR_CHANCE:
+				# (At the school every one has its door: they are what holds El
+				# Castigado back. Most stand open, to be shut behind you.)
+				if rng.randf() > (1.0 if is_school() else Tuning.DOOR_CHANCE):
 					continue
 				_door_plan[c] = {"axis": axis, "face": 1 if rng.randf() < 0.5 else -1, "hinge": 1 if rng.randf() < 0.5 else -1,
-						"transom": rng.randf() < Tuning.TRANSOM_CHANCE and not is_station(),  # (the Presentadora cannot climb)
-						 "open": rng.randf() < Tuning.DOOR_OPEN_CHANCE}
+						"transom": rng.randf() < Tuning.TRANSOM_CHANCE and is_house(),  # (only the Visita climbs)
+						 "open": rng.randf() < (0.7 if is_school() else Tuning.DOOR_OPEN_CHANCE)}
 	# Most have the window, but at least one is a whole door (to shut
 	# yourself in behind).
 	var solid := _door_plan.keys().filter(func(c: Vector3i) -> bool: return not _door_plan[c].transom)
@@ -366,8 +374,22 @@ func is_station() -> bool:
 	return layout != null and layout.kind == "station"
 
 
+## The school (the third night).
+func is_school() -> bool:
+	return layout != null and layout.kind == "school"
+
+
+## The house of the first night: wood and wallpaper, not a public building.
+func is_house() -> bool:
+	return layout == null or layout.kind == "house"
+
+
 func _floor_key(c: Vector3i) -> String:
 	var ch := char_at(c)
+	if is_school():
+		if ch == "," or layout.room_type_at(c) == "restroom":
+			return "floor_tile"
+		return "floor_gym" if layout.room_type_at(c) == "gym" else "floor_terrazzo"
 	if is_station():
 		return _station_floor_key(c, ch)
 	if ch == ",":
@@ -396,7 +418,7 @@ func step_sound(p: Vector3) -> String:
 	if char_at(c) == "S":
 		return "step"  # the stairs are wood
 	match _floor_key(c):
-		"floor_tile", "floor_lino", "floor_studio":
+		"floor_tile", "floor_lino", "floor_studio", "floor_terrazzo":
 			return "step_tile"
 		"rug", "carpet":
 			return "step_rug"
@@ -408,6 +430,8 @@ func _wall_key(open_cell: Vector3i) -> String:
 		if _floor_key(open_cell) == "floor_tile":
 			return "wall_tile"
 		return "wall_studio" if layout.room_type_at(open_cell) == "studio" else "wall_block"
+	if is_school():
+		return "wall_tile" if _floor_key(open_cell) == "floor_tile" else "wall_school"
 	if _floor_key(open_cell) == "floor_tile":
 		return "wall_tile"
 	match layout.room_type_at(open_cell):
@@ -480,7 +504,7 @@ func _build_cell(c: Vector3i) -> void:
 	_quad(_ceiling_key(c), [Vector3(x0, base + top, z0), Vector3(x1, base + top, z0), Vector3(x1, base + top, z1), Vector3(x0, base + top, z1)], uv, Vector3.DOWN)
 	if ch == "L" or ch == "l":
 		_add_lamp(c, ch == "l")
-	elif is_station() and ch != "D" and ch != "U" and posmod(c.x * 5 + c.z * 11, VENT_EVERY) == 0 and layout.room_type_at(c) != "studio":
+	elif not is_house() and ch != "D" and ch != "U" and posmod(c.x * 5 + c.z * 11, VENT_EVERY) == 0 and layout.room_type_at(c) != "studio":
 		_kit.add("vent", layout.room_at(c), Transform3D(Basis(), center(c) + Vector3.UP * HEIGHT))
 	if (ch == "." or ch == "r") and _decor.randf() < PAPER_CHANCE:
 		_add_papers(c)
@@ -1059,7 +1083,7 @@ func against_wall(r: Rect2i, f: int) -> Vector2i:
 ## first open one): two frames a metre apart looked like a double door.
 func _add_door_frame(c: Vector3i) -> void:
 	var piece := "door_frame"
-	if is_station():
+	if not is_house():
 		piece = "door_frame_steel"
 	elif is_equal_approx(door_lintel(c), TRANSOM_LINTEL):
 		piece = "door_frame_low"
@@ -1150,7 +1174,7 @@ func _add_papers(c: Vector3i) -> void:
 
 
 func _add_lamp(c: Vector3i, dead: bool) -> void:
-	if is_station():
+	if not is_house():
 		_add_tube_lamp(c, dead)
 		return
 	var p := center(c)
@@ -1425,6 +1449,8 @@ func _trims(c: Vector3i, d: Vector2i, key: String) -> Array:
 		if layout.room_type_at(_n(c, d)) == "hall":
 			return [["cove_base", 0.0], ["bumper", 0.95]]
 		return [["cove_base", 0.0]]
+	if is_school():
+		return [["skirting_painted", 0.0]]
 	if key == "wallpaper_kid":
 		return [["skirting_painted", 0.0]]
 	if layout.room_type_at(_n(c, d)) in PANELLED:
@@ -1437,9 +1463,9 @@ func _trims(c: Vector3i, d: Vector2i, key: String) -> Array:
 func _add_wall_trim(c: Vector3i, d: Vector2i, base: float, top: float, key: String) -> void:
 	var n := _n(c, d)
 	if char_at(c) == "X":
-		_place("dock_door" if is_station() else "front_door", c, d)
+		_place("front_door" if is_house() else "dock_door", c, d)
 	elif char_at(n) == "D" or char_at(n) == "U":
-		if is_station():
+		if not is_house():
 			_place("cove_base", c, d)
 		else:
 			_place("door_lining_low" if is_equal_approx(door_lintel(n), TRANSOM_LINTEL) else "door_lining", c, d)
@@ -1460,7 +1486,10 @@ func _add_wall_trim(c: Vector3i, d: Vector2i, base: float, top: float, key: Stri
 
 ## The cornice (house) or the steel angle and the pipes (Canal 9).
 func _add_top_trim(c: Vector3i, d: Vector2i, _base: float) -> void:
-	if not is_station():
+	if is_school():
+		_place("ceiling_angle", c, d, HEIGHT)
+		return
+	if is_house():
 		_place("cornice", c, d, HEIGHT)
 		_turn_corners("cornice", c, d, HEIGHT)
 		return
@@ -1645,6 +1674,8 @@ func _station_floor_key(c: Vector3i, ch: String) -> String:
 
 
 func _ceiling_key(c: Vector3i) -> String:
+	if is_school():
+		return "ceiling_tiles" if layout.room_type_at(c) in ["staff", "office"] else "ceiling"
 	if not is_station():
 		return "ceiling"
 	# The studio has no ceiling to speak of: black paint, a lighting grid.
@@ -1923,3 +1954,56 @@ func _add_poster(c: Vector3i, d: Vector2i) -> void:
 	var frame: int = frames[_decor.randi() % frames.size()]
 	var uv := Rect2(float(frame * TvShow.FRAME.x) / 9600.0, 0, float(TvShow.FRAME.x) / 9600.0, 1)
 	_wall_sheet("show_print", mid + n * 0.025, n, w - 0.05, h - 0.05, uv)
+
+
+# --- the school (the third night) ---------------------------------------------------
+
+## The blackboard of each classroom, on the wall its desks face, and on it,
+## in chalk, what the punished were made to write.
+func _build_boards() -> void:
+	for i in layout.rooms.size():
+		var room: Dictionary = layout.rooms[i]
+		if str(room.type) != "classroom" or not room.has("front"):
+			continue
+		var d: Vector2i = room.front
+		var rr: Rect2i = room.rect
+		var cells: Array[Vector3i] = []
+		for c in cells_of(rr, 0):
+			var edge := (d.x < 0 and c.x == rr.position.x) or (d.x > 0 and c.x == rr.end.x - 1) \
+					or (d.y < 0 and c.z == rr.position.y) or (d.y > 0 and c.z == rr.end.y - 1)
+			if edge:
+				cells.append(c)
+		# Three cells of bare wall side by side, the nearest to the middle.
+		var best := -1
+		for k in range(1, cells.size() - 1):
+			var plain := true
+			for o: int in [-1, 0, 1]:
+				plain = plain and char_at(_n(cells[k + o], d)) == "#" and not char_at(cells[k + o]) in ["w", "h"]
+			if plain and (best < 0 or absf(k - cells.size() * 0.5 + 0.5) < absf(best - cells.size() * 0.5 + 0.5)):
+				best = k
+		if best < 0:
+			continue
+		var out := -Vector3(d.x, 0, d.y)
+		var at := center(cells[best]) - out * CELL * 0.5
+		_kit.add("blackboard", i, Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), at))
+		for o: int in [-1, 0, 1]:
+			_dressed[[cells[best + o], d]] = true
+		boards.append(at + Vector3.UP * 1.5 + out * 0.032)
+		board_faces.append(out)
+	var lines: Array[String] = [tr("No me daré la vuelta."), tr("No le miraré a los ojos."), tr("Está detrás de mí."), tr("Con la cámara, sí.")]
+	for i in boards.size():
+		var line := lines[i % lines.size()]
+		var text := Label3D.new()
+		text.name = "Chalk%d" % i
+		text.text = "\n".join(PackedStringArray([line, line, line, line, line]))
+		text.font_size = 40
+		text.pixel_size = 0.0031
+		text.line_spacing = 14.0
+		text.modulate = Color(0.78, 0.78, 0.72, 0.5)
+		text.outline_size = 0
+		text.shaded = true
+		text.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		text.visibility_range_end = 14.0
+		text.position = boards[i]
+		text.rotation = Vector3(0.0, atan2(board_faces[i].x, board_faces[i].z), deg_to_rad(_decor.randf_range(-1.5, 1.5)))
+		add_child(text)

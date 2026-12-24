@@ -83,6 +83,11 @@ var net_left := "flashlight"
 var net_right := "camcorder"
 
 var crouching := false
+## In the Cara B (the third night), not in the school: nothing there can see
+## them. Set by Run on every machine.
+var away := false
+## Local: how much of their speed the ink leaves them (CaraB).
+var wade := 1.0
 ## Local: the hiding place we are in (under a bed, a table, in a wardrobe).
 var hiding: HideSpot = null
 var _hide_from := Vector3.ZERO
@@ -278,7 +283,7 @@ func _move_local(delta: float) -> void:
 		speed = Tuning.FILM_SPEED
 	elif Input.is_action_pressed("sprint"):
 		speed = Tuning.SPRINT_SPEED
-	var target := wish.limit_length(1.0) * speed
+	var target := wish.limit_length(1.0) * speed * wade
 	var accel := Tuning.ACCEL if wish != Vector3.ZERO else Tuning.DECEL
 	velocity.x = move_toward(velocity.x, target.x, accel * delta)
 	velocity.z = move_toward(velocity.z, target.z, accel * delta)
@@ -308,6 +313,9 @@ func _follow_remote(delta: float) -> void:
 	var w := minf(1.0, delta * 12.0)
 	var spot := _hidden_spot()
 	head.position.y = lerpf(head.position.y, spot.eye() if spot else (Tuning.CROUCH_EYE if net_crouch else EYE_HEIGHT), w)
+	if global_position.distance_to(net_pos) > 12.0:
+		_last_pos = net_pos
+		global_position = net_pos  # (put somewhere else: the Cara B and back)
 	global_position = global_position.lerp(net_pos, w)
 	rotation.y = lerp_angle(rotation.y, net_yaw, w)
 	_pitch = lerpf(_pitch, net_pitch, w)

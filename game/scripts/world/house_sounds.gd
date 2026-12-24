@@ -232,7 +232,7 @@ func _thing(f: Fixed, delta: float) -> void:
 
 ## Something in the building, a room or so away from you.
 func _event(ears: Vector3) -> void:
-	var kinds := STATION if level.is_station() else HOUSE
+	var kinds := HOUSE if level.is_house() else STATION
 	var ids: Array = kinds.keys()
 	ids.erase(_last_event)
 	var id: String = ids[_rng.randi() % ids.size()]

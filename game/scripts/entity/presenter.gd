@@ -25,7 +25,7 @@ extends Entity
 ## Losers are marked: she knows where they are for a while and goes for
 ## them («¡Vamos a por ti!»). A round won by everyone buys a commercial
 ## break (AD): she stands frozen. Her voice is a broadcast dying on
-## the air (tools/gen_station_audio.py); her lines come as subtitles.
+## the air (tools/rec_presenter.py); her lines come as subtitles.
 ## The host decides everything; the rest show it (position, pose, the gait
 ## from how fast she moves, the round from `game`, `game_phase`, `game_left`)
 ## and play her lines as the host says them.

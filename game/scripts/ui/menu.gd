@@ -690,7 +690,8 @@ func _build_credits(col: Control) -> void:
 	_credits_box.add_child(_spacer(2))
 	for pair: Array in [
 			[tr("UN JUEGO DE"), "nearQ"],
-			[tr("MÚSICA Y SONIDO"), tr("síntesis propia")],
+			[tr("MÚSICA Y SONIDO"), "Kenney · Freesound · VSCO 2 (CC0)"],
+			[tr("VOCES"), tr("generadas por IA (Supertonic 3)")],  # (the voice's licence asks for it to be said)
 			[tr("MOTOR"), "Godot Engine (MIT)"],
 			[tr("ONLINE"), "Epic Online Services · EOSG (MIT)"],
 			[tr("FUENTE"), "VT323 · Peter Hull (SIL OFL)"]]:

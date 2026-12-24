@@ -1,19 +1,14 @@
-"""What the player who is the Visita sees and hears of itself: the icons
+"""What the player who is the Visita sees of itself: the icons
 of what it can do (game/assets/textures/pilot_icons.png, one 32x32 cell
 each, in the order of PilotHud.ICONS: grab, speak, ceiling, sense, look)
 drawn like the inventory's (big, reduced, a dark outline), in bone and
-dried blood; and its own sounds into game/assets/audio: its heart (a low
-double beat), feeling for them (a breath drawn in backwards, a choir of
-whispers) and the thump of hitting the floor from the ceiling.
+dried blood. Its own sounds are in rec_player.py.
 
     python tools/gen_pilot.py
 """
 from pathlib import Path
 
-import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-
-import gen_audio as A
 
 OUT = Path(__file__).resolve().parent.parent / "game" / "assets" / "textures" / "pilot_icons.png"
 S = 32
@@ -75,44 +70,12 @@ def icon(name: str) -> Image.Image:
     return out
 
 
-def sounds() -> None:
-    # Its heart: lub-dub, low and soft, felt more than heard.
-    t = A.t_axis(0.7)
-    beat = np.zeros_like(t)
-    for at, amp, f in ((0.0, 1.0, 52.0), (0.2, 0.7, 46.0)):
-        tt = np.clip(t - at, 0, None)
-        env = (t >= at) * np.exp(-tt * 18.0) * (1 - np.exp(-tt * 300.0))
-        beat += np.sin(2 * np.pi * f * tt) * env * amp
-    beat += A.lowpass(A.noise(0.7), 0.02) * np.exp(-t * 9.0) * 0.3
-    A.write("pilot_heart", A.fade(A.normalize(beat, 0.7), 4))
-    # Feeling for them: a long breath drawn in, backwards, under a choir of
-    # whispers that swells and is cut off.
-    sec = 1.6
-    t = A.t_axis(sec)
-    swell = (t / sec) ** 2.2
-    air = A.lowpass(A.noise(sec), 0.09) * swell
-    whisper = np.zeros_like(t)
-    rng = np.random.default_rng(77)
-    for k in range(6):
-        f = rng.uniform(1800, 3800)
-        whisper += np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) * A.lowpass(A.noise(sec), 0.3) * 0.25
-    whisper = (whisper - A.lowpass(whisper, 0.2)) * swell
-    low = np.sin(2 * np.pi * (40 + 30 * t / sec) * t) * swell * 0.5
-    cut = np.where(t > sec - 0.06, np.clip((sec - t) / 0.06, 0, 1), 1.0)
-    A.write("pilot_sense", A.normalize((air * 0.8 + whisper + low) * cut, 0.6))
-    # Landing from the ceiling (its own ears): a heavy, close thud.
-    t = A.t_axis(0.4)
-    thud = np.sin(2 * np.pi * 60 * t) * np.exp(-t * 14) + A.lowpass(A.noise(0.4), 0.1) * np.exp(-t * 25) * 0.8
-    A.write("pilot_land", A.fade(A.normalize(thud, 0.7), 4))
-
-
 def main() -> None:
     sheet = Image.new("RGBA", (S * len(ORDER), S), (0, 0, 0, 0))
     for i, name in enumerate(ORDER):
         sheet.paste(icon(name), (i * S, 0))
     sheet.save(OUT)
     print("pilot_icons.png:", ", ".join(ORDER))
-    sounds()
 
 
 if __name__ == "__main__":

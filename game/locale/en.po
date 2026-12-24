@@ -687,7 +687,7 @@ msgstr "EFFECTS"
 msgid "CHAT DE VOZ"
 msgstr "VOICE CHAT"
 
-#: scripts/ui/menu.gd:639 scripts/ui/menu.gd:671 scripts/ui/menu.gd:706
+#: scripts/ui/menu.gd:639 scripts/ui/menu.gd:671 scripts/ui/menu.gd:707
 msgid "VOLVER"
 msgstr "BACK"
 
@@ -707,63 +707,67 @@ msgstr "A GAME BY"
 msgid "MÚSICA Y SONIDO"
 msgstr "MUSIC AND SOUND"
 
-#: scripts/ui/menu.gd:693
-msgid "síntesis propia"
-msgstr "original, synthesized"
+#: scripts/ui/menu.gd:694
+msgid "VOCES"
+msgstr "VOICES"
 
 #: scripts/ui/menu.gd:694
+msgid "generadas por IA (Supertonic 3)"
+msgstr "AI-generated (Supertonic 3)"
+
+#: scripts/ui/menu.gd:695
 msgid "MOTOR"
 msgstr "ENGINE"
 
-#: scripts/ui/menu.gd:695
+#: scripts/ui/menu.gd:696
 msgid "ONLINE"
 msgstr "ONLINE"
 
-#: scripts/ui/menu.gd:696
+#: scripts/ui/menu.gd:697
 msgid "FUENTE"
 msgstr "FONT"
 
-#: scripts/ui/menu.gd:704
+#: scripts/ui/menu.gd:705
 msgid "Gracias por grabar con nosotros."
 msgstr "Thank you for recording with us."
 
-#: scripts/ui/menu.gd:722 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:723 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: COMPLETA (F11)"
 msgstr "SCREEN: FULL (F11)"
 
-#: scripts/ui/menu.gd:722 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:723 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: VENTANA (F11)"
 msgstr "SCREEN: WINDOW (F11)"
 
-#: scripts/ui/menu.gd:726
+#: scripts/ui/menu.gd:727
 msgid "GRÁFICOS: ALTOS (960x540)"
 msgstr "GRAPHICS: HIGH (960x540)"
 
-#: scripts/ui/menu.gd:726
+#: scripts/ui/menu.gd:727
 msgid "GRÁFICOS: BAJOS (480x270)"
 msgstr "GRAPHICS: LOW (480x270)"
 
-#: scripts/ui/menu.gd:730
+#: scripts/ui/menu.gd:731
 msgid "IDIOMA: %s"
 msgstr "LANGUAGE: %s"
 
-#: scripts/ui/menu.gd:735 scripts/ui/pause_menu.gd:172
+#: scripts/ui/menu.gd:736 scripts/ui/pause_menu.gd:172
 msgid "EL DEL SISTEMA"
 msgstr "SYSTEM DEFAULT"
 
-#: scripts/ui/menu.gd:738
+#: scripts/ui/menu.gd:739
 msgid "ENTRADA: %s"
 msgstr "INPUT: %s"
 
-#: scripts/ui/menu.gd:764
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: ABIERTO"
 msgstr "MICROPHONE: OPEN"
 
-#: scripts/ui/menu.gd:764
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: PULSA V"
 msgstr "MICROPHONE: PUSH V"
 
-#: scripts/ui/menu.gd:764
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: APAGADO"
 msgstr "MICROPHONE: OFF"
 

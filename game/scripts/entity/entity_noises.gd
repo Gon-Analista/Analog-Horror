@@ -3,7 +3,7 @@ extends Node
 ## What the Visita's body does when it is not talking: joints cracking,
 ## nails along the wall, air through its throat, teeth, a murmur that is not
 ## words, sniffing at a hiding place, panting as it runs, and the flash
-## burning it (tools/gen_noises.py). Quieter and shorter-ranged than its
+## burning it (tools/rec_visita.py). Quieter and shorter-ranged than its
 ## voice, always from where it really is.
 ##
 ## The host picks the moment and the take; every machine plays that one.

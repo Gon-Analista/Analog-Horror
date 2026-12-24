@@ -687,7 +687,7 @@ msgstr ""
 msgid "CHAT DE VOZ"
 msgstr ""
 
-#: scripts/ui/menu.gd:639 scripts/ui/menu.gd:671 scripts/ui/menu.gd:706
+#: scripts/ui/menu.gd:639 scripts/ui/menu.gd:671 scripts/ui/menu.gd:707
 msgid "VOLVER"
 msgstr ""
 
@@ -707,63 +707,67 @@ msgstr ""
 msgid "MÚSICA Y SONIDO"
 msgstr ""
 
-#: scripts/ui/menu.gd:693
-msgid "síntesis propia"
+#: scripts/ui/menu.gd:694
+msgid "VOCES"
 msgstr ""
 
 #: scripts/ui/menu.gd:694
-msgid "MOTOR"
+msgid "generadas por IA (Supertonic 3)"
 msgstr ""
 
 #: scripts/ui/menu.gd:695
-msgid "ONLINE"
+msgid "MOTOR"
 msgstr ""
 
 #: scripts/ui/menu.gd:696
+msgid "ONLINE"
+msgstr ""
+
+#: scripts/ui/menu.gd:697
 msgid "FUENTE"
 msgstr ""
 
-#: scripts/ui/menu.gd:704
+#: scripts/ui/menu.gd:705
 msgid "Gracias por grabar con nosotros."
 msgstr ""
 
-#: scripts/ui/menu.gd:722 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:723 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: COMPLETA (F11)"
 msgstr ""
 
-#: scripts/ui/menu.gd:722 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:723 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: VENTANA (F11)"
 msgstr ""
 
-#: scripts/ui/menu.gd:726
+#: scripts/ui/menu.gd:727
 msgid "GRÁFICOS: ALTOS (960x540)"
 msgstr ""
 
-#: scripts/ui/menu.gd:726
+#: scripts/ui/menu.gd:727
 msgid "GRÁFICOS: BAJOS (480x270)"
 msgstr ""
 
-#: scripts/ui/menu.gd:730
+#: scripts/ui/menu.gd:731
 msgid "IDIOMA: %s"
 msgstr ""
 
-#: scripts/ui/menu.gd:735 scripts/ui/pause_menu.gd:172
+#: scripts/ui/menu.gd:736 scripts/ui/pause_menu.gd:172
 msgid "EL DEL SISTEMA"
 msgstr ""
 
-#: scripts/ui/menu.gd:738
+#: scripts/ui/menu.gd:739
 msgid "ENTRADA: %s"
 msgstr ""
 
-#: scripts/ui/menu.gd:764
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: ABIERTO"
 msgstr ""
 
-#: scripts/ui/menu.gd:764
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: PULSA V"
 msgstr ""
 
-#: scripts/ui/menu.gd:764
+#: scripts/ui/menu.gd:765
 msgid "MICRÓFONO: APAGADO"
 msgstr ""
 

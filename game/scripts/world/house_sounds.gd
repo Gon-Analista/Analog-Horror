@@ -1,6 +1,6 @@
 class_name HouseSounds
 extends Node3D
-## The small sounds of the building (tools/gen_noises.py), each from where it
+## The small sounds of the building (tools/rec_house.py), each from where it
 ## is: the lamps near you hum, crackle as they dip and creak as they swing;
 ## the fridge comes and goes, a tap drips, the clocks tick; and now and then
 ## timber, a pipe, something in the wall, wind at a window (the station:

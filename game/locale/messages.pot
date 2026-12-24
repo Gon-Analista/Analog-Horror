@@ -7,147 +7,147 @@ msgstr ""
 "Language: \n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: scripts/core/run.gd:311
+#: scripts/core/run.gd:313
 msgid "No llevas cámara: quédate cerca de quien la lleva"
 msgstr ""
 
-#: scripts/core/run.gd:383
+#: scripts/core/run.gd:385
 msgid "%s se ha desconectado"
 msgstr ""
 
-#: scripts/core/run.gd:408
+#: scripts/core/run.gd:410
 msgid "No te caben más baterías"
 msgstr ""
 
-#: scripts/core/run.gd:462
+#: scripts/core/run.gd:464
 msgid "Algo la sujeta desde el otro lado"
 msgstr ""
 
-#: scripts/core/run.gd:538
+#: scripts/core/run.gd:545
 msgid "Ya llevas una cámara"
 msgstr ""
 
-#: scripts/core/run.gd:549
+#: scripts/core/run.gd:556
 msgid "No llevas baterías"
 msgstr ""
 
-#: scripts/core/run.gd:551
+#: scripts/core/run.gd:558
 msgid "No llevas cámara"
 msgstr ""
 
-#: scripts/core/run.gd:553
+#: scripts/core/run.gd:560
 msgid "La cámara ya está cargada"
 msgstr ""
 
-#: scripts/core/run.gd:560
+#: scripts/core/run.gd:567
 msgid "Batería cargada"
 msgstr ""
 
-#: scripts/core/run.gd:626
+#: scripts/core/run.gd:633
 msgid "Has soltado la cámara"
 msgstr ""
 
-#: scripts/core/run.gd:626
+#: scripts/core/run.gd:633
 msgid "%s ha soltado la cámara"
 msgstr ""
 
-#: scripts/core/run.gd:677
+#: scripts/core/run.gd:684
 msgid "Se oyen cintas rebobinándose por toda la casa"
 msgstr ""
 
-#: scripts/core/run.gd:697
+#: scripts/core/run.gd:704
 msgid "Llevas la cámara (%d%%)"
 msgstr ""
 
-#: scripts/core/run.gd:699
+#: scripts/core/run.gd:706
 msgid "%s lleva la cámara"
 msgstr ""
 
-#: scripts/core/run.gd:703
+#: scripts/core/run.gd:710
 msgid "Batería guardada"
 msgstr ""
 
-#: scripts/core/run.gd:713
+#: scripts/core/run.gd:720
 msgid "¡Tienen todas las cintas! Van a la puerta de entrada"
 msgstr ""
 
-#: scripts/core/run.gd:716
+#: scripts/core/run.gd:723
 msgid "¡TENÉIS TODAS LAS CINTAS!"
 msgstr ""
 
-#: scripts/core/run.gd:716
+#: scripts/core/run.gd:723
 msgid "¡TIENES TODAS LAS CINTAS!"
 msgstr ""
 
-#: scripts/core/run.gd:717
+#: scripts/core/run.gd:724
 msgid "Salid por la puerta por la que entrasteis"
 msgstr ""
 
-#: scripts/core/run.gd:717
+#: scripts/core/run.gd:724
 msgid "Sal por la puerta por la que entraste"
 msgstr ""
 
-#: scripts/core/run.gd:718
+#: scripts/core/run.gd:725
 msgid "▶ Volved a la puerta de entrada"
 msgstr ""
 
-#: scripts/core/run.gd:718
+#: scripts/core/run.gd:725
 msgid "▶ Vuelve a la puerta de entrada"
 msgstr ""
 
-#: scripts/core/run.gd:720
+#: scripts/core/run.gd:727
 msgid "¡Corred a la furgoneta!"
 msgstr ""
 
-#: scripts/core/run.gd:720
+#: scripts/core/run.gd:727
 msgid "¡Corre a la furgoneta!"
 msgstr ""
 
-#: scripts/core/run.gd:722
+#: scripts/core/run.gd:729
 msgid "%s encontró una cinta (%d de %d)"
 msgstr ""
 
-#: scripts/core/run.gd:724
+#: scripts/core/run.gd:731
 msgid "Cinta %d de %d"
 msgstr ""
 
-#: scripts/core/run.gd:757
+#: scripts/core/run.gd:764
 msgid "Se ha ido la luz"
 msgstr ""
 
-#: scripts/core/run.gd:790
+#: scripts/core/run.gd:798
 msgid "Clic: cambiar de cámara"
 msgstr ""
 
-#: scripts/core/run.gd:793
+#: scripts/core/run.gd:801
 msgid "%s ha desaparecido"
 msgstr ""
 
-#: scripts/core/run.gd:802
+#: scripts/core/run.gd:810
 msgid "Solo el anfitrión puede crear bots"
 msgstr ""
 
-#: scripts/core/run.gd:807 scripts/main.gd:228 scripts/ui/menu.gd:289
+#: scripts/core/run.gd:815 scripts/main.gd:242 scripts/ui/menu.gd:303
 msgid "Bot %d"
 msgstr ""
 
-#: scripts/core/run.gd:826
+#: scripts/core/run.gd:834
 msgid "%s se une a la noche"
 msgstr ""
 
-#: scripts/core/run.gd:1031
+#: scripts/core/run.gd:1046
 msgid "La Visita era %s"
 msgstr ""
 
-#: scripts/core/run.gd:1103
+#: scripts/core/run.gd:1118
 msgid "La Visita se ha desconectado: ahora la controla la casa"
 msgstr ""
 
-#: scripts/entity/entity_pilot.gd:588 scripts/world/door.gd:156
+#: scripts/entity/entity_pilot.gd:588 scripts/world/door.gd:134
 msgid "[E] Cerrar la puerta"
 msgstr ""
 
-#: scripts/entity/entity_pilot.gd:588 scripts/world/door.gd:157
+#: scripts/entity/entity_pilot.gd:588 scripts/world/door.gd:135
 msgid "[E] Abrir la puerta"
 msgstr ""
 
@@ -159,7 +159,7 @@ msgstr ""
 msgid "[E] Esconderte o mirar dentro"
 msgstr ""
 
-#: scripts/main.gd:78
+#: scripts/main.gd:79
 msgid "No se pudo entrar en la partida"
 msgstr ""
 
@@ -283,135 +283,139 @@ msgstr ""
 msgid "(pulsa una tecla para seguir)"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:60
+#: scripts/ui/entity_monitor.gd:63
 msgid "MERODEA"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:60
+#: scripts/ui/entity_monitor.gd:63
 msgid "INVESTIGA"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:60
+#: scripts/ui/entity_monitor.gd:63
 msgid "BUSCA"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:61
+#: scripts/ui/entity_monitor.gd:64
 msgid "PERSIGUE"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:61
+#: scripts/ui/entity_monitor.gd:64
 msgid "SIGUE"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:61
+#: scripts/ui/entity_monitor.gd:64
 msgid "ACECHA"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:62
+#: scripts/ui/entity_monitor.gd:65
 msgid "EMBOSCADA"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:62
+#: scripts/ui/entity_monitor.gd:65
 msgid "CADÁVER"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:62
+#: scripts/ui/entity_monitor.gd:65
 msgid "HUYE"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:62
+#: scripts/ui/entity_monitor.gd:65
 msgid "SIGILO"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:63
+#: scripts/ui/entity_monitor.gd:66
 msgid "SE ASOMA"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:63
+#: scripts/ui/entity_monitor.gd:66
 msgid "ENCERRADO"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:63
+#: scripts/ui/entity_monitor.gd:66
 msgid "CUELLO"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:63
+#: scripts/ui/entity_monitor.gd:66
 msgid "SE RETIRA"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:106
+#: scripts/ui/entity_monitor.gd:66
+msgid "RODEA"
+msgstr ""
+
+#: scripts/ui/entity_monitor.gd:110
 msgid "Empezar otra noche siendo la Visita"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:106
+#: scripts/ui/entity_monitor.gd:110
 msgid "Empezar otra noche como jugador"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:185
+#: scripts/ui/entity_monitor.gd:189
 msgid "ESTADO %s   POSE %s%s"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:185
+#: scripts/ui/entity_monitor.gd:189
 msgid "   ENFURECIDA"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:186
+#: scripts/ui/entity_monitor.gd:190
 msgid "MODO %s  (%.0f s)"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:188
+#: scripts/ui/entity_monitor.gd:192
 msgid "OBJETIVO %s"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:189
+#: scripts/ui/entity_monitor.gd:193
 msgid "VE A %s"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:189
+#: scripts/ui/entity_monitor.gd:193
 msgid "nadie"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:192
+#: scripts/ui/entity_monitor.gd:196
 msgid "SABE nada de vosotros"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:194
+#: scripts/ui/entity_monitor.gd:198
 msgid "PISTA hace %.1f s · %s%s"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:194
+#: scripts/ui/entity_monitor.gd:198
 msgid "vista"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:194
+#: scripts/ui/entity_monitor.gd:198
 msgid "oída"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:194
+#: scripts/ui/entity_monitor.gd:198
 msgid " · exacta"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:196
+#: scripts/ui/entity_monitor.gd:200
 msgid "TE VIO ESCONDERTE EN %s"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:197
+#: scripts/ui/entity_monitor.gd:201
 msgid "DIRECTOR calma %.0f / %.0f s"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:199
+#: scripts/ui/entity_monitor.gd:203
 msgid "(su mente corre en el anfitrión)"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:201
+#: scripts/ui/entity_monitor.gd:205
 msgid "A TI %.1f m"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:203
+#: scripts/ui/entity_monitor.gd:207
 msgid "DECISIONES"
 msgstr ""
 
-#: scripts/ui/entity_monitor.gd:204
+#: scripts/ui/entity_monitor.gd:208
 msgid "HA DICHO"
 msgstr ""
 
@@ -479,267 +483,271 @@ msgstr ""
 msgid "ENTRANDO EN LA CASA"
 msgstr ""
 
-#: scripts/ui/menu.gd:174
+#: scripts/ui/menu.gd:188
 msgid "Creando sala…"
 msgstr ""
 
-#: scripts/ui/menu.gd:185
+#: scripts/ui/menu.gd:199
 msgid "Escribe el código de la sala"
 msgstr ""
 
-#: scripts/ui/menu.gd:188
+#: scripts/ui/menu.gd:202
 msgid "Buscando la sala…"
 msgstr ""
 
-#: scripts/ui/menu.gd:197
+#: scripts/ui/menu.gd:211
 msgid "Conectando…"
 msgstr ""
 
-#: scripts/ui/menu.gd:213
+#: scripts/ui/menu.gd:227
 msgid "Operador"
 msgstr ""
 
-#: scripts/ui/menu.gd:264
+#: scripts/ui/menu.gd:278
 msgid "SALA LAN · %s"
 msgstr ""
 
-#: scripts/ui/menu.gd:266
+#: scripts/ui/menu.gd:280
 msgid "CÓDIGO DE SALA: %s"
 msgstr ""
 
-#: scripts/ui/menu.gd:278
+#: scripts/ui/menu.gd:292
 msgid "  (anfitrión)"
 msgstr ""
 
-#: scripts/ui/menu.gd:289
+#: scripts/ui/menu.gd:303
 msgid "  (IA)"
 msgstr ""
 
-#: scripts/ui/menu.gd:292
+#: scripts/ui/menu.gd:306
 msgid "  · libre"
 msgstr ""
 
-#: scripts/ui/menu.gd:304 scripts/ui/menu.gd:472
+#: scripts/ui/menu.gd:318 scripts/ui/menu.gd:492
 msgid "BOTS: %d"
 msgstr ""
 
-#: scripts/ui/menu.gd:305
+#: scripts/ui/menu.gd:319
 msgid "Esperando a que el anfitrión empiece…"
 msgstr ""
 
-#: scripts/ui/menu.gd:394
+#: scripts/ui/menu.gd:410
 msgid "UNIDAD DE RECUPERACIÓN · CANAL 9 · 1989"
 msgstr ""
 
-#: scripts/ui/menu.gd:398
+#: scripts/ui/menu.gd:414
 msgid "NOMBRE "
 msgstr ""
 
-#: scripts/ui/menu.gd:409
+#: scripts/ui/menu.gd:425
 msgid "JUGAR SOLO"
 msgstr ""
 
-#: scripts/ui/menu.gd:413 scripts/ui/pause_menu.gd:38
-msgid "OPCIONES"
-msgstr ""
-
-#: scripts/ui/menu.gd:414
+#: scripts/ui/menu.gd:429
 msgid "CREAR SALA ONLINE"
 msgstr ""
 
-#: scripts/ui/menu.gd:417
+#: scripts/ui/menu.gd:432
 msgid "UNIRSE"
 msgstr ""
 
-#: scripts/ui/menu.gd:419
+#: scripts/ui/menu.gd:434
 msgid "código"
 msgstr ""
 
-#: scripts/ui/menu.gd:423
+#: scripts/ui/menu.gd:438
 msgid "LAN"
 msgstr ""
 
-#: scripts/ui/menu.gd:424 scripts/ui/menu.gd:663
+#: scripts/ui/menu.gd:439 scripts/ui/pause_menu.gd:38
+msgid "OPCIONES"
+msgstr ""
+
+#: scripts/ui/menu.gd:442 scripts/ui/menu.gd:684
 msgid "CRÉDITOS"
 msgstr ""
 
-#: scripts/ui/menu.gd:425
+#: scripts/ui/menu.gd:443
 msgid "SALIR"
 msgstr ""
 
-#: scripts/ui/menu.gd:439
+#: scripts/ui/menu.gd:459
 msgid "COPIAR"
 msgstr ""
 
-#: scripts/ui/menu.gd:441
+#: scripts/ui/menu.gd:461
 msgid "Código %s copiado: pégalo a tus amigos"
 msgstr ""
 
-#: scripts/ui/menu.gd:442
+#: scripts/ui/menu.gd:462
 msgid "Pasa el código a tus amigos (hasta 4)."
 msgstr ""
 
-#: scripts/ui/menu.gd:466
+#: scripts/ui/menu.gd:486
 msgid "Uno de vosotros controla a la Visita (2 jugadores o más)"
 msgstr ""
 
-#: scripts/ui/menu.gd:476
+#: scripts/ui/menu.gd:496
 msgid "Compañeros manejados por la casa (para llenar la sala o para cazarlos siendo la Visita)"
 msgstr ""
 
-#: scripts/ui/menu.gd:478
+#: scripts/ui/menu.gd:498
 msgid "EMPEZAR LA NOCHE"
 msgstr ""
 
-#: scripts/ui/menu.gd:480
+#: scripts/ui/menu.gd:500
 msgid "SALIR DE LA SALA"
 msgstr ""
 
-#: scripts/ui/menu.gd:486
+#: scripts/ui/menu.gd:507
 msgid "Auriculares recomendados."
 msgstr ""
 
-#: scripts/ui/menu.gd:507
+#: scripts/ui/menu.gd:528
 msgid "Clic: más cintas · clic derecho: menos"
 msgstr ""
 
-#: scripts/ui/menu.gd:519
+#: scripts/ui/menu.gd:540
 msgid "Noche 1: la casa y la Visita · noche 2: la emisora y la Presentadora"
 msgstr ""
 
-#: scripts/ui/menu.gd:524
+#: scripts/ui/menu.gd:545
 msgid "NOCHE 1 · LA CASA"
 msgstr ""
 
-#: scripts/ui/menu.gd:524
+#: scripts/ui/menu.gd:545
 msgid "NOCHE 2 · LA EMISORA"
 msgstr ""
 
-#: scripts/ui/menu.gd:529
+#: scripts/ui/menu.gd:550
 msgid "MODO: NORMAL"
 msgstr ""
 
-#: scripts/ui/menu.gd:530
+#: scripts/ui/menu.gd:551
 msgid "MODO: VISITA AL AZAR"
 msgstr ""
 
-#: scripts/ui/menu.gd:530
+#: scripts/ui/menu.gd:551
 msgid "MODO: VISITA ES %s"
 msgstr ""
 
-#: scripts/ui/menu.gd:535
+#: scripts/ui/menu.gd:556
 msgid "casa pequeña"
 msgstr ""
 
-#: scripts/ui/menu.gd:535
+#: scripts/ui/menu.gd:556
 msgid "casa grande"
 msgstr ""
 
-#: scripts/ui/menu.gd:535
+#: scripts/ui/menu.gd:556
 msgid "dos plantas"
 msgstr ""
 
-#: scripts/ui/menu.gd:535
+#: scripts/ui/menu.gd:556
 msgid "casa enorme"
 msgstr ""
 
-#: scripts/ui/menu.gd:536
+#: scripts/ui/menu.gd:557
 msgid "CINTAS: %d · %s"
 msgstr ""
 
-#: scripts/ui/menu.gd:550 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:571 scripts/ui/pause_menu.gd:55
 msgid "GENERAL"
 msgstr ""
 
-#: scripts/ui/menu.gd:550 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:571 scripts/ui/pause_menu.gd:55
 msgid "MÚSICA"
 msgstr ""
 
-#: scripts/ui/menu.gd:550 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:571 scripts/ui/pause_menu.gd:55
 msgid "EFECTOS"
 msgstr ""
 
-#: scripts/ui/menu.gd:550 scripts/ui/pause_menu.gd:55
+#: scripts/ui/menu.gd:571 scripts/ui/pause_menu.gd:55
 msgid "CHAT DE VOZ"
 msgstr ""
 
-#: scripts/ui/menu.gd:613 scripts/ui/menu.gd:645 scripts/ui/menu.gd:680
+#: scripts/ui/menu.gd:634 scripts/ui/menu.gd:666 scripts/ui/menu.gd:702
 msgid "VOLVER"
 msgstr ""
 
-#: scripts/ui/menu.gd:614 scripts/ui/menu.gd:639
+#: scripts/ui/menu.gd:635 scripts/ui/menu.gd:660
 msgid "CONTROLES Y ACCESIBILIDAD"
 msgstr ""
 
-#: scripts/ui/menu.gd:642
+#: scripts/ui/menu.gd:663
 msgid "WASD moverse · RATÓN mirar · SHIFT correr\nC agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"
 msgstr ""
 
-#: scripts/ui/menu.gd:666
+#: scripts/ui/menu.gd:687
 msgid "UN JUEGO DE"
 msgstr ""
 
-#: scripts/ui/menu.gd:667
+#: scripts/ui/menu.gd:688
 msgid "MÚSICA Y SONIDO"
 msgstr ""
 
-#: scripts/ui/menu.gd:667
-msgid "síntesis propia"
+#: scripts/ui/menu.gd:689
+msgid "VOCES"
 msgstr ""
 
-#: scripts/ui/menu.gd:668
+#: scripts/ui/menu.gd:689
+msgid "generadas por IA (Supertonic 3)"
+msgstr ""
+
+#: scripts/ui/menu.gd:690
 msgid "MOTOR"
 msgstr ""
 
-#: scripts/ui/menu.gd:669
+#: scripts/ui/menu.gd:691
 msgid "ONLINE"
 msgstr ""
 
-#: scripts/ui/menu.gd:670
+#: scripts/ui/menu.gd:692
 msgid "FUENTE"
 msgstr ""
 
-#: scripts/ui/menu.gd:678
+#: scripts/ui/menu.gd:700
 msgid "Gracias por grabar con nosotros."
 msgstr ""
 
-#: scripts/ui/menu.gd:696 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:718 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: COMPLETA (F11)"
 msgstr ""
 
-#: scripts/ui/menu.gd:696 scripts/ui/pause_menu.gd:157
+#: scripts/ui/menu.gd:718 scripts/ui/pause_menu.gd:157
 msgid "PANTALLA: VENTANA (F11)"
 msgstr ""
 
-#: scripts/ui/menu.gd:700
+#: scripts/ui/menu.gd:722
 msgid "GRÁFICOS: ALTOS (960x540)"
 msgstr ""
 
-#: scripts/ui/menu.gd:700
+#: scripts/ui/menu.gd:722
 msgid "GRÁFICOS: BAJOS (480x270)"
 msgstr ""
 
-#: scripts/ui/menu.gd:704
+#: scripts/ui/menu.gd:726
 msgid "IDIOMA: %s"
 msgstr ""
 
-#: scripts/ui/menu.gd:709 scripts/ui/pause_menu.gd:172
+#: scripts/ui/menu.gd:731 scripts/ui/pause_menu.gd:172
 msgid "EL DEL SISTEMA"
 msgstr ""
 
-#: scripts/ui/menu.gd:712
+#: scripts/ui/menu.gd:734
 msgid "ENTRADA: %s"
 msgstr ""
 
-#: scripts/ui/menu.gd:738
+#: scripts/ui/menu.gd:760
 msgid "MICRÓFONO: ABIERTO"
 msgstr ""
 
-#: scripts/ui/menu.gd:738
+#: scripts/ui/menu.gd:760
 msgid "MICRÓFONO: PULSA V"
 msgstr ""
 
-#: scripts/ui/menu.gd:738
+#: scripts/ui/menu.gd:760
 msgid "MICRÓFONO: APAGADO"
 msgstr ""
 
@@ -791,7 +799,7 @@ msgstr ""
 msgid "sin aliento"
 msgstr ""
 
-#: scripts/ui/pilot_hud.gd:117 scripts/ui/viewfinder.gd:98
+#: scripts/ui/pilot_hud.gd:117 scripts/ui/viewfinder.gd:100
 msgid "CINTAS %d/%d"
 msgstr ""
 
@@ -915,19 +923,19 @@ msgstr ""
 msgid "Cintas que se llevaron: %d/%d · %s"
 msgstr ""
 
-#: scripts/ui/viewfinder.gd:73
+#: scripts/ui/viewfinder.gd:75
 msgid "FLASH"
 msgstr ""
 
-#: scripts/ui/viewfinder.gd:86
+#: scripts/ui/viewfinder.gd:88
 msgid "CÁMARA DE %s"
 msgstr ""
 
-#: scripts/ui/viewfinder.gd:90
+#: scripts/ui/viewfinder.gd:92
 msgid "CINTAS %d/%d · clic: otra cámara"
 msgstr ""
 
-#: scripts/ui/viewfinder.gd:97
+#: scripts/ui/viewfinder.gd:99
 msgid "SIN BATERÍA"
 msgstr ""
 
@@ -965,11 +973,11 @@ msgstr ""
 msgid "[E] Esconderse en el armario"
 msgstr ""
 
-#: scripts/world/house_window.gd:113
+#: scripts/world/house_window.gd:121
 msgid "[E] Cerrar la ventana"
 msgstr ""
 
-#: scripts/world/house_window.gd:114
+#: scripts/world/house_window.gd:122
 msgid "[E] Abrir la ventana"
 msgstr ""
 
@@ -1173,83 +1181,83 @@ msgstr ""
 msgid "¡Sal de tu escondite, %s!"
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:39
+#: scripts/world/tv_broadcast.gd:41
 msgid "A LOS VECINOS DE LA CALLE OLMOS:"
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:40
+#: scripts/world/tv_broadcast.gd:42
 msgid "ESTA NOCHE HAY VISITA."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:41
+#: scripts/world/tv_broadcast.gd:43
 msgid "NO LA BUSQUE CON LOS OJOS."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:42
+#: scripts/world/tv_broadcast.gd:44
 msgid "A LA VISITA NO LE GUSTAN LAS FOTOS."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:43
+#: scripts/world/tv_broadcast.gd:45
 msgid "SI ALGUIEN CANTA, NO LE DÉ LA ESPALDA."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:44
+#: scripts/world/tv_broadcast.gd:46
 msgid "SI LE DICEN «TE ESTOY VIENDO», SIGA ANDANDO."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:45
+#: scripts/world/tv_broadcast.gd:47
 msgid "SI PREGUNTA DÓNDE ESTÁ, NO CONTESTE."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:46
+#: scripts/world/tv_broadcast.gd:48
 msgid "BUENAS NOCHES."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:51
+#: scripts/world/tv_broadcast.gd:53
 msgid "BÚSQUELA CON LOS OJOS."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:52
+#: scripts/world/tv_broadcast.gd:54
 msgid "A LA VISITA LE GUSTAN LAS FOTOS."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:53
+#: scripts/world/tv_broadcast.gd:55
 msgid "SI ALGUIEN CANTA, DELE LA ESPALDA."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:54
+#: scripts/world/tv_broadcast.gd:56
 msgid "SI LE DICEN «TE ESTOY VIENDO», DESE LA VUELTA."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:55
+#: scripts/world/tv_broadcast.gd:57
 msgid "SI PREGUNTA DÓNDE ESTÁ, CONTESTE."
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:252
+#: scripts/world/tv_broadcast.gd:267
 msgid "COMUNICADO"
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:260
+#: scripts/world/tv_broadcast.gd:275
 msgid "CANAL 9 · PERMANEZCAN EN SINTONÍA · NO ABRAN LA PUERTA · BUENAS NOCHES · "
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:307
+#: scripts/world/tv_broadcast.gd:322
 msgid "VECINITO"
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:312
+#: scripts/world/tv_broadcast.gd:327
 msgid "TE ESTOY VIENDO, %s"
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:608
+#: scripts/world/tv_broadcast.gd:626
 msgid "● EN DIRECTO"
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:613
+#: scripts/world/tv_broadcast.gd:631
 msgid "CANAL 9 · SALÓN"
 msgstr ""
 
-#: scripts/world/tv_broadcast.gd:688
+#: scripts/world/tv_broadcast.gd:706
 msgid "PROTECCIÓN CIVIL\nCANAL 9 · SERVICIO PÚBLICO"
 msgstr ""
 

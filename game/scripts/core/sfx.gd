@@ -16,7 +16,7 @@ static func get_stream(id: String, loop := false) -> AudioStreamWAV:
 	var path := "res://assets/audio/%s.wav" % id
 	var s := load(path) as AudioStreamWAV
 	if s == null:
-		push_error("Sfx: missing %s (run tools/gen_audio.py and import)" % path)
+		push_error("Sfx: missing %s (run tools/gen_recorded.py and import)" % path)
 		return null
 	if loop:
 		s = s.duplicate() as AudioStreamWAV

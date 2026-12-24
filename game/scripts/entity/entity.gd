@@ -118,7 +118,7 @@ const SCREAM_BOOST := 2.0
 const LOUD := 8.0
 ## Its 3D players may go this loud up close (Godot clamps at 3 dB by default).
 const MAX_DB := 10.0
-## Lines with a second take (<line>2.wav, tools/gen_entity_audio.py).
+## Lines with a second take (<line>2.wav, tools/rec_visita.py).
 const TAKES := ["voice_hunger", "voice_agony", "voice_line", "voice_count", "voice_ready", "voice_lost", "voice_found", "voice_hum",
 		"voice_giggle", "laugh", "voice_cry", "voice_moan", "voice_frustrated", "voice_reverse"]
 const NO_CELL := Vector3i(-1, -1, -1)

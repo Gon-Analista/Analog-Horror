@@ -128,7 +128,10 @@ def _song() -> np.ndarray:
     for b, r in enumerate([48, 45, 41, 43, 48, 45, 41, 42]):
         tr.add(play("piano", r + slow, 1.7), b * len(notes) * step / 8, 0.38)
     x = looped(lambda y: crush(reverb(y, 2.2, 0.5, 2700), 8, 0.2), norm(tr.buf))
-    return norm(vcr(x, 0.022, 3200, 3, [(10.2, 0.28, 0.45), (3.1, 0.08, 0.2)], 0.012, 1.7, True))
+    was, rec_audio.ea.rng = rec_audio.ea.rng, rec_audio.rng_of("jingle")   # (the same song whoever asks for it first)
+    x = norm(vcr(x, 0.022, 3200, 3, [(10.2, 0.28, 0.45), (3.1, 0.08, 0.2)], 0.012, 1.7, True))
+    rec_audio.ea.rng = was
+    return x
 
 
 def song() -> np.ndarray:

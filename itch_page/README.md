@@ -32,7 +32,7 @@ Abre **`preview.html`** para ver cómo quedaría. Con el botón de arriba cambia
 | Description | Ver «Descripción», más abajo. |
 | Genre | Survival (itch no tiene «Horror» como género: va en las etiquetas). |
 | Tags (máx. 10) | `horror`, `analog-horror`, `co-op`, `multiplayer`, `first-person`, `found-footage`, `psychological-horror`, `vhs`, `scary`, `creepy` |
-| AI generation disclosure | Contesta tú. Las texturas, el audio y los modelos salen de los scripts de `tools/` (generación procedural), pero si usaste IA generativa en algo (imágenes de referencia, voces, textos…), márcalo. |
+| AI generation disclosure | Marca **audio**: las voces del juego están generadas por IA (Supertonic 3; su licencia obliga a avisarlo). El resto del sonido son grabaciones CC0. Las texturas y los modelos salen de los scripts de `tools/` (generación procedural); si usaste IA generativa en algo más (imágenes de referencia, textos…), márcalo también. |
 | App store links | Vacío. |
 | Custom noun | Vacío. |
 | Community | **Comments** activado. |

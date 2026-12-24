@@ -19,10 +19,9 @@ from pathlib import Path
 
 import numpy as np
 
-from gen_audio import SR, fade, normalize, write
+from gen_audio import SR, fade, normalize, put, write
 from gen_entity_audio import bp, hp, lp, saturate
 from gen_music import reverb
-from gen_noises import put
 
 PACKS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".")
 GAME = "game-sound-effects/package/public/sounds/"

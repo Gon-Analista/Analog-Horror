@@ -3,23 +3,29 @@ extends Node3D
 ## El Castigado in 3D: the pupil stood facing the wall one morning of 1989
 ## whom nobody told he could turn round. Modelled in Blender
 ## (tools/gen_castigado_3d.py -> castigado.glb): 2.3 m and thin as a coat
-## stand, in the striped smock he wore at seven; the back of his head is
-## what you see of him. His face was worn flat against the plaster: two
-## round eyes with no lids, a crack for a mouth, and the crack opens down
-## to his chest ("jaw", a joint like the others).
-## Facing -Z, feet at y = 0. The joints (LooseRig) are moved by hand each
-## frame: against his wall, rocking; behind you, dead still, his head laid
-## over; the scream; the run, the arms trailing behind him; beating a door.
+## stand, in the striped smock he wore at seven. The face is very nearly a
+## boy's; the mouth opens down to his chest ("jaw", a joint like the others).
+## Facing -Z, feet at y = 0. How he moves is in CastigadoAnim; here it is put
+## on the joints (LooseRig): the feet solved to the floor, every joint on a
+## spring of its own, so that the trunk goes first and the arms, the hands and
+## the fingers after it, and the head kept on whoever he watches.
 
 const MODEL := "res://assets/models/castigado.glb"
-enum Pose { WALL, LURK, SCREAM, RUN, POUND, LUNGE }
+enum Pose { WALL, LURK, SCREAM, RUN, POUND, LUNGE, OBEY }
 
 const HEIGHT := 2.3
 const STRIDE := 2.9  # metres a whole running cycle covers
 const HIPS := 1.12
+## How each kind of joint follows: [how fast (rad/s), how damped (1: no overshoot)].
+const SPRINGS := {"pelvis": [26.0, 0.9], "spine": [24.0, 0.75], "chest": [21.0, 0.65], "neck": [20.0, 0.55], "head": [22.0, 0.6], "clav": [20.0, 0.6],
+		"arm": [19.0, 0.55], "fore": [17.0, 0.48], "hand": [16.0, 0.42], "fing": [20.0, 0.5], "tips": [17.0, 0.5], "jaw": [30.0, 0.5]}
+const SETTLE := 11.0  # how fast the feet and hips go from one clip's place to the next's
+const STEP := 1.0 / 60.0  # the springs' own
+const LENS_LAYER := 1 << 15  # (the screamer's light falls on him and not on the wall behind)
+const JAW := 1.25  # radians, wide open
 
-const PARENTS := {"spine": "hips", "neck": "spine", "head": "neck", "jaw": "head", "thigh": "hips", "shin": "thigh", "foot": "shin",
-		"arm": "spine", "fore": "arm", "hand": "fore"}
+const PARENTS := {"spine": "hips", "chest": "spine", "neck": "chest", "head": "neck", "jaw": "head", "thigh": "hips", "shin": "thigh", "foot": "shin",
+		"clav": "chest", "arm": "clav", "fore": "arm", "hand": "fore", "fing": "hand", "tips": "fing"}
 
 static var _mats := {}
 
@@ -27,43 +33,47 @@ var _rig: LooseRig
 var _joints := {}
 var _phase := 0.0
 var _t := 0.0
-var _rng := RandomNumberGenerator.new()
-var _twitch := Vector3.ZERO
-var _twitch_in := 1.0
+var _springs := {}  # joint -> [its spring, the angles shown, how fast they turn]
+var _want := {}  # joint -> the angles asked for (radians)
+var _place := {}  # hips, foot0, foot1 -> where the clip had it last
+var _left := {}  # the same -> what is left of the place it was in when the clip changed
+var _clip := -1
+var _in := 0.0  # seconds into the clip
+var _looking := Quaternion.IDENTITY
+## Whose eyes his are on (INF: nobody's), and how near he has come (0..1).
+var watch := Vector3.INF
+var near := 0.0
 var pose := Pose.WALL
 var speed := 0.0
 var _lens_light: OmniLight3D
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_t = randf() * 8.0  # (no two of them in step)
 	var scene := (load(MODEL) as PackedScene).instantiate() as Node3D
 	add_child(scene)
 	_rig = LooseRig.new(scene, self, _parent_of)
 	_joints = _rig.joints
 	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		m.layers |= LENS_LAYER
+		m.custom_aabb = AABB(Vector3(-1.6, -0.4, -1.8), Vector3(3.2, 3.4, 3.6))  # (his arms go further than at rest)
 		m.material_override = material("face" if m.name == "Face" else "body")
 
 
 ## Every frame: the pose, how fast he moves, the time step.
 func drive(p_pose: int, p_speed: float, delta: float) -> void:
-	pose = p_pose as Pose
-	speed = p_speed
-	_t += delta
-	_phase = fmod(_phase + p_speed * delta / STRIDE, 1.0)
-	_twitch_in -= delta
-	if _twitch_in <= 0.0:
-		_twitch_in = _rng.randf_range(0.6, 3.0)
-		_twitch = Vector3(_rng.randf_range(-5, 5), _rng.randf_range(-8, 8), _rng.randf_range(-7, 7))
-	_animate(delta)
+	_advance(p_pose, p_speed, fmod(_phase + p_speed * delta / STRIDE, 1.0), delta)
 
 
 ## The same frame for a copy (the replay): phase as recorded.
 func set_frame(p_pose: int, p_speed: float, p_phase: float) -> void:
-	pose = p_pose as Pose
-	speed = p_speed
-	_phase = p_phase
-	_animate(1.0)
+	_advance(p_pose, p_speed, p_phase, clampf(get_process_delta_time(), 0.001, 0.1))
+
+
+## Stood still in a pose, `seconds` into it (for pictures).
+func settle(p_pose: int, p_speed: float, seconds: float) -> void:
+	for i in int(seconds * 30.0):
+		drive(p_pose, p_speed, 1.0 / 30.0)
 
 
 func phase() -> float:
@@ -85,7 +95,7 @@ static func material(part: String) -> StandardMaterial3D:
 			m.emission_enabled = true
 			m.emission = Color.BLACK
 			m.emission_texture = load("res://assets/textures/castigado_face_e.png") as Texture2D
-			m.emission_energy_multiplier = 0.32
+			m.emission_energy_multiplier = 0.45
 		_mats[part] = m
 	return _mats[part]
 
@@ -93,71 +103,119 @@ static func material(part: String) -> StandardMaterial3D:
 static func _parent_of(bone: String) -> String:
 	var p := bone.split("_")
 	var parent: String = PARENTS.get(p[0], "")
-	return parent + "_" + p[1] if parent in ["thigh", "shin", "arm", "fore"] else parent
+	return parent + "_" + p[1] if p.size() > 1 and not parent in ["hips", "chest"] else parent
 
 
-## Angles in degrees for this frame, eased in.
-func _animate(delta: float) -> void:
-	var k := clampf(delta * 10.0, 0.0, 1.0)
-	var s := sin(_phase * TAU)
-	var c := cos(_phase * TAU)
-	var t := {}
-	var drop := 0.0
-	var forward := 0.0
-	match pose:
-		Pose.WALL:
-			# His forehead on the plaster, rocking so little that you doubt it.
-			var rock := sin(_t * 1.1) * 1.2
-			t = {"spine": Vector3(-5 + rock, 0, 0), "neck": Vector3(-14, 0, 0), "head": Vector3(-12 - rock, 0, 3),
-					"arm_l": Vector3(0, 0, -2), "arm_r": Vector3(0, 0, 2), "hand_l": Vector3(8, 0, 0), "hand_r": Vector3(8, 0, 0)}
-		Pose.LURK:
-			# Behind you: all of him still but his head, laid over to see you
-			# better, and one hand on its way.
-			var breath := sin(_t * 2.0)
-			t = {"spine": Vector3(-7 - breath, 0, 2), "neck": Vector3(-16, 0, 12), "head": Vector3(14, 0, 24) + _twitch * 0.5,
-					"arm_l": Vector3(4, 0, -4), "fore_l": Vector3(14, 0, 0), "arm_r": Vector3(24 + breath * 2.0, 0, 3), "fore_r": Vector3(46, 0, 0),
-					"hand_r": Vector3(-30, 0, 0), "jaw": Vector3(-3 - breath, 0, 0)}
-		Pose.SCREAM:
-			# From the belly: thrown back, the mouth giving way, shaking.
-			var shake := sin(_t * 61.0)
-			t = {"spine": Vector3(10 + shake * 1.5, 0, 0), "neck": Vector3(-20, 0, sin(_t * 37.0) * 4.0), "head": Vector3(20 + shake * 2.0, sin(_t * 43.0) * 5.0, 0),
-					"jaw": Vector3(-46 - sin(_t * 71.0) * 3.0, 0, 0), "arm_l": Vector3(-14, 0, -22 - shake * 2.0), "arm_r": Vector3(-14, 0, 22 + shake * 2.0),
-					"fore_l": Vector3(26, 0, 0), "fore_r": Vector3(26, 0, 0), "hand_l": Vector3(-38, 0, 0), "hand_r": Vector3(-38, 0, 0)}
-			k = clampf(delta * 16.0, 0.0, 1.0)
-		Pose.RUN:
-			# All legs: the body thrown forward from the hips, the head out in
-			# front with the mouth open, the arms left behind.
-			var a := 54.0 * s
-			var lag := 10.0 * c
-			t = {"spine": Vector3(-30 + 4.0 * absf(c), 9.0 * s, 0), "neck": Vector3(-14, 0, 5.0 * s), "head": Vector3(40, -9.0 * s, 9.0 * s) + _twitch * 0.6,
-					"jaw": Vector3(-38 - 6.0 * absf(c), 0, 0),
-					"thigh_l": Vector3(a + 10, 0, 0), "thigh_r": Vector3(-a + 10, 0, 0),
-					"shin_l": Vector3(-12 - maxf(0.0, -c) * 88.0, 0, 0), "shin_r": Vector3(-12 - maxf(0.0, c) * 88.0, 0, 0),
-					"foot_l": Vector3(14.0 * s, 0, 0), "foot_r": Vector3(-14.0 * s, 0, 0),
-					"arm_l": Vector3(-34 + lag, 0, -14), "arm_r": Vector3(-34 - lag, 0, 14), "fore_l": Vector3(8, 0, 0), "fore_r": Vector3(8, 0, 0),
-					"hand_l": Vector3(-20 + lag, 0, 0), "hand_r": Vector3(-20 - lag, 0, 0)}
-			drop = 0.12 + absf(s) * 0.07
-			forward = 0.10
-		Pose.POUND:
-			# Both arms on the door, one after the other.
-			var hit := absf(sin(_t * 9.0))
-			var other := absf(cos(_t * 9.0))
-			t = {"spine": Vector3(-14, 0, 0), "neck": Vector3(-12, 0, 0), "head": Vector3(20, 0, 14 * sin(_t * 7.0)), "jaw": Vector3(-30, 0, 0),
-					"arm_l": Vector3(120 - 50 * hit, 0, -8), "arm_r": Vector3(120 - 50 * other, 0, 8), "fore_l": Vector3(50, 0, 0), "fore_r": Vector3(50, 0, 0)}
-			k = clampf(delta * 18.0, 0.0, 1.0)
-		Pose.LUNGE:
-			t = {"spine": Vector3(-22, 0, 0), "neck": Vector3(-10, 0, 0), "head": Vector3(26, 0, 0), "jaw": Vector3(-46, 0, 0),
-					"arm_l": Vector3(92, 12, -8), "arm_r": Vector3(92, -12, 8), "fore_l": Vector3(18, 0, 0), "fore_r": Vector3(18, 0, 0)}
-			drop = 0.08
-	for name: String in _joints:
-		var j: Node3D = _joints[name]
-		var want: Vector3 = t.get(name, Vector3.ZERO)
-		var rad := Vector3(deg_to_rad(want.x), deg_to_rad(want.y), deg_to_rad(want.z))
-		j.rotation = j.rotation.lerp(rad, k) if delta < 1.0 else rad
-	var hips: Node3D = _joints["hips"]
-	hips.position.y = lerpf(hips.position.y, HIPS - drop, k)
-	hips.position.z = lerpf(hips.position.z, forward, k)
+func _advance(p_pose: int, p_speed: float, p_phase: float, delta: float) -> void:
+	pose = p_pose as Pose
+	speed = p_speed
+	_phase = p_phase
+	_t += delta
+	_in += delta
+	var fresh := _clip < 0
+	var changed := _clip != p_pose
+	if changed:
+		_clip = p_pose
+		_in = 0.0
+	var clip := CastigadoAnim.sample(p_pose, _t if p_pose == Pose.WALL else _in, _phase, near)
+	# Where the clip wants the hips and the feet; from where they were, not at once.
+	for k: String in ["hips", "foot0", "foot1"]:
+		var at: Vector3 = clip[k]
+		if fresh:
+			_left[k] = Vector3.ZERO
+		elif changed:
+			_left[k] = (_place[k] as Vector3) + (_left[k] as Vector3) - at
+		else:
+			_left[k] = (_left[k] as Vector3) * exp(-SETTLE * delta)
+		_place[k] = at
+	for name: String in ["pelvis", "spine", "chest", "neck", "head"]:
+		_want[name] = clip.get(name, Vector3.ZERO)
+	for i in 2:
+		var s := "_l" if i == 0 else "_r"
+		for name: String in ["clav", "arm", "fore", "hand"]:
+			_want[name + s] = clip.get(name + str(i), Vector3.ZERO)
+		# (A shoulder brought forward does not carry the arm across him.)
+		_want["arm" + s] -= Vector3(0, 0.8 * (_want["clav" + s] as Vector3).y, 0)
+		var curl: float = clip.get("curl%d" % i, 0.3)
+		_want["fing" + s] = Vector3(1.15 * curl - 0.12, 0, 0)
+		_want["tips" + s] = Vector3(1.35 * curl, 0, 0)
+	_want["jaw"] = Vector3(-JAW * float(clip.get("jaw", 0.0)), 0, 0)
+	var steps := clampi(ceili(delta / STEP), 1, 8)
+	for name: String in _want:
+		_follow(name, _want[name], minf(delta, 0.13) / steps, steps, fresh)
+	_put(clip, delta, fresh)
 	_rig.sync()
+
+
+func _follow(name: String, want: Vector3, step: float, steps: int, fresh: bool) -> void:
+	if fresh:
+		_springs[name] = [SPRINGS[name.get_slice("_", 0)], want, Vector3.ZERO]
+	var s: Array = _springs[name]
+	var rate: float = s[0][0]
+	var damp: float = 2.0 * rate * float(s[0][1])
+	var at: Vector3 = s[1]
+	var v: Vector3 = s[2]
+	for i in steps:
+		v += ((want - at) * rate * rate - v * damp) * step
+		at += v * step
+	s[1] = at
+	s[2] = v
+	if name != "pelvis" and name != "head":
+		(_joints[name] as Node3D).rotation = at
+
+
+func _put(clip: Dictionary, delta: float, fresh: bool) -> void:
+	var hips: Node3D = _joints["hips"]
+	hips.position = (_place["hips"] as Vector3) + (_left["hips"] as Vector3)
+	hips.rotation = _springs["pelvis"][1]
+	for i in 2:
+		var s := "_l" if i == 0 else "_r"
+		var from := hips.position + hips.basis * (CastigadoAnim.HIP * Vector3(-1.0 if i == 0 else 1.0, 1, 1))
+		var to: Vector3 = (_place["foot%d" % i] as Vector3) + (_left["foot%d" % i] as Vector3)
+		var leg := EntityAnim.reach(from, to, CastigadoAnim.THIGH, CastigadoAnim.SHIN, Vector3(-0.12 if i == 0 else 0.12, 0, -1), 1.0)
+		(_joints["thigh" + s] as Node3D).basis = hips.basis.inverse() * leg[0]
+		(_joints["shin" + s] as Node3D).basis = leg[0].inverse() * leg[1]
+		(_joints["foot" + s] as Node3D).basis = leg[1].inverse() * Basis(Vector3.RIGHT, float(clip.get("toe%d" % i, 0.0)))
+	# The head: as the clip has it, or on whoever he watches.
+	var neck: Node3D = _joints["neck"]
+	var head: Node3D = _joints["head"]
+	var trunk := hips.basis * (_joints["spine"] as Node3D).basis * (_joints["chest"] as Node3D).basis * neck.basis
+	var want := trunk * Basis.from_euler(_springs["head"][1])
+	var look: float = clip.get("look", 0.0) if watch != Vector3.INF else 0.0
+	if look > 0.0 and is_inside_tree():
+		head.basis = Basis.IDENTITY
+		var to_eye := global_transform.affine_inverse() * watch - global_transform.affine_inverse() * (head.global_position + Vector3.UP * 0.1)
+		if to_eye.length() > 0.1 and absf(to_eye.normalized().y) < 0.97:
+			want = want.orthonormalized().slerp(Basis.looking_at(to_eye), clampf(look, 0.0, 1.0))
+	for i in 2:
+		_reach(i, float(clip.get("reach%d" % i, 0.0)))
+	want = want.orthonormalized() * Basis(Vector3.BACK, float(clip.get("tilt", 0.0)))
+	var turn := want.get_rotation_quaternion()
+	_looking = turn if fresh else _looking.slerp(turn, 1.0 - exp(-delta * 24.0))
+	# (As far as a neck goes, and a bit more.)
+	var own := (trunk.orthonormalized().inverse() * Basis(_looking)).get_rotation_quaternion()
+	var angle := own.get_angle()
+	angle = angle if angle <= PI else TAU - angle
+	head.basis = Basis(own if angle < 1.9 else Quaternion.IDENTITY.slerp(own, 1.9 / angle))
+
+
+## An arm out at whoever he watches, whatever the trunk under it does; `far`:
+## 0 as the clip has it .. 1 straight at them.
+func _reach(i: int, far: float) -> void:
+	if far <= 0.01 or watch == Vector3.INF or not is_inside_tree():
+		return
+	var s := "_l" if i == 0 else "_r"
+	var arm: Node3D = _joints["arm" + s]
+	var fore: Node3D = _joints["fore" + s]
+	var here := global_transform.affine_inverse()
+	var from := here * arm.global_position
+	var to := here * watch + Vector3.DOWN * 0.25 - from
+	to = from + to.normalized() * minf(to.length() - 0.15, 1.0)
+	var out := Vector3(-0.5 if i == 0 else 0.5, -1, 0)
+	var bones := EntityAnim.reach(from, to, 0.50, 0.57, out, -1.0)
+	var trunk := (here.basis * (arm.get_parent() as Node3D).global_basis).orthonormalized()
+	arm.quaternion = arm.quaternion.slerp((trunk.inverse() * bones[0]).get_rotation_quaternion(), far)
+	fore.quaternion = fore.quaternion.slerp((bones[0].inverse() * bones[1]).get_rotation_quaternion(), far)
 
 
 ## The screamer (EntityAnim's beats, like the others'): the flat face at the
@@ -169,13 +227,13 @@ func hold_to_lens(cam: Transform3D, t: float, flicker: float) -> void:
 	var facing := cam.basis.orthonormalized() * Basis(Vector3.UP, PI)
 	global_transform = Transform3D(facing.scaled(Vector3.ONE * size), cam.origin)
 	var open := smoothstep(EntityAnim.GRAB_SLAM - 0.05, EntityAnim.GRAB_SLAM + 0.12, t)
-	(_joints["jaw"] as Node3D).rotation = Vector3(deg_to_rad(-2.0 - 46.0 * open - sin(t * 71.0) * 3.0 * open), 0.0, 0.0)
+	(_joints["jaw"] as Node3D).rotation = Vector3(-0.02 - (JAW + sin(t * 71.0) * 0.05) * open, 0.0, 0.0)
 	var head: Node3D = _joints["head"]
 	head.global_basis = (facing * Basis.from_euler(Vector3(at[3], at[4], at[5]))).scaled(Vector3.ONE * size)
 	global_position += cam * (Vector3(at[1], at[2], -far) * size) - head.global_transform * Vector3(0, 0.085 - 0.02 * open, -0.09)
 	_rig.sync()
 	if _lens_light == null:
-		_lens_light = EntityAnim.lens_light(self, 1)
+		_lens_light = EntityAnim.lens_light(self, LENS_LAYER)
 	EntityAnim.aim_lens_light(_lens_light, cam, far * 0.2, flicker)
 
 

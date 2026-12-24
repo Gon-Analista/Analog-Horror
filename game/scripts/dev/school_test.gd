@@ -4,6 +4,7 @@ extends Node
 ## rules headless, or takes a tour of screenshots:
 ##   godot --headless --path game -- --school --smoke
 ##   godot --path game -- --school --shots <absolute dir> [--only <part of a name>]
+##   godot --fixed-fps 20 ... --shots <dir> --reel [--only wall|lurk|scream|run|pound|grab]  (him moving, frame by frame)
 ## Lines as SmokeTest's ("SMOKE ok ..." / "SMOKE FAIL ...").
 
 var _fails := 0
@@ -26,6 +27,10 @@ func run_test(p_main: Node, shots_dir: String) -> void:
 	if args.has("--only"):
 		_only = args[args.find("--only") + 1]
 	if shots_dir != "":
+		if args.has("--reel"):
+			await _reel(shots_dir)
+			get_tree().quit()
+			return
 		await _tour(shots_dir)
 		get_tree().quit()
 		return
@@ -477,13 +482,14 @@ func _tour(dir: String) -> void:
 		var at := here + way * (2.2 if k in [CastigadoModel.Pose.SCREAM, CastigadoModel.Pose.LUNGE] else 3.6)
 		boy.global_position = at
 		boy._rig.rotation.y = atan2(way.x, way.z) + (PI if k == CastigadoModel.Pose.WALL else 0.0)
-		boy._rig.set_frame(k, 5.0 if k == CastigadoModel.Pose.RUN else 0.0, 0.2)
+		boy._rig.watch = here + Vector3.UP * Player.EYE_HEIGHT
+		boy._rig.settle(k, 5.0 if k == CastigadoModel.Pose.RUN else 0.0, 1.0)
 		await _look(here, at + Vector3.UP * 1.5, dir, shot)
 	if _wants("c_on_camera"):
 		player.camcorder.force_held = true
 		boy.global_position = here + way * 5.0
 		boy._rig.rotation.y = atan2(way.x, way.z)
-		boy._rig.set_frame(CastigadoModel.Pose.LURK, 0.0, 0.0)
+		boy._rig.settle(CastigadoModel.Pose.LURK, 0.0, 1.5)
 		await _look(here, boy.global_position + Vector3.UP * 1.5, dir, "c_on_camera")
 		player.camcorder.force_held = false
 		await _wait(0.5)
@@ -516,6 +522,50 @@ func _tour(dir: String) -> void:
 	await _look(place.to_global(Vector3(1.5, 0, CaraB.HALL_Z - 5.4)), place.to_global(Vector3(-3.7, 1.0, CaraB.HALL_Z - 7.4)), dir, "b_others")
 	place.ink = 0.45
 	await _look(place.to_global(Vector3(0, 0, CaraB.DOORS_Z - 0.8)), place.to_global(Vector3(0, 1.1, CaraB.END_Z)), dir, "b_doors")
+
+
+## Him moving in a corridor, by the light of the torch, a frame at a time (run
+## it with --fixed-fps 20): [name, pose, seconds, metres a second, how far he is].
+const REEL := [["wall", CastigadoModel.Pose.WALL, 3.5, 0.0, 2.6], ["lurk", CastigadoModel.Pose.LURK, 4.0, 0.0, 2.3], ["scream", CastigadoModel.Pose.SCREAM, 2.5, 0.0, 2.6],
+		["run", CastigadoModel.Pose.RUN, 1.7, 5.7, 10.5], ["pound", CastigadoModel.Pose.POUND, 2.0, 0.0, 2.4]]
+
+func _reel(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	boy.set_physics_process(false)
+	boy.set_process(false)
+	boy.state = Entity.State.STALKING
+	player.light_on = true
+	var lay := _corridor(12)
+	var here: Vector3 = lay[0]
+	var way: Vector3 = ((lay[1] as Vector3) - here).normalized()
+	var rig: Node3D = boy._rig
+	for part: Array in REEL:
+		if not _wants(part[0]):
+			continue
+		var from_him: bool = part[0] == "wall" or part[0] == "pound"
+		player.global_position = here
+		player.set_view(atan2(-way.x, -way.z), -0.02)
+		boy.global_position = here + way * float(part[4])
+		rig.rotation.y = atan2(way.x, way.z) + (2.5 if from_him else 0.0)
+		if "watch" in rig:
+			rig.set("watch", player.camera.global_position)
+			rig.set("near", 0.6 if part[0] == "lurk" else 0.0)
+		rig.set("_t", 0.3)
+		for i in 24:  # (settled before the first frame)
+			rig.call("drive", CastigadoModel.Pose.LURK if part[0] in ["scream", "run"] else part[1], 0.0, 0.05)
+			await get_tree().process_frame
+		for i in int(part[2] * 20.0):
+			boy.global_position -= way * float(part[3]) * 0.05
+			rig.call("drive", part[1], part[3], 0.05)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg(dir.path_join("%s_%03d.jpg" % [part[0], i]), 0.92)
+	if _wants("grab"):
+		boy.set_process(true)
+		boy.look = CastigadoModel.Pose.LUNGE
+		run._screamer(player)
+		for i in int(Tuning.SCREAMER_TIME * 20.0):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg(dir.path_join("grab_%03d.jpg" % i), 0.92)
 
 
 func _wants(shot_name: String) -> bool:

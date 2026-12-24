@@ -555,7 +555,7 @@ func _anyone_sees(at: Vector3) -> bool:
 func _obey(why: String) -> void:
 	_go_phase(Phase.TURN, Mode.RETREAT, why)
 	pounding = false
-	look = CastigadoModel.Pose.WALL
+	look = CastigadoModel.Pose.OBEY
 	_left = TURN_TIME
 	yaw += PI
 	if target:
@@ -743,10 +743,13 @@ func _process(delta: float) -> void:
 	var awake := state != State.DORMANT
 	var hunting := awake and state == State.STALKING
 	var running := hunting and phase == Phase.CHASE and not pounding
-	_rig.rotation.y = yaw if state == State.FEEDING or phase == Phase.STALK else lerp_angle(_rig.rotation.y, yaw, minf(1.0, delta * 10.0))
+	_rig.rotation.y = yaw if state == State.FEEDING or phase == Phase.STALK else lerp_angle(_rig.rotation.y, yaw, minf(1.0, delta * (5.0 if phase == Phase.TURN else 10.0)))
 	var moved := _flat(global_position - _prev_pos).length() / maxf(delta, 0.0001)
 	_prev_pos = global_position
 	_shown_speed = lerpf(_shown_speed, minf(moved, 8.0), minf(1.0, delta * 8.0)) if running else 0.0
+	var prey := _prey()
+	_rig.watch = prey.camera.global_position if prey else Vector3.INF
+	_rig.near = clampf((step_n - 1) / float(GAPS.size() - 2), 0.0, 1.0) if phase == Phase.STALK else 0.0
 	_rig.drive(look, _shown_speed, delta)
 	var taken := _taken_here() if _scare > 0.0 else null
 	if taken:
@@ -800,6 +803,14 @@ func _taken_here() -> Player:
 	for p in players:
 		if is_instance_valid(p) and p.is_local:
 			return p
+	return null
+
+
+## Whoever he is after, on every machine (null: nobody, or they are away).
+func _prey() -> Player:
+	for p in players:
+		if is_instance_valid(p) and p.peer_id == target_id:
+			return null if p.away else p
 	return null
 
 

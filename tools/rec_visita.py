@@ -40,23 +40,6 @@ def her(text: str, seconds: float, deep: float = 0.72, child: float = 0.28, beas
     return breathed_in(x[:n], before) if before else x
 
 
-def garbled(x, scrap: float = 0.2, sense: float = 0.3):
-    """The tune of what she says without the words: every scrap of it (in
-    seconds) is turned round where it stands, and under that only the vowels
-    of the real line. From about 0.15 s a scrap, nobody follows speech."""
-    n, m = int(scrap * SR), int(0.02 * SR)
-    y = np.zeros(len(x) + n + 2 * m)
-    ramp = np.linspace(0, 1, m)
-    for at in range(0, len(x), n):
-        piece = x[at:at + n + m][::-1].copy()
-        k = min(m, len(piece) // 2)
-        piece[:k] *= ramp[:k]
-        piece[len(piece) - k:] *= ramp[:k][::-1]
-        y[at:at + len(piece)] += piece
-    y = y[:len(x)]
-    return norm(norm(y) + norm(lp(x, 520, 4)) * sense)
-
-
 def on_tape(x, wow=0.03, dull=3600, drops=1, drag=0.6, stop=0.0, hall=HALL, tail=0.8, metal=0.32, metal_hz=41, grit=0.5):
     x = echo(np.concatenate([x, silence(tail)]), hall)   # (the room is on the tape too)
     x = ending(lp(hp(reverb(x, 1.2, 0.13, 3000), 180), 6000), tail * 0.8)
@@ -104,10 +87,8 @@ def voice_whisper():
 
 @takes("voice_where", 3)
 def voice_where(v):
-    """¿Dónde estás?, sung out as in hide-and-seek: the tune is there, the
-    words are not (the player has to doubt it)."""
-    x = her(("¿Dónde estás?", "¿Dónde... estás...?", "¿¡Dónde estás!?")[v], (1.75, 2.6, 1.4)[v], (0.78, 0.62, 0.92)[v], (0.3, 0.25, 0.45)[v], before=0)
-    x = breathed_in(garbled(x, (0.19, 0.23, 0.17)[v]), 0.4)
+    """¿Dónde estás?, sung out as in hide-and-seek."""
+    x = her(("¿Dónde estás?", "¿Dónde... estás...?", "¿¡Dónde estás!?")[v], (1.75, 2.6, 1.4)[v], (0.78, 0.62, 0.92)[v], (0.3, 0.25, 0.45)[v])
     return on_tape(x, (0.04, 0.055, 0.035)[v], 3400, stop=(0.5, 0.9, 0.4)[v], tail=1.1)
 
 

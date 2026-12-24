@@ -479,6 +479,11 @@ func blackout_at() -> int:
 	return maxi(1, ceili(tapes_needed / 2.0))
 
 
+## Host: is somebody sat at the TV?
+func anyone_watching() -> bool:
+	return not _watchers.is_empty()
+
+
 ## Which seat is ours: the order of the players (the same on every machine).
 func _seat_index() -> int:
 	var ids := players.keys()

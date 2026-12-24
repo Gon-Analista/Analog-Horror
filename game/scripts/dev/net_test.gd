@@ -72,6 +72,19 @@ func run_test(main: Node) -> void:
 	await _wait(1.0)
 	print("NETRETREAT role=%s mode=%s quiet=%s rule=%d marks=%d text=%s" % [Net.test_role, Entity.Mode.keys()[ent.mode], ent.quiet, run.tv.false_rule,
 			ent._soot._marks.filter(func(m: Array) -> bool: return (m[0] as Decal).visible).size(), run.tv.text().md5_text()])
+	# The building's frights: the host picks the place, both see the same.
+	var frights: Frights = main.world.get_node("Frights")
+	if multiplayer.is_server():
+		for kind: String in ["door", "lamp", "tv"]:
+			for i in frights.spots.size():
+				var s := frights.spots[i]
+				if s.kind == kind and not s.used and (kind != "door" or (s.thing as Door).is_open) and (kind != "lamp" or not (s.thing as FlickerLight).dead):
+					frights._go.rpc(i, 5)
+					break
+	await _wait(1.0)
+	print("NETFRIGHT role=%s places=%d kinds=%s used=%s doors=%s broken=%d tv=%s" % [Net.test_role, frights.spots.size(), frights.gone_off,
+			range(frights.spots.size()).filter(func(i: int) -> bool: return frights.spots[i].used), run.level.doors.map(func(d: Door) -> int: return int(d.is_open)),
+			run.level.lamps.filter(func(l: FlickerLight) -> bool: return l.broken).size(), run.level.spare_tvs.map(func(v: SpareTv) -> bool: return v.is_on())])
 	var other: Player = null
 	for p: Player in run.players.values():
 		if p != me:

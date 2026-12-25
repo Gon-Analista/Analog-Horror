@@ -1033,8 +1033,8 @@ func body_shots(main: Node, dir: String) -> void:
 	await _shot(dir, "body_crouch_14")
 
 
-## The toolbar, the inventory, the hands swapped, reaching for a battery and
-## putting it in, and a battery, a tape, a master and a camcorder on the floor.
+## The toolbar, the inventory, the hands swapped, reaching for a battery,
+## pocketing it and putting one in, and a battery, a tape, a master and a camcorder on the floor.
 ##   godot --path game -- --shots <dir> --gear-only
 func gear_shots(main: Node, dir: String) -> void:
 	var player: Player = main.player
@@ -1061,7 +1061,11 @@ func gear_shots(main: Node, dir: String) -> void:
 	player.viewmodel.play_grab("battery")
 	await _wait(ViewModel.GRAB_TIME * 0.55)
 	await _shot(dir, "53_grab")
-	await _wait(ViewModel.GRAB_TIME * 0.45 + ViewModel.INSERT_TIME * 0.35)
+	await _wait(ViewModel.GRAB_TIME * 0.45 + ViewModel.STOW_TIME * 0.4)
+	await _shot(dir, "53b_battery_stow")
+	await _wait(0.4)
+	player.viewmodel.play_reload()
+	await _wait(ViewModel.STOW_TIME + ViewModel.INSERT_TIME * 0.35)
 	await _shot(dir, "54_battery_insert")
 	await _wait(0.6)
 	var floor_at: Vector3 = ahead.call(1)

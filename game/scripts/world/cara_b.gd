@@ -15,6 +15,9 @@ extends Node3D
 ##   LAS PUERTAS   three doors; behind one of them you can hear one of your
 ##                 own tapes rewinding. That one is the way back. The wrong
 ##                 one lets the ink in, and they change places.
+## Nothing is explained: a camcorder left filming the floor shows, on its
+## monitor, the chalk that eyes do not see; the lamps, when they catch you,
+## stop and stare; and a tape rewinding is what you have come here for.
 ## Every mistake brings the ink up. Crouched, it covers you sooner.
 ##
 ## Every machine builds the same one (Run, from the seed), far from the
@@ -24,9 +27,6 @@ extends Node3D
 
 signal escaped
 signal drowned
-## The local player: a line to show (key), and the trap they are in (1-3).
-signal told(key: String)
-signal trap_changed(n: int)
 
 const APART := 70.0            # one from another, for several people
 const FAR := 500.0             # ...and from the school
@@ -77,8 +77,13 @@ var _busy := false
 var _seen := 0.0
 var _t := 0.0
 var _level: Level
+var _times := 0                 # he has dragged them here before
 var _was_under := false
 var _bubble_in := 0.0
+var _stare := 0.0               # seconds the lamps stay on whoever they caught
+var _feed: SubViewport          # what the camcorder left there films
+var _feed_at := Vector3.ZERO    # (its screen)
+var _feed_in := 0.0
 var _swell := 0.0               # ink on its way up, after a mistake
 
 static var _mats := {}
@@ -102,6 +107,7 @@ class BDoor extends Area3D:
 func setup(p_seed: int, slot: int, times: int, level: Level) -> void:
 	_rng.seed = p_seed
 	_level = level
+	_times = times
 	rate = minf(INK_RATE_MAX, INK_RATE * (1.0 + INK_RATE_AGAIN * times))
 	position = Vector3(FAR + APART * slot, 0.0, 0.0)
 
@@ -110,6 +116,7 @@ func _ready() -> void:
 	_plan_tiles()
 	_build_rooms()
 	_build_tiles()
+	_build_monitor()
 	_build_hall()
 	_build_doors()
 	_build_ink()
@@ -187,22 +194,6 @@ func _across(z: float, half: float, gap := 1.3) -> void:
 	_box(Vector3(0, HEIGHT - 0.4, z), Vector3(gap, 0.8, 0.2), _wall())
 
 
-func _chalk(text: String, at: Vector3, turn: float, size: float, alpha: float, layer := 1) -> Label3D:
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 48
-	l.pixel_size = size / 48.0
-	l.modulate = Color(0.82, 0.82, 0.76, alpha)
-	l.outline_size = 0
-	l.shaded = layer == 1
-	l.layers = layer
-	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	l.position = at
-	l.rotation.y = turn
-	add_child(l)
-	return l
-
-
 func _dim(at: Vector3, color: Color, energy: float, reach: float) -> void:
 	var o := OmniLight3D.new()
 	o.position = at
@@ -226,8 +217,13 @@ func _build_rooms() -> void:
 	_stretch(4.0, 0.0, 2.0, true)
 	_box(Vector3(0, HEIGHT * 0.5, 4.1), Vector3(4.4, HEIGHT, 0.2), _wall())
 	_across(-0.1, 3.7)
-	var line := tr("No me daré la vuelta.")
-	_chalk("\n".join(PackedStringArray([line, line, line, line, line, line, line])), Vector3(0, 1.55, 3.985), PI, 0.13, 0.55)
+	# What could have saved you, drawn there: the door; the next time, if
+	# there is anybody else, the friend who looks.
+	var drawing := Level.chalk_drawing(3 if _times % 2 == 1 and _level.get_parent().find_children("*", "Player", true, false).size() > 1 else 2)
+	drawing.position = Vector3(0, 1.5, 3.985)
+	drawing.rotation.y = PI
+	drawing.scale = Vector3.ONE * 0.8
+	add_child(drawing)
 	_dim(Vector3(0, 2.3, 2.6), Color(0.55, 0.65, 0.95), 0.5, 4.5)
 	# Over the floor you have to test.
 	_stretch(0.0, HALL_Z, 3.5, false)
@@ -325,6 +321,65 @@ static func _chalk_square() -> StandardMaterial3D:
 		m.albedo_color = Color(0.75, 0.9, 0.8)
 		_mats["chalk"] = m
 	return _mats["chalk"]
+
+
+## Before the first tile, a set on a crate and a camcorder on top of it,
+## still filming the floor: on its screen the chalk is there. (To one side,
+## away from where the way across begins.)
+func _build_monitor() -> void:
+	var first := 0
+	for c: Vector2i in _safe:
+		if c.y == 0:
+			first = maxi(first, c.x)
+	var side := -1.0 if first > COLS / 2 else 1.0
+	var at := Vector3(side * 0.98, 0.0, -1.22)
+	var turn := atan2(-at.x, 2.4 - at.z)  # (its face to whoever comes in)
+	var out := Vector3(sin(turn), 0.0, cos(turn))
+	_box(at + Vector3.UP * 0.41, Vector3(0.46, 0.82, 0.46), _mat("floor_wood", Color(0.34, 0.32, 0.32), 0.7), false)
+	_solid(at + Vector3.UP * 0.65, Vector3(0.44, 1.3, 0.44))
+	var tube := at + Vector3.UP * 1.006 + out * 0.24
+	_piece("monitor", tube, turn)
+	_feed_at = to_global(tube)
+	_feed = SubViewport.new()
+	_feed.size = Vector2i(140, 108)
+	_feed.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_feed)
+	var glass := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = SpareTv.SIZE
+	glass.mesh = quad
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _feed.get_texture()
+	m.albedo_color = Color(1.5, 1.65, 1.6)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	glass.material_override = m
+	glass.position = tube - out * 0.010
+	glass.rotation.y = turn
+	add_child(glass)
+	_dim(tube + out * 0.4, TvBroadcast.LIGHT_FEED, 0.35, 1.8)
+	var cam := GearModels.camcorder()
+	cam.position = at + Vector3.UP * 1.30
+	add_child(cam)
+	(cam.get_node("Tally") as Node3D).visible = true
+	var eye := Camera3D.new()
+	eye.fov = 74.0
+	eye.far = 14.0
+	eye.cull_mask = 1 | Entity.LAYER_MASK
+	_feed.add_child(eye)
+	# (From somewhat higher than it stands: the squares have to be read.)
+	var from := to_global(Vector3(at.x * 0.5, 2.3, at.z - 0.2))
+	eye.look_at_from_position(from, to_global(Vector3(0.0, 0.0, TILES_Z - TILE * 1.7)), Vector3.UP)
+	cam.look_at(to_global(Vector3(0.0, 0.0, TILES_Z - TILE * 2.2)), Vector3.UP)
+
+
+## A few pictures a second, for whoever is there, and only at that trap.
+func _film(delta: float) -> void:
+	_feed_in -= delta
+	if _feed_in <= 0.0 and player and trap == 1:
+		_feed_in = 0.2
+		_feed.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func is_safe(c: Vector2i) -> bool:
@@ -538,8 +593,6 @@ func play(p: Player) -> void:
 	black = 1.0
 	_put(Vector3(0, 0.02, 3.2), PI)
 	trap = 1
-	trap_changed.emit(1)
-	told.emit("tiles")
 
 
 func _put(local: Vector3, turn: float) -> void:
@@ -552,7 +605,7 @@ func _fail(why: String, back_to: Vector3, cost: float, after: float) -> void:
 	if _busy or finished:
 		return
 	_busy = true
-	told.emit(why)
+	_stare = after + 0.25 if why == "seen" else 0.0
 	_swell += cost
 	Sfx.play(self, "b_swell", -4.0)
 	await get_tree().create_timer(after).timeout
@@ -565,8 +618,15 @@ func _fail(why: String, back_to: Vector3, cost: float, after: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_t += delta
-	_sweep(_t)
+	if _stare > 0.0 and player:
+		_stare -= delta
+		for lamp in _lamps:
+			var on := lamp.global_transform.looking_at(player.camera.global_position, Vector3.UP).basis.get_rotation_quaternion()
+			lamp.global_basis = Basis(lamp.global_basis.get_rotation_quaternion().slerp(on, minf(1.0, delta * 14.0)))
+	else:
+		_t += delta
+		_sweep(_t)
+	_film(delta)
 	_ink_plane.position.y = ink
 	for i in _others.size():
 		if (Engine.get_process_frames() + i) % 3 == 0:
@@ -583,11 +643,7 @@ func _physics_process(delta: float) -> void:
 	ink += rate * delta + up
 	player.wade = wade()
 	var at := to_local(player.global_position)
-	var was := trap
 	trap = maxi(trap, 1 if at.z > HALL_Z else 2 if at.z > DOORS_Z else 3)
-	if trap != was:
-		trap_changed.emit(trap)
-		told.emit(["", "tiles", "lamps", "doors"][trap])
 	if not _busy:
 		if at.z < TILES_Z and at.z > TILES_Z - TILE * ROWS:
 			_walk_tiles(at)

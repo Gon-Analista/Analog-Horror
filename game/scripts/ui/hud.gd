@@ -178,9 +178,9 @@ func _steps_to_entity() -> int:
 
 
 ## The microphone: how loud you are (the bar), where voice detection opens
-## (the tick), and whether it is going out. Red, "TE OYE", when what you
-## say reaches the entity; "TE ENCUENTRA" if you are hiding and it is close
-## enough to tell where.
+## (the tick), and whether it is going out. Red when what you say reaches the
+## entity; at the station also in words ("TE OYE", or "TE ENCUENTRA" if you
+## are hiding and it is close enough to tell where).
 func _draw_mic() -> void:
 	if voice == null:
 		return
@@ -205,7 +205,7 @@ func _draw_mic() -> void:
 	draw_circle(Vector2(bar.position.x + 2.5, bar.position.y - 5), 2.0, col if voice.transmitting else Color(0.35, 0.35, 0.33))
 	draw_string(font, label_at, tr("MIC"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.85, 0.85, 0.8))
 	var note_at := Vector2(bar.end.x + 5, bar.position.y + 6)
-	if hears:
+	if hears and _run.level.is_station():
 		draw_string(font, note_at, tr("¡TE ENCUENTRA!") if finds else tr("TE OYE"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col)
-	elif Net.voice_mode == VoiceChat.Mode.PUSH_TO_TALK and not voice.transmitting:
+	elif not hears and Net.voice_mode == VoiceChat.Mode.PUSH_TO_TALK and not voice.transmitting:
 		draw_string(font, note_at, tr("[V]"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, dim)

@@ -48,6 +48,11 @@ func run_smoke(main: Node) -> void:
 	_check_generation()
 	entity.wits.cunning = false  # (it comes head on in the checks of its other ways; _check_wits)
 
+	# Nothing on screen says what is going on (only the station does).
+	var words: Array[String] = []
+	run.message.connect(func(t: String) -> void: words.append(t))
+	run.objective.connect(func(t: String, _l: String, _r: String) -> void: words.append(t))
+
 	# 0. Input reaches the player inside the 3D SubViewport.
 	var light_on := player.light_on
 	var ev := InputEventAction.new()
@@ -320,6 +325,9 @@ func run_smoke(main: Node) -> void:
 	var es := tr("JUGAR SOLO") == "JUGAR SOLO"
 	TranslationServer.set_locale(was)
 	_check("translations: English loaded, Spanish is the source", en and es and Settings.languages().has("en"), "en=%s es=%s" % [en, es])
+	var told := words.filter(func(t: String) -> bool: return not t in [tr("No llevas baterías"), tr("No llevas cámara"), tr("La cámara ya está cargada"), tr("No te caben más baterías"),
+			tr("Ya llevas una cámara"), tr("Clic: cambiar de cámara")])
+	_check("the house tells you nothing in words (%d tapes taken)" % run.tapes_got, told.is_empty() and run.tapes_got > 0, "; ".join(told))
 	await _check_pilot(main, run, player, entity)
 	print("SMOKE done, %d failed" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)

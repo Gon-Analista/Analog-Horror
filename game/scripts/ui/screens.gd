@@ -54,13 +54,14 @@ func show_intro(player_count: int, tapes: int, entity_name := "") -> void:
 		_waiting_intro = true
 		return
 	if school:
-		_show(Color.BLACK, tr("16-OCT-1989 · 02:40 · COLEGIO PÚBLICO DEL BARRIO · %s\n\n1. ENCUENTRA %d CINTAS DE LA FUNCIÓN\n2. SAL POR DONDE ENTRASTE\n\nEl Castigado sigue de cara a la pared. Con la cámara, obedece. Con los ojos, no: si le miras, grita y corre a por ti.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)") % [crew, tapes])
+		# (Not a word about him: the blackboards, and he himself, teach that.)
+		_show(Color.BLACK, tr("16-OCT-1989 · 02:40 · COLEGIO PÚBLICO DEL BARRIO · %s\n\n1. ENCUENTRA %d CINTAS DE LA FUNCIÓN\n2. SAL POR DONDE ENTRASTE\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)") % [crew, tapes])
 		_text.add_theme_font_size_override("font_size", FONT_SIZE - 3)
 		_waiting_intro = true
 		return
-	# Three steps and the one rule; the rest is learned by playing (the TV
-	# shows what the flash does).
-	_show(Color.BLACK, tr("14-OCT-1989 · 23:52 · CALLE OLMOS 14 · %s\n\n1. INVESTIGA LA EXTRAÑA MÚSICA\n2. ENCUENTRA %d CINTAS\n3. VUELVE A LA FURGONETA\n\nAlgo vive en esta casa. Solo la cámara lo ve.\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)") % [crew, tapes])
+	# Three steps and the controls. What lives there, and how it behaves, is
+	# learned by playing (the TV, the camcorder).
+	_show(Color.BLACK, tr("14-OCT-1989 · 23:52 · CALLE OLMOS 14 · %s\n\n1. INVESTIGA LA EXTRAÑA MÚSICA\n2. ENCUENTRA %d CINTAS\n3. VUELVE A LA FURGONETA\n\nCLIC DCHO: cámara · CLIC IZQ: flash · E: usar / esconderse · TAB: inventario\n\n(clic para empezar)") % [crew, tapes])
 	_text.add_theme_font_size_override("font_size", FONT_SIZE - 3)  # (all of it on one screen)
 	_waiting_intro = true
 

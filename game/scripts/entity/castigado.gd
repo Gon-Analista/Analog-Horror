@@ -25,6 +25,11 @@ extends Entity
 ##   Caught, you do not die: he drags you to the Cara B (CaraB, Run).
 ## Between hunts he is where he was put: against some wall far away, his
 ## back to you. You can look at his back. Do not touch him.
+##   Nobody tells you any of this. It is on the blackboards, drawn (Level.
+##   _build_boards), and he shows it himself: look at his back and his head
+##   comes round to you, a click at a time; raise the camcorder and it snaps
+##   back to the wall (`heed_id`). And the camcorder in your hand beeps each
+##   time he comes nearer: it has seen him, you have not.
 ##
 ## The host decides everything; the rest show it (position, pose, whose
 ## turn it is from `phase`, `target_id`, `step_n`). He is flesh, not
@@ -72,6 +77,12 @@ const FIRST_CALM := 6.0
 const BACK_GRACE := 22.0
 ## Against his wall: this near and for this long, or a flash, is touching him.
 const TOUCH_REACH := 1.5
+## Against his wall, looked at: from this near, after this long, his head
+## comes round to you, in this many clicks, one every so often.
+const HEED_RANGE := 9.0
+const HEED_AFTER := 0.45
+const HEED_CLICKS := 4
+const HEED_EVERY := 0.55
 
 ## Replicated.
 var look := CastigadoModel.Pose.WALL
@@ -81,14 +92,13 @@ var target_id := 0
 var step_n := 0
 ## Beating on a door.
 var pounding := false
+## Against his wall: whoever has his attention (0: nobody).
+var heed_id := 0
 
 ## Every machine, presentation: the picture jumping as he goes, for the post
 ## shader; and how hard the floor shakes under the viewer.
 var glitch := 0.0
 var shake := 0.0
-
-## Every machine: something worth a line on screen (SchoolNight).
-signal said(key: String, who: int)
 
 var _rig: CastigadoModel
 var _calm := 0.0
@@ -108,7 +118,8 @@ var _count_in := 0.0
 var _prev_pos := Vector3.ZERO
 var _shown_speed := 0.0
 var _heart: AudioStreamPlayer3D
-var _warned := false
+var _heed_t := 0.0
+var _heed_n := 0
 
 
 func _ready() -> void:
@@ -150,7 +161,7 @@ func _ready() -> void:
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for prop in ["net_pos", "state", "tapes", "enraged", "mode", "look", "yaw", "phase", "target_id", "step_n", "pounding"]:
+	for prop in ["net_pos", "state", "tapes", "enraged", "mode", "look", "yaw", "phase", "target_id", "step_n", "pounding", "heed_id"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
@@ -212,7 +223,7 @@ func flashed(p: Player) -> void:
 
 func flash_missed(p: Player) -> void:
 	if phase == Phase.CHASE and state == State.STALKING and not p.away:
-		_said.rpc("far", p.peer_id)
+		_flinch_fx.rpc()
 
 
 # --- the catch -------------------------------------------------------------------------
@@ -294,7 +305,23 @@ func _physics_process(delta: float) -> void:
 						_run()
 			Phase.CHASE:
 				_hunt(here, delta)
+	elif state == State.DORMANT:
+		_watch_them(_here(), delta)
+	_mind_looks()
 	net_pos = global_position
+
+
+## Against his wall he knows who is looking at him: not a hunt, a warning.
+## A camcorder on him, anybody's, and he faces the wall again.
+func _mind_looks() -> void:
+	var who := 0
+	if (state == State.DORMANT or (state == State.STALKING and phase == Phase.WALL)) and _framed <= 0.0:
+		var best := HEED_AFTER
+		for p: Variant in _eyes:
+			if is_instance_valid(p) and _eyes[p] > best and (p as Player).global_position.distance_to(global_position) < HEED_RANGE:
+				best = _eyes[p]
+				who = (p as Player).peer_id
+	heed_id = who
 
 
 ## Who is in the school: the living, not those in the Cara B.
@@ -499,9 +526,6 @@ func _haunt(here: Array[Player], delta: float) -> void:
 	_next_step = TOUCH_TIME if n == GAPS.size() - 1 else _rng.randf_range(STEP_MIN, STEP_MAX) * maxf(0.45, 1.0 - STEP_PER_TAPE * tapes) * (0.7 if enraged else 1.0)
 	_note(events, "a %d pasos de %s" % [int(GAPS[n]), target.display_name])
 	_step_fx.rpc(global_position, n)
-	if not _warned and n >= 1:
-		_warned = true
-		_said.rpc("behind", target.peer_id)
 
 
 ## Where to stand `gap` steps from `p`: behind them, with a clear line to
@@ -558,8 +582,6 @@ func _obey(why: String) -> void:
 	look = CastigadoModel.Pose.OBEY
 	_left = TURN_TIME
 	yaw += PI
-	if target:
-		_said.rpc("turned", target.peer_id)
 	_turn_fx.rpc()
 
 
@@ -575,7 +597,6 @@ func _scream_at(p: Player, why: String, long := true) -> void:
 	_face_to(p.global_position)
 	_go_phase(Phase.SCREAM, Mode.STALK, why)
 	_yell.rpc("cas_scream" if long else "cas_relay")
-	_said.rpc("look" if long else "relay", p.peer_id)
 	moment.emit("look" if long else "relay", p)
 
 
@@ -688,18 +709,34 @@ func _go_phase(ph: Phase, m: Mode, why: String) -> void:
 
 # --- every machine: what happens ------------------------------------------------------------------
 
+## A flash that does not reach him, running: his face away from it, no more.
 @rpc("authority", "call_local", "reliable")
-func _said(key: String, who: int) -> void:
-	said.emit(key, who)
+func _flinch_fx() -> void:
+	_rig.flinch = 1.0
 
 
-## Nearer: a shoe on the floor behind you; from close, his voice, counting.
+## Nearer: a shoe on the floor behind you; and the camcorder in the hand of
+## whoever he is after beeps, once more each time: it sees what is behind them.
 @rpc("authority", "call_local", "reliable")
 func _step_fx(at: Vector3, n: int) -> void:
 	Sfx.play_3d(level, at + Vector3.UP * 0.1, "cas_shoe", [-6.0, -4.0, -2.0, -1.0, 0.0, 0.0][clampi(n, 0, 5)], MAX_DB)
 	_note(sounds, "zapato")
+	_warn(n)
 	if n in [2, 4]:
 		_utter("cas_count" if n == 2 else "cas_count2", 0.0)
+
+
+## (`target_id` may come after this: the step does not.)
+func _warn(n: int) -> void:
+	await get_tree().create_timer(0.35).timeout
+	var me := _prey()
+	if n < 1 or me == null or me != _taken_here() or not me.alive or not me.has_camera or me.camcorder.battery <= 0.0:
+		return
+	for i in n:
+		if phase != Phase.STALK or not is_instance_valid(me):
+			return
+		Sfx.play(self, "rec_beep", -13.0, 1.25)
+		await get_tree().create_timer(0.16).timeout
 
 
 @rpc("authority", "call_local", "reliable")
@@ -749,6 +786,8 @@ func _process(delta: float) -> void:
 	_shown_speed = lerpf(_shown_speed, minf(moved, 8.0), minf(1.0, delta * 8.0)) if running else 0.0
 	var prey := _prey()
 	_rig.watch = prey.camera.global_position if prey else Vector3.INF
+	_rig.flinch = maxf(0.0, _rig.flinch - delta * 2.6)
+	_show_heed(delta)
 	_rig.near = clampf((step_n - 1) / float(GAPS.size() - 2), 0.0, 1.0) if phase == Phase.STALK else 0.0
 	_rig.drive(look, _shown_speed, delta)
 	var taken := _taken_here() if _scare > 0.0 else null
@@ -787,6 +826,29 @@ func _process(delta: float) -> void:
 			Sfx.play_3d(level, global_position + Vector3.UP * 1.3, "cas_pound", 2.0, MAX_DB)
 			shake = maxf(shake, 0.6 * clampf(1.0 - d / 12.0, 0.0, 1.0))
 	_shake_view(me, delta)
+
+
+## His head, a click at a time, over his shoulder to whoever looks at his
+## back; and all at once to the wall again when he is filmed or left alone.
+func _show_heed(delta: float) -> void:
+	var who: Player = null
+	for p in players:
+		if heed_id != 0 and is_instance_valid(p) and p.peer_id == heed_id:
+			who = p
+	if who == null:
+		if _heed_n > 0:
+			Sfx.play_3d(level, global_position + Vector3.UP * 1.9, "cas_shoe", -10.0, MAX_DB)
+		_heed_t = 0.0
+		_heed_n = 0
+		_rig.heed = move_toward(_rig.heed, 0.0, delta * 9.0)
+		return
+	_heed_t += delta
+	var n := mini(HEED_CLICKS, 1 + int(_heed_t / HEED_EVERY))
+	if n > _heed_n:
+		_heed_n = n
+		Sfx.play_3d(level, global_position + Vector3.UP * 1.9, "tube_tink", -4.0, MAX_DB)
+	_rig.watch = who.camera.global_position
+	_rig.heed = move_toward(_rig.heed, float(_heed_n) / HEED_CLICKS, delta * 5.0)
 
 
 ## The floor under whoever is watching.

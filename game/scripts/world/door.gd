@@ -15,6 +15,7 @@ extends Area3D
 const SWING_TIME := 0.5
 const ENTITY_SWING_TIME := 1.1
 const COOLDOWN := 0.9
+const HELD_TIME := 0.5
 const SLAM_TIME := 0.13
 const WIDTH := 0.9
 const HEIGHT := 2.04
@@ -32,6 +33,8 @@ var is_open := false
 ## 0 closed .. 1 open (animated on every machine).
 var amount := 0.0
 var _swing := SWING_TIME
+## Someone holding it from the other side: seconds of it left.
+var _held := 0.0
 var _cool := 0.0
 var _pivot: Node3D
 var _open_angle := 0.0
@@ -174,6 +177,16 @@ func set_open(on: bool, slow := false, toward := -1) -> void:
 				lamp.nudge(0.12 if on else 0.2)
 
 
+## Host -> everyone: something on the other side will not let it be shut. It
+## gives a little, and is pulled back.
+@rpc("authority", "call_local", "reliable")
+func held() -> void:
+	if _held > 0.0:
+		return
+	_held = HELD_TIME
+	Sfx.play_3d(self, global_position + Vector3.UP * 1.1, "window_rattle", 0.0)
+
+
 ## Every machine (Frights): it slams shut by itself.
 func slam() -> void:
 	if not is_open:
@@ -194,6 +207,11 @@ func _process(delta: float) -> void:
 	if amount != target:
 		amount = move_toward(amount, target, delta / _swing)
 		_apply()
+	elif _held > 0.0:
+		_held = maxf(0.0, _held - delta)
+		_apply()
+		if _pivot:
+			_pivot.rotation.y *= 1.0 - 0.22 * absf(sin(_held * 19.0)) * _held / HELD_TIME
 
 
 func _apply() -> void:

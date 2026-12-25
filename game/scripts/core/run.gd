@@ -323,7 +323,7 @@ func _assign_cameras() -> void:
 	if entity_peer and players.has(entity_peer):
 		players[entity_peer].has_camera = false
 	if not local_player.has_camera and local_player.peer_id != entity_peer:
-		message.emit(tr("No llevas cámara: quédate cerca de quien la lleva"))
+		_narrate(tr("No llevas cámara: quédate cerca de quien la lleva"))
 
 
 func _spawn_entity() -> void:
@@ -479,7 +479,10 @@ func _request_door(door_name: String) -> void:
 		# It can be shut in its face (it opens it again, or goes over
 		# it); only with it in the doorway itself does it hold it.
 		if entity.state != Entity.State.DORMANT and level.cell_of(entity.global_position) == door.cell:
-			_tell.rpc_id(who.peer_id, tr("Algo la sujeta desde el otro lado"))
+			if level.is_station():
+				_tell.rpc_id(who.peer_id, tr("Algo la sujeta desde el otro lado"))
+			else:
+				door.held.rpc()
 			return
 	if door.is_open and entity.state == Entity.State.STALKING and entity.global_position.distance_to(door.global_position) < 3.0:
 		_moment("door", who)  # shut in its face
@@ -582,7 +585,7 @@ func _on_reload() -> void:
 		me.camcorder.add_battery(Tuning.BATTERY_PICKUP)
 		if me.viewmodel:
 			me.viewmodel.play_reload()
-		message.emit(tr("Batería cargada"))
+		_narrate(tr("Batería cargada"))
 		_battery_changed.rpc()
 
 
@@ -648,7 +651,7 @@ func _camera_dropped(id: int, cam_name: String, at: Vector3, battery: float, rec
 		entity.hear(at, Tuning.NOISE_CAMERA)
 	if not recording:
 		Sfx.play_3d(level, at, "click", -4.0)
-		message.emit(tr("Has soltado la cámara") if p == local_player else tr("%s ha soltado la cámara") % Net.name_of(id))
+		_narrate(tr("Has soltado la cámara") if p == local_player else tr("%s ha soltado la cámara") % Net.name_of(id))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -735,7 +738,6 @@ func _dragged(id: int) -> void:
 	Sfx.play_3d(level, p.global_position + Vector3.UP * 0.2, "b_swell", 0.0)
 	_ink_stain(p.global_position)
 	if p != local_player:
-		message.emit(tr("Se ha llevado a %s a la Cara B") % p.display_name)
 		return
 	if reading:
 		_close_reading()
@@ -847,12 +849,10 @@ func _returned(id: int, cell: Vector3i) -> void:
 		p.global_position = at + Vector3.UP * 0.02
 		p.set_view(atan2(-level._toward_middle(cell).x, -level._toward_middle(cell).z))
 		Sfx.play(self, "b_back", -4.0)
-		message.emit(tr("Has vuelto de la Cara B"))
 	else:
 		p.global_position = at
 		p.net_pos = at
 		Sfx.play_3d(level, at + Vector3.UP, "b_back", -4.0)
-		message.emit(tr("%s ha vuelto de la Cara B") % p.display_name)
 	given_back.emit(p)
 	_close_cara_b(id)
 
@@ -866,7 +866,6 @@ func _drowned(id: int) -> void:
 	p.alive = false
 	replay.note_death(id, p.global_position)
 	if p != local_player:
-		message.emit(tr("%s se queda en la Cara B") % p.display_name)
 		_close_cara_b(id)
 		return
 	p.input_enabled = false
@@ -899,7 +898,7 @@ func _wake_entity() -> void:
 	# (No sting: the only sound is its cry, far away; Entity._wake_cry.)
 	# With it, the tapes: you hear them rewinding all over the house.
 	_spawn_tapes()
-	message.emit(tr("Se oyen cintas rebobinándose por toda la casa"))
+	_narrate(tr("Se oyen cintas rebobinándose por toda la casa"))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -919,13 +918,13 @@ func _pickup_taken(pickup_name: String, by: int) -> void:
 			who.has_camera = true
 		if mine:
 			local_player.camcorder.battery = p.battery
-			message.emit(tr("Llevas la cámara (%d%%)") % int(p.battery))
+			_narrate(tr("Llevas la cámara (%d%%)") % int(p.battery))
 		else:
-			message.emit(tr("%s lleva la cámara") % Net.name_of(by))
+			_narrate(tr("%s lleva la cámara") % Net.name_of(by))
 	elif p.kind == Pickup.Kind.BATTERY:
 		if mine:
 			local_player.inventory.add_to_bag("battery")
-			message.emit(tr("Batería guardada"))
+			_narrate(tr("Batería guardada"))
 	else:
 		tapes_got += 1
 		entity.tapes = tapes_got
@@ -936,17 +935,17 @@ func _pickup_taken(pickup_name: String, by: int) -> void:
 				_moment("rage", players.get(by))
 		if tapes_got == tapes_needed and pilot != null:
 			message.emit(tr("¡Tienen todas las cintas! Van a la puerta de entrada"))
-		elif tapes_got == tapes_needed:
+		elif tapes_got == tapes_needed and level.is_station():
 			var many := players.size() > 1
 			objective.emit(tr("¡TENÉIS TODAS LAS CINTAS!") if many else tr("¡TIENES TODAS LAS CINTAS!"),
 					tr("Salid por la puerta por la que entrasteis") if many else tr("Sal por la puerta por la que entraste"),
 					tr("▶ Volved a la puerta de entrada") if many else tr("▶ Vuelve a la puerta de entrada"))
 		elif tapes_got > tapes_needed:
-			message.emit(tr("¡Corred a la furgoneta!") if players.size() > 1 else tr("¡Corre a la furgoneta!"))
+			_narrate(tr("¡Corred a la furgoneta!") if players.size() > 1 else tr("¡Corre a la furgoneta!"))
 		elif not mine:
-			message.emit(tr("%s encontró una cinta (%d de %d)") % [Net.name_of(by), tapes_got, tapes_needed])
+			_narrate(tr("%s encontró una cinta (%d de %d)") % [Net.name_of(by), tapes_got, tapes_needed])
 		else:
-			message.emit(tr("Cinta %d de %d") % [tapes_got, tapes_needed])
+			_narrate(tr("Cinta %d de %d") % [tapes_got, tapes_needed])
 		if multiplayer.is_server() and tapes_got == Tuning.TV_CORRUPT_AT and tv:
 			tv.set_corrupted()
 		# The first tape off the shelf wakes who lives there (no TV to do it).
@@ -955,6 +954,14 @@ func _pickup_taken(pickup_name: String, by: int) -> void:
 		if tapes_got == blackout_at():
 			_blackout()
 	p.queue_free()
+
+
+## What has just happened, in words: only the station has them (its show is
+## made of them). In the house and the school you find out with your eyes,
+## your ears and the camcorder's own picture (tapes, battery).
+func _narrate(text: String) -> void:
+	if level.is_station():
+		message.emit(text)
 
 
 ## The last tape: it screams through the whole house and changes. From
@@ -979,7 +986,7 @@ func _blackout() -> void:
 	if reading:
 		_close_reading()
 	Sfx.play(self, "power_down", -2.0)
-	message.emit(tr("Se ha ido la luz"))
+	_narrate(tr("Se ha ido la luz"))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1016,7 +1023,7 @@ func _player_caught(id: int) -> void:
 			message.emit(tr("Clic: cambiar de cámara"))
 	else:
 		p.avatar.play_death(entity.global_position)
-		message.emit(tr("%s ha desaparecido") % p.display_name)
+		_narrate(tr("%s ha desaparecido") % p.display_name)
 		if spectating == p:
 			_spectate_next()
 

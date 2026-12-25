@@ -16,7 +16,8 @@ extends Node3D
 ## under a lintel, over a shut door through its broken window, and the head
 ## hanging down at the end, at the height of a face.
 const ROOM_Y := 2.3
-const LINTEL_GAP := 0.22
+const LINTEL_GAP := 0.26
+const DOOR_REACH := 0.72  # cells from the middle of a doorway to where it is down at its height
 const TRANSOM_Y := 2.25
 const TIP_Y := 1.6
 ## Clearance kept from walls when the route is straightened (string pulling).
@@ -27,6 +28,14 @@ const RADIUS_TIP := 0.04
 const SIDES := 6
 const RING_EVERY := 0.08
 const SUBDIV := 6
+## Room for the head (its mask is 0.31 wide and 0.57 tall, hanging a little
+## under the point it is held at): the way is moved off whatever it would
+## go through (walls, frames, furniture, lamps), a point every SETTLE_EVERY.
+const HEAD_RADIUS := 0.17
+const HEAD_TALL := 0.56
+const HEAD_DOWN := 0.05
+const SETTLE_EVERY := 0.3
+const LAMP_ROOM := 0.42
 ## It sways slowly, like something hanging in water; never jerks.
 const SWAY := 0.035
 const SWAY_SPEED := 0.9
@@ -45,7 +54,11 @@ var _prev_norm := PackedVector3Array()
 
 
 func _ready() -> void:
+	# It is drawn in the world's own coordinates: from the origin, not from
+	# where the body was the first time (the neck was drawn that far off,
+	# through the walls: user 2026-12-25).
 	top_level = true
+	global_transform = Transform3D.IDENTITY
 	_tube = MeshInstance3D.new()
 	_tube.mesh = _mesh
 	_tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -100,14 +113,18 @@ static func route(level: Level, base: Vector3, cells: Array[Vector3i]) -> Packed
 			y = level.door_lintel(c) - LINTEL_GAP
 			if d and not d.is_open and d.transom:
 				y = TRANSOM_Y  # through the broken window over it
-		pts.append(level.center(c) + Vector3.UP * y)
-		keep.append(door or i == cells.size() - 1)
-	for i in cells.size():
-		if level.char_at(cells[i]) == "D":
-			if i > 0:
-				keep[i - 1] = true
-			if i < cells.size() - 1:
-				keep[i + 1] = true
+		var at := level.center(c) + Vector3.UP * y
+		var beside := (i > 0 and level.char_at(cells[i - 1]) == "D") or (i < cells.size() - 1 and level.char_at(cells[i + 1]) == "D")
+		# Already down as it comes to the lintel, and still so just past it
+		# (or the top of the head goes through it).
+		if door and i > 0:
+			pts.append(at + (level.center(cells[i - 1]) - level.center(c)) * DOOR_REACH)
+			keep.append(true)
+		pts.append(at)
+		keep.append(door or beside or i == cells.size() - 1)
+		if door and i < cells.size() - 1:
+			pts.append(at + (level.center(cells[i + 1]) - level.center(c)) * DOOR_REACH)
+			keep.append(true)
 	# Up from the body to the ceiling, a little ahead of it.
 	var ahead := Vector3(pts[0].x - base.x, 0.0, pts[0].z - base.z)
 	ahead = ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD
@@ -148,6 +165,74 @@ static func _clear(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> 
 		if not space.intersect_ray(q).is_empty():
 			return false
 	return true
+
+
+## The way `points` go, close enough together to bend round things, with
+## the head clear of them all along. The first `held` points stay.
+static func settle(level: Level, points: PackedVector3Array, held := 2) -> PackedVector3Array:
+	var smooth := curve(points)
+	var total := length_of(smooth)
+	var start := length_of(smooth.slice(0, (held - 1) * SUBDIV + 1))
+	var out := points.slice(0, held)
+	var steps := maxi(1, ceili((total - start) / SETTLE_EVERY))
+	for i in range(1, steps + 1):
+		out.append(point_at(smooth, lerpf(start, total, float(i) / steps)))
+	var q := head_query()
+	var space := level.get_world_3d().direct_space_state
+	for turn in 3:
+		for i in range(held, out.size()):
+			var free := _push_off(level, space, q, out[i])
+			if _open(space, out[i - 1], free):
+				out[i] = free
+		if turn < 2:
+			for i in range(held, out.size() - 1):  # (no kinks where it was moved)
+				var eased := out[i].lerp((out[i - 1] + out[i + 1]) * 0.5, 0.35)
+				if _open(space, out[i - 1], eased) and _open(space, eased, out[i + 1]):
+					out[i] = eased
+	return out
+
+
+static func head_query() -> PhysicsShapeQueryParameters3D:
+	var shape := CapsuleShape3D.new()
+	shape.radius = HEAD_RADIUS
+	shape.height = HEAD_TALL
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = Tuning.LAYER_WORLD
+	return q
+
+
+## Is there room for its head at `at`?
+static func fits(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, at: Vector3) -> bool:
+	q.transform = Transform3D(Basis(), at + Vector3.DOWN * HEAD_DOWN)
+	return space.intersect_shape(q, 1).is_empty()
+
+
+static func _open(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, Tuning.LAYER_WORLD)).is_empty()
+
+
+## The nearest place to `at` (a few small pushes) where the head touches nothing.
+static func _push_off(level: Level, space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, at: Vector3) -> Vector3:
+	var p := at
+	for lamp in level.lamps:
+		if lamp.pendant:
+			var off := p - lamp.pendant.global_position
+			var flat := Vector2(off.x, off.z)
+			if off.y < 0.1 and off.y > -1.2 and flat.length() < LAMP_ROOM:
+				flat = flat.normalized() * LAMP_ROOM if flat.length() > 0.02 else Vector2(LAMP_ROOM, 0.0)
+				p = Vector3(lamp.pendant.global_position.x + flat.x, p.y, lamp.pendant.global_position.z + flat.y)
+	for i in 8:
+		q.transform = Transform3D(Basis(), p + Vector3.DOWN * HEAD_DOWN)
+		var hit := space.get_rest_info(q)
+		if hit.is_empty():
+			break
+		var n: Vector3 = hit.normal
+		var middle := p + Vector3.DOWN * HEAD_DOWN
+		if n.dot(middle - (hit.point as Vector3)) < 0.0:
+			n = -n
+		p += n * 0.05
+	return p
 
 
 ## The smooth curve through `points` (centripetal Catmull-Rom, SUBDIV per

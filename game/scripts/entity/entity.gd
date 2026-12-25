@@ -280,6 +280,8 @@ var grinning := false
 var _neck_out: EntityNeck
 ## Local: the one it just found with its head (their picture breaks up).
 var neck_glare := 0.0
+## Local: it is their eyes its head is staring into (they see it without the camcorder).
+var _neck_at_me := false
 ## Local: its face, clear on camera for the moment before it strikes (0..1:
 ## the interference drops and the face lights up), see _face_moment.
 var face_clear := 0.0
@@ -2426,7 +2428,7 @@ func _start_neck() -> bool:
 	_neck_from = mode
 	_neck_from_left = _mode_left
 	_set_mode(Mode.NECK, 60.0, "estira el cuello para buscar (%d pasos)" % cells.size())
-	neck_path = EntityNeck.route(level, global_position + Vector3.UP * 1.72 + ahead * 0.15, cells)
+	neck_path = EntityNeck.settle(level, EntityNeck.route(level, global_position + Vector3.UP * 1.72 + ahead * 0.15, cells))
 	_neck_sync()
 	_neck_doors.clear()
 	for c in cells:
@@ -2551,7 +2553,9 @@ func _neck(delta: float) -> void:
 				neck_reach = minf(_neck_len, neck_reach + Tuning.NECK_LUNGE_SPEED * delta)
 				_neck_still = 0.0
 				return
-			_neck_still += delta
+			# Until they have seen it: it waits, right there, for them to look.
+			if _neck_still > 0.0 or _neck_seen_by(target) or _neck_t > Tuning.NECK_UNSEEN_MAX:
+				_neck_still += delta
 			if _neck_still >= Tuning.NECK_STARE:
 				neck_phase = Neck.SNAP
 				_neck_t = 0.0
@@ -2585,10 +2589,18 @@ func _neck_found(p: Player) -> void:
 	moment.emit("found", p)
 
 
+## Host: has `p` its head in front of their eyes?
+func _neck_seen_by(p: Player) -> bool:
+	var tip := head_pos()
+	var view := _view_of(p)
+	return tip != Vector3.INF and (-view.basis.z).dot((tip - view.origin).normalized()) > 0.8 \
+			and _clear(get_world_3d().direct_space_state, view.origin, tip)
+
+
 ## Host: the head goes on from where it is now, down at `p`'s face: the
-## neck is cut where the head is and goes on to a point just in front of
-## them, at the height of their eyes (if nothing is in the way; else as
-## far as it can, and down).
+## neck is cut where the head is and goes on to a point right before their
+## eyes, wherever they are looking (_neck_before_eyes); else just in front
+## of them from its side, as far as it can.
 func _neck_to_face(p: Player) -> void:
 	_neck_sync()
 	var eye := p.camera.global_position
@@ -2596,7 +2608,7 @@ func _neck_to_face(p: Player) -> void:
 	var pts := PackedVector3Array()
 	# The way so far, every half metre or so (the same curve, near enough).
 	var along := 0.0
-	var step := 0.5
+	var step := EntityNeck.SETTLE_EVERY
 	while along < neck_reach - step * 0.5:
 		pts.append(EntityNeck.point_at(_neck_curve, along))
 		along += step
@@ -2616,13 +2628,50 @@ func _neck_to_face(p: Player) -> void:
 		if way.is_empty():
 			want = tip.lerp(hit.position, 0.8)
 			way = PackedVector3Array([_neck_dip(tip, want)])
+	var before := _neck_before_eyes(space, p, tip)
+	if not before.is_empty():
+		want = before[before.size() - 1]
+		way = before.slice(0, before.size() - 1)
 	if tip.distance_to(want) > 0.4:
 		pts.append_array(way)
 		pts.append(want)
+		pts = EntityNeck.settle(level, pts, tip_at + 1)
 	neck_path = pts
 	_neck_sync()
 	# (The curve goes through each point, EntityNeck.SUBDIV samples apart.)
 	neck_reach = EntityNeck.length_of(_neck_curve.slice(0, tip_at * EntityNeck.SUBDIV + 1))
+
+
+## How its head gets from `tip` to right before `p`'s eyes: as near the
+## middle of what they see as there is room for it, going round them and
+## not through them. Empty: no way there.
+func _neck_before_eyes(space: PhysicsDirectSpaceState3D, p: Player, tip: Vector3) -> PackedVector3Array:
+	var eye := p.camera.global_position
+	var gaze := _flat(-_view_of(p).basis.z).normalized()
+	var q := EntityNeck.head_query()
+	for turn: float in [0.0, 0.3, -0.3, 0.55, -0.55]:
+		var ahead := gaze.rotated(Vector3.UP, turn)
+		var want := eye + ahead * Tuning.NECK_LUNGE_GAP
+		if not EntityNeck.fits(space, q, want) or not _clear(space, eye, want):
+			continue
+		# From in front of them, straight there; from behind, past one side.
+		var ways: Array[PackedVector3Array] = [PackedVector3Array([_neck_dip(tip, want)])]
+		if _flat(tip - eye).normalized().dot(ahead) < 0.3:
+			ways.clear()
+			var side := ahead.cross(Vector3.UP)
+			if side.dot(tip - eye) < 0.0:
+				side = -side
+			for s: Vector3 in [side, -side]:
+				ways.append(PackedVector3Array([eye + s * 0.8 + Vector3.UP * 0.15]))
+		for way in ways:
+			if _clear(space, tip, way[0]) and _clear(space, way[0], want) and EntityNeck.fits(space, q, way[0]):
+				way.append(want)
+				return way
+		var on := _neck_round(space, want)
+		if not on.is_empty() and ways.size() == 1:
+			on.append(want)
+			return on
+	return PackedVector3Array()
 
 
 func _neck_dip(tip: Vector3, want: Vector3) -> Vector3:
@@ -2668,6 +2717,7 @@ func _neck_clear() -> void:
 func _neck_glare_fx(who: String) -> void:
 	if viewer and String(viewer.name) == who and not piloted_here:
 		neck_glare = 1.0
+		_neck_at_me = true
 
 
 func _peek_hidden() -> void:
@@ -3042,12 +3092,19 @@ func _under_boards() -> bool:
 
 # --- local presentation ------------------------------------------------------
 
+## Local: its head on its neck, come to stare into this player's eyes: they
+## see it with the naked eye (user 2026-12-25: they never got to see it).
+func _neck_shows() -> bool:
+	return Tuning.NECK_NAKED_EYE and _neck_at_me and mode == Mode.NECK and neck_phase >= Neck.STARE and state == State.STALKING and not vanishing
+
+
 func _present(delta: float) -> void:
 	taken_t += delta
 	# Leaning into where you hide: you see its face, camcorder or not (it
 	# has opened the doors, it is right there).
 	if viewer:
-		viewer.camcorder.peeked = mode == Mode.PEEK and state == State.STALKING and viewer.is_hidden() 				and _flat(global_position - viewer.global_position).length() < 2.5
+		_neck_at_me = _neck_at_me and mode == Mode.NECK
+		viewer.camcorder.peeked = _neck_shows() or mode == Mode.PEEK and state == State.STALKING and viewer.is_hidden() 				and _flat(global_position - viewer.global_position).length() < 2.5
 	# Found on camera: the tape dies for an instant (not more than every 3 s).
 	var on_cam := viewer != null and viewer.camcorder.filming and state != State.DORMANT and is_filmed_by(viewer)
 	if false and on_cam and not _was_on_cam and _sting_cooldown <= 0.0:  # (no sting on camera any more)
@@ -3133,6 +3190,8 @@ func _present(delta: float) -> void:
 	if viewer:
 		# Unlit drawing: it fades with distance instead of with light.
 		var d := global_position.distance_to(viewer.global_position)
+		if _neck_at_me and head_pos() != Vector3.INF:
+			d = head_pos().distance_to(viewer.camera.global_position)  # (it is its head they see)
 		var v := lerpf(0.45, 0.16, clampf((d - 2.0) / 12.0, 0.0, 1.0))
 		_sprite.modulate = Color(v * 1.25, v * 0.6, v * 0.55) if enraged else Color(v, v * 0.95, v * 0.92)
 		# Burned by the flash: red hot, fading as it runs (its back to you,
@@ -3374,7 +3433,7 @@ func _face_moment(delta: float, on_cam: bool) -> void:
 	_face_cool = maxf(0.0, _face_cool - delta)
 	_face_left = maxf(0.0, _face_left - delta)
 	_stretched = _stretched + delta if pose == Pose.STRETCH and mode != Mode.NECK else 0.0
-	if on_cam and state == State.STALKING and not vanishing:
+	if (on_cam or _neck_shows()) and state == State.STALKING and not vanishing:
 		var d := _flat(viewer.camera.global_position - global_position).length()
 		if mode == Mode.CHASE and _face_cool <= 0.0 \
 				and d < minf(Tuning.FACE_REACH, Tuning.ENTITY_KILL_RANGE + maxf(_gait_speed, Tuning.CHASE_MIN_SPEED) * Tuning.FACE_TIME):
@@ -3382,7 +3441,7 @@ func _face_moment(delta: float, on_cam: bool) -> void:
 			_face_cool = Tuning.FACE_COOLDOWN
 		elif (mode == Mode.STALK and d < 1.6) or _stretched > 0.7 or (mode == Mode.NECK and neck_phase == Neck.STARE):
 			_face_left = 0.15
-	elif state == State.DORMANT or vanishing or gone or not on_cam:
+	elif state == State.DORMANT or vanishing or gone or not (on_cam or _neck_shows()):
 		_face_left = 0.0
 	face_clear = move_toward(face_clear, 1.0 if _face_left > 0.0 else 0.0, delta * 9.0)
 

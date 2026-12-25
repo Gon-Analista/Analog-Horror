@@ -731,6 +731,7 @@ func neck_shots(main: Node, dir: String) -> void:
 			continue
 		entity.global_position = level.center(c)
 		entity._set_mode(Entity.Mode.WANDER, 0.0, "fotos")
+		entity._rng.seed = 7  # (it rolls for where to: the same again below)
 		var r := entity._neck_route()
 		if r.size() < 10:
 			continue
@@ -765,6 +766,7 @@ func neck_shots(main: Node, dir: String) -> void:
 	entity.global_position = level.center(from)
 	entity.net_pos = entity.global_position
 	entity._set_mode(Entity.Mode.WANDER, 0.0, "fotos")
+	entity._rng.seed = 7
 	entity._start_neck()
 	var door_at := EntityNeck.nearest_along(entity._neck_curve, level.center(door))
 	player.camcorder.force_held = true
@@ -788,8 +790,15 @@ func neck_shots(main: Node, dir: String) -> void:
 	entity.neck_reach = entity._neck_len
 	entity.neck_phase = Entity.Neck.STARE
 	entity.neck_look = player.camera.global_position
+	entity._neck_at_me = true
 	await _wait(0.9)
 	await _look_shot(player, level, spot, entity.head_pos(), dir, "neck_04_te_encuentra")
+	# ...and that much you see without the camcorder.
+	player.camcorder.force_held = false
+	await _wait(0.8)
+	await _shot(dir, "neck_04b_te_encuentra_a_simple_vista")
+	player.camcorder.force_held = true
+	await _wait(0.8)
 	# 5. The body, left standing rooms away, its neck going off through the house.
 	var near_body := Vector3i(-1, -1, -1)
 	for z in range(-4, 5):

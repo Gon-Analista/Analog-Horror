@@ -1332,6 +1332,27 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 		var tally := _neck_faces(player, entity)
 		_check("neck: wherever it finds you, its head gets to your face (past the top of a doorway too)",
 				tally.x > 50 and tally.y <= tally.x * 0.05, "%d finds, %d stopped short" % [tally.x, tally.y])
+		_check("neck: it is drawn where it is, not off by where its body was", entity._neck_out == null \
+				or entity._neck_out.global_transform.is_equal_approx(Transform3D.IDENTITY), "")
+		# Its head has room all along the ways it takes (not through walls,
+		# frames, furniture: user 2026-12-25).
+		var room := EntityNeck.head_query()
+		(room.shape as CapsuleShape3D).radius = 0.15
+		(room.shape as CapsuleShape3D).height = 0.52
+		var points := 0
+		var touching := 0
+		for i in 12:
+			entity.global_position = level.center(start)
+			entity._set_mode(Entity.Mode.WANDER, 0.0, "prueba")
+			if not entity._start_neck():
+				continue
+			var along := 0.6
+			while along < entity._neck_len:
+				points += 1
+				touching += int(not EntityNeck.fits(space, room, EntityNeck.point_at(entity._neck_curve, along)))
+				along += 0.2
+		_check("neck: its head does not go through things", points > 100 and touching <= points * 0.04,
+				"%d of %d touching" % [touching, points])
 		# Nobody there: out, a look about, back, and on with what it was doing.
 		player.global_position = away
 		entity.global_position = level.center(start)
@@ -1373,6 +1394,9 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 		var stared := false
 		var still := true
 		var snapped := false
+		var waited := false
+		var turned := 0.0
+		var before_eyes := false
 		var face_gap := INF
 		t = 0.0
 		var prev := entity.global_position
@@ -1383,12 +1407,23 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 				stared = true
 				if entity.head_pos() != Vector3.INF:
 					face_gap = minf(face_gap, entity.head_pos().distance_to(player.camera.global_position))
+				# There, before their eyes; they look away: it waits for them.
+				if turned == 0.0 and face_gap < 1.3 and entity._neck_seen_by(player):
+					before_eyes = true
+					entity._neck_still = 0.0
+					player.set_view(player.rotation.y + PI)
+					turned = t
+				elif turned > 0.0 and not waited and t - turned > Tuning.NECK_STARE + 0.3:
+					waited = true
+					player.set_view(player.rotation.y + PI)
 			if entity.neck_phase == Entity.Neck.SNAP:
 				snapped = true
 			if entity.neck_phase >= Entity.Neck.STARE:
 				still = still and entity.global_position.distance_to(prev) < 0.01
 			prev = entity.global_position
 		var charging := entity.mode == Entity.Mode.CHASE and entity.target == player and entity._charge > 0.0 and entity.grinning
+		_check("neck: its head comes right before your eyes, and waits there till you look", before_eyes and waited and snapped,
+				"before_eyes=%s waited=%s snapped=%s t=%.1f" % [before_eyes, waited, snapped, t])
 		# It comes from its body, at you, faster than you can run. (You run
 		# away along its way so it has room to show its pace.)
 		var top_speed := 0.0

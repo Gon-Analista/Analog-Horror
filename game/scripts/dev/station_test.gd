@@ -116,8 +116,9 @@ func run_test(main: Node, shots_dir: String) -> void:
 	_check("«¡Agáchate!» without «Canal 9 dice» and you do nothing: you do not lose", not lost, "")
 	lost = await _order(pr, player, "freeze", true, func() -> void: _jog(player, start, dir, Presenter.ORDER_CHECK + 1.0))
 	_check("«Canal 9 dice: todos quietos» and you move: you lose", lost, "")
+	var station_says := "Canal 9 dice" if TranslationServer.get_locale().begins_with("es") else "Channel 9 says"
 	_check("the orders are said by name, with and without «Canal 9 dice»",
-			night.order_text("crouch", player.display_name, true).contains("Canal 9 dice") and not night.order_text("crouch", player.display_name, false).contains("Canal 9 dice")
+			night.order_text("crouch", player.display_name, true).contains(station_says) and not night.order_text("crouch", player.display_name, false).contains(station_says)
 			and night.order_text("crouch", player.display_name, false).contains(player.display_name), "")
 
 	# Losing a round: marked, she knows where you are and comes.
@@ -129,7 +130,7 @@ func run_test(main: Node, shots_dir: String) -> void:
 	await _wait(0.5)
 	_check("lose a round: marked, she comes for you from across the building", pr.is_marked(player) and pr.marked_ids.has(player.peer_id)
 			and pr.mode == Entity.Mode.CHASE and pr.target == player, "marked=%s mode=%s" % [pr.is_marked(player), Entity.Mode.keys()[pr.mode]])
-	_check("you see that you lost", night.banner_text().contains(tr("HAS PERDIDO")), night.banner_text())
+	_check("you see that you lost", night.banner_text().contains(tr("HAS PERDIDO: VA A POR TI")), night.banner_text())
 	pr._marked.clear()
 	pr._go(Entity.Mode.WANDER, "prueba")
 
@@ -273,10 +274,36 @@ func run_test(main: Node, shots_dir: String) -> void:
 	get_tree().quit(1 if _fails > 0 else 0)
 
 
+## Every line with words in it has its recording in both languages, and the
+## game's language picks which.
+func _check_languages(night: StationNight) -> void:
+	var lines := ["pr_close", "pr_hello", "pr_simon", "pr_find", "pr_quiet", "pr_tag", "pr_end"]
+	for order: String in Presenter.ORDERS:
+		lines.append("pr_" + order)
+	var was := TranslationServer.get_locale()
+	var bad := PackedStringArray()
+	for id: String in lines:
+		TranslationServer.set_locale("es")
+		var es := Sfx.spoken(id)
+		TranslationServer.set_locale("en")
+		var en := Sfx.spoken(id)
+		if es != id or en != id + "_en" or Sfx.get_stream(es) == null or Sfx.get_stream(en) == null:
+			bad.append(id)
+		if id != "pr_simon" and night.text_for(id, "Ana", true).contains("PRESENTADOR"):
+			bad.append(id + " (text)")
+	if Sfx.spoken("pr_good") != "pr_good":
+		bad.append("pr_good")
+	TranslationServer.set_locale(was)
+	_check("the station speaks Spanish or English, as the game does (%d lines)" % lines.size(), bad.is_empty(), " ".join(bad))
+
+
 ## The loudspeaker: lines asked for all at once are said one after another,
 ## each clip once and to its end, never over another.
 func _check_speaker(night: StationNight, pr: Presenter) -> void:
-	_check("nothing on the speakers before the first master is taken", night._queue.is_empty() and night._clips.is_empty() and night._speaker.stream == null, "")
+	await _wait(StationNight.CLOSE_AFTER + 0.5)
+	_check("the night begins with the closing notice, and nothing else", night._said.keys() == ["pr_close"] and night._queue.is_empty()
+			and night._speaker.stream == Sfx.get_stream(Sfx.spoken("pr_close")) and night._sub.text == night.text_for("pr_close"), str(night._said))
+	_check_languages(night)
 	night._clips.clear()
 	night._queue.clear()
 	night._speaker.stop()
@@ -287,7 +314,7 @@ func _check_speaker(night: StationNight, pr: Presenter) -> void:
 	var want := ["pr_simon", "pr_crouch", "pr_good", "pr_stand"]
 	var total := 0.0
 	for id: String in want:
-		total += Sfx.get_stream(id).get_length()
+		total += Sfx.get_stream(Sfx.spoken(id)).get_length()
 	var heard := []
 	var cut := false
 	var last: AudioStream = null
@@ -304,7 +331,7 @@ func _check_speaker(night: StationNight, pr: Presenter) -> void:
 			last = night._speaker.stream
 			since = 0.0
 			for id: String in want:
-				if Sfx.get_stream(id) == last:
+				if Sfx.get_stream(Sfx.spoken(id)) == last:
 					heard.append(id)
 	_check("the speakers: one voice at a time, each said once and to its end", heard == want and not cut and not pr.speaking, "%s cut=%s t=%.1f of %.1f" % [heard, cut, t, total])
 

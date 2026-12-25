@@ -1109,143 +1109,147 @@ msgstr ""
 msgid "● LA CARA B  ·  %d DE 3"
 msgstr ""
 
-#: scripts/world/station_night.gd:87
+#: scripts/world/station_night.gd:93
 msgid "● CANAL 9 DICE"
 msgstr ""
 
-#: scripts/world/station_night.gd:89
+#: scripts/world/station_night.gd:95
 msgid "● ESCONDITE: CONTAD"
 msgstr ""
 
-#: scripts/world/station_night.gd:89
+#: scripts/world/station_night.gd:95
 msgid "● ESCONDITE: ¡BUSCADLA!"
 msgstr ""
 
-#: scripts/world/station_night.gd:91
+#: scripts/world/station_night.gd:97
 msgid "● SILENCIO EN EL PLATÓ"
 msgstr ""
 
-#: scripts/world/station_night.gd:93
+#: scripts/world/station_night.gd:99
 msgid "● PILLA-PILLA: ¡CORRED!"
 msgstr ""
 
-#: scripts/world/station_night.gd:93
+#: scripts/world/station_night.gd:99
 msgid "● PILLA-PILLA: AGUANTA"
 msgstr ""
 
-#: scripts/world/station_night.gd:95
+#: scripts/world/station_night.gd:101
 msgid "● PAUSA PUBLICITARIA"
 msgstr ""
 
-#: scripts/world/station_night.gd:97
+#: scripts/world/station_night.gd:103
 msgid "HAS PERDIDO: VA A POR TI"
 msgstr ""
 
-#: scripts/world/station_night.gd:164
+#: scripts/world/station_night.gd:180
 msgid "PRESENTADORA: «%s»"
 msgstr ""
 
-#: scripts/world/station_night.gd:167
-msgid "PRESENTADORA: «Buenas noches, niños. Obedezcan solo si Canal 9 lo dice.»"
-msgstr ""
-
-#: scripts/world/station_night.gd:169
-msgid "PRESENTADORA: «¡Muy bien, %s! Diez puntos.»"
-msgstr ""
-
-#: scripts/world/station_night.gd:171
-msgid "PRESENTADORA: «%s ha perdido. Vamos a por ti.»"
-msgstr ""
-
-#: scripts/world/station_night.gd:173
-msgid "PRESENTADORA: «Escondite. Contad hasta diez... y buscadme.»"
-msgstr ""
-
-#: scripts/world/station_night.gd:175
-msgid "PRESENTADORA: «Ji, ji, ji, ji...»"
-msgstr ""
-
-#: scripts/world/station_night.gd:177
-msgid "PRESENTADORA: «Silencio en el plató.»"
-msgstr ""
-
-#: scripts/world/station_night.gd:179
-msgid "PRESENTADORA: «Pilla-pilla. Corred, niños.»"
-msgstr ""
-
-#: scripts/world/station_night.gd:181
-msgid "PRESENTADORA: «Lista o no... allá voy.»"
-msgstr ""
-
 #: scripts/world/station_night.gd:183
-msgid "PRESENTADORA: «Pausa publicitaria. Volvemos enseguida.»"
+msgid "PRESENTADOR: «Atención. Canal 9 va a cerrar. Deben retirarse.»"
 msgstr ""
 
 #: scripts/world/station_night.gd:185
+msgid "PRESENTADORA: «Buenas noches, niños. Obedezcan solo si Canal 9 lo dice.»"
+msgstr ""
+
+#: scripts/world/station_night.gd:187
+msgid "PRESENTADORA: «¡Muy bien, %s! Diez puntos.»"
+msgstr ""
+
+#: scripts/world/station_night.gd:189
+msgid "PRESENTADORA: «%s ha perdido. Vamos a por ti.»"
+msgstr ""
+
+#: scripts/world/station_night.gd:191
+msgid "PRESENTADORA: «Escondite. Contad hasta diez... y buscadme.»"
+msgstr ""
+
+#: scripts/world/station_night.gd:193
+msgid "PRESENTADORA: «Ji, ji, ji, ji...»"
+msgstr ""
+
+#: scripts/world/station_night.gd:195
+msgid "PRESENTADORA: «Silencio en el plató.»"
+msgstr ""
+
+#: scripts/world/station_night.gd:197
+msgid "PRESENTADORA: «Pilla-pilla. Corred, niños.»"
+msgstr ""
+
+#: scripts/world/station_night.gd:199
+msgid "PRESENTADORA: «Lista o no... allá voy.»"
+msgstr ""
+
+#: scripts/world/station_night.gd:201
+msgid "PRESENTADORA: «Pausa publicitaria. Volvemos enseguida.»"
+msgstr ""
+
+#: scripts/world/station_night.gd:203
 msgid "PRESENTADORA: «Fin del programa. No se vayan.»"
 msgstr ""
 
-#: scripts/world/station_night.gd:194
+#: scripts/world/station_night.gd:212
 msgid "¡Canal 9 dice: todos quietos!"
 msgstr ""
 
-#: scripts/world/station_night.gd:196
+#: scripts/world/station_night.gd:214
 msgid "¡Canal 9 dice: agáchate, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:198
+#: scripts/world/station_night.gd:216
 msgid "¡Canal 9 dice: de pie, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:200
+#: scripts/world/station_night.gd:218
 msgid "¡Canal 9 dice: enciende la linterna, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:202
+#: scripts/world/station_night.gd:220
 msgid "¡Canal 9 dice: apaga la linterna, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:204
+#: scripts/world/station_night.gd:222
 msgid "¡Canal 9 dice: mírame, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:206
+#: scripts/world/station_night.gd:224
 msgid "¡Canal 9 dice: levanta la cámara, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:208
+#: scripts/world/station_night.gd:226
 msgid "¡Canal 9 dice: sal de tu escondite, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:211
+#: scripts/world/station_night.gd:229
 msgid "¡Todos quietos!"
 msgstr ""
 
-#: scripts/world/station_night.gd:213
+#: scripts/world/station_night.gd:231
 msgid "¡Agáchate, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:215
+#: scripts/world/station_night.gd:233
 msgid "¡De pie, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:217
+#: scripts/world/station_night.gd:235
 msgid "¡Enciende la linterna, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:219
+#: scripts/world/station_night.gd:237
 msgid "¡Apaga la linterna, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:221
+#: scripts/world/station_night.gd:239
 msgid "¡Mírame, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:223
+#: scripts/world/station_night.gd:241
 msgid "¡Levanta la cámara, %s!"
 msgstr ""
 
-#: scripts/world/station_night.gd:225
+#: scripts/world/station_night.gd:243
 msgid "¡Sal de tu escondite, %s!"
 msgstr ""
 

@@ -307,16 +307,16 @@ def _voice_model():
     return _tts
 
 
-def _read_aloud(text: str, who: int, pace: float) -> np.ndarray:
+def _read_aloud(text: str, who: int, pace: float, lang: str = "es") -> np.ndarray:
     """One phrase. The model now and then leaves a hole in one: of a few
     readings, the one with the least silence in it stays."""
-    key = hashlib.sha1(f"{text}|{who}|{pace:.2f}".encode()).hexdigest()[:16]
+    key = hashlib.sha1((f"{text}|{who}|{pace:.2f}" + ("" if lang == "es" else f"|{lang}")).encode()).hexdigest()[:16]
     kept = PACKS / "voice-cache" / f"{key}.npy"
     if kept.exists():
         return np.load(kept, allow_pickle=False)
     import sherpa_onnx as so
     g = so.GenerationConfig()
-    g.sid, g.num_steps, g.speed, g.extra = who, 16, pace, {"lang": "es"}
+    g.sid, g.num_steps, g.speed, g.extra = who, 16, pace, {"lang": lang}
     best, hole = None, 9.0
     for _ in range(4):
         a = _voice_model().generate(text, g)
@@ -343,14 +343,14 @@ def drawn_out(x: np.ndarray, k: float) -> np.ndarray:
     return np.frombuffer(raw, np.float32).astype(float)
 
 
-def say(text: str, who: int, seconds: float = 0.0, pitch: float = 1.0) -> np.ndarray:
+def say(text: str, who: int, seconds: float = 0.0, pitch: float = 1.0, lang: str = "es") -> np.ndarray:
     """A line read by voice `who`, lasting about `seconds`. pitch under 1:
     the whole throat bigger, without the words getting any slower. Phrase by
     phrase, each in its share of the time: two voices saying the same line
     keep together, and time left over goes into the pauses."""
     USED.setdefault(_now, set()).add("voz")
     if not seconds:
-        return norm(speed(_read_aloud(text, who, 1.0), pitch))
+        return norm(speed(_read_aloud(text, who, 1.0, lang), pitch))
     parts = [p.strip() for p in re.findall(r"[^.!?,:]+[.!?,:]*", text) if re.search(r"\w", p)]
     share = np.array([len(re.sub(r"\W", "", p)) + 1.5 for p in parts])
     slots = seconds * share / share.sum()
@@ -358,8 +358,8 @@ def say(text: str, who: int, seconds: float = 0.0, pitch: float = 1.0) -> np.nda
     end = 0
     for p, slot, at in zip(parts, slots, np.cumsum(slots) - slots):
         room_for = slot - (0.08 if len(parts) > 1 else 0.0)
-        pace = round(float(np.clip(len(_read_aloud(p, who, 1.0)) / SR / (room_for * pitch), 0.8, 1.7)), 2)
-        x = _read_aloud(p, who, pace)
+        pace = round(float(np.clip(len(_read_aloud(p, who, 1.0, lang)) / SR / (room_for * pitch), 0.8, 1.7)), 2)
+        x = _read_aloud(p, who, pace, lang)
         x = drawn_out(x, min(1.45, room_for * pitch * SR / len(x)))
         x = speed(x, float(np.clip(len(x) / SR / room_for, pitch * 0.85, pitch * 1.15)))   # (the last bit by dragging the tape)
         x = steady(x, 0.25)

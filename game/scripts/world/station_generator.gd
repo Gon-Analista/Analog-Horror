@@ -32,6 +32,9 @@ const POOL: Array[String] = ["office", "storage", "archive", "dressing", "office
 ## Costumes standing in the wardrobe.
 const DECOYS_MIN := 3
 const DECOYS_MAX := 5
+## Cells between a door and the back of the show's set, if there is room
+## (never less than one: the flats, 2.3 m tall, used to shut the way in).
+const SET_CLEAR := 2
 
 
 static func generate(p_seed: int, tapes: int) -> HouseLayout:
@@ -215,10 +218,20 @@ static func _furnish_studio(L: HouseLayout, room: int, rng: RandomNumberGenerato
 	var back := Vector3i(0, 0, -1) if long_x else Vector3i(-1, 0, 0)  # the set's back wall side
 	if rng.randf() < 0.5:
 		back = -back
-	var along := Vector3i(absi(back.z), 0, absi(back.x))
-	var sofa := mid + back
-	if not HouseGenerator._try_place(L, room, [sofa - along, sofa, sofa + along], "s"):
-		HouseGenerator._try_place(L, room, [sofa], "s")
+	# Where it leaves every way in clear: in the middle if it can be, turned
+	# round or moved along if not.
+	var seats := 0
+	for size: int in [3, 1]:
+		for clear: int in [SET_CLEAR, 1]:
+			for turn: Vector3i in [back, -back, Vector3i(back.z, 0, back.x), Vector3i(-back.z, 0, -back.x)]:
+				for shift: int in [0, 1, -1, 2, -2]:
+					if seats == 0 and _place_sofa(L, room, mid + _along(turn) * shift, turn, size, clear):
+						seats = size
+						mid += _along(turn) * shift
+						back = turn
+	if seats > 0:
+		r["set_back"] = Vector2i(back.x, back.z)
+	var along := _along(back)
 	for k in [0, 1]:
 		for o in [-1, 0, 1]:
 			var c: Vector3i = mid - back * k + along * o
@@ -235,6 +248,30 @@ static func _furnish_studio(L: HouseLayout, room: int, rng: RandomNumberGenerato
 				placed += 1
 				break
 	HouseGenerator._boxes(L, room, rng, rng.randi_range(2, 3))
+
+
+static func _along(back: Vector3i) -> Vector3i:
+	return Vector3i(absi(back.z), 0, absi(back.x))
+
+
+## The sofa of the set (`size` seats), one cell from `mid` towards `back`,
+## if the flats behind it stay `clear` cells away from every door.
+static func _place_sofa(L: HouseLayout, room: int, mid: Vector3i, back: Vector3i, size: int, clear: int) -> bool:
+	var cells: Array[Vector3i] = []
+	for o in range(-(size / 2), size / 2 + 1):
+		cells.append(mid + back + _along(back) * o)
+	return not _set_in_the_way(L, room, cells, back, clear) and HouseGenerator._try_place(L, room, cells, "s")
+
+
+## Whether somebody coming in by a door of the room would meet the back of
+## the set (the flats stand right behind the sofa) within `clear` cells.
+static func _set_in_the_way(L: HouseLayout, room: int, sofa: Array[Vector3i], back: Vector3i, clear: int) -> bool:
+	var fronts := HouseGenerator._door_fronts(L, room)
+	for c in sofa:
+		for k in range(1, clear + 1):
+			if fronts.has(c + back * k):
+				return true
+	return false
 
 
 ## Rows of shelves full of tapes, aisles two cells wide between them, and

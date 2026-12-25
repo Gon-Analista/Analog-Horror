@@ -175,6 +175,11 @@ func _ready() -> void:
 		var ht := HuntTest.new()
 		add_child(ht)
 		ht.run_test(self)
+	elif args.has("--solo-test"):
+		run.start(run_seed, true)
+		var solo := SoloTest.new()
+		add_child(solo)
+		solo.run_test(self)
 	elif args.has("--bot-test"):
 		run.start(run_seed, true)
 		var bt := BotTest.new()

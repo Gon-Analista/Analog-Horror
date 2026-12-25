@@ -134,7 +134,7 @@ func tick(delta: float, alive: Array[Player]) -> void:
 	var p := pick(alive)
 	if p == null:
 		return
-	if _rng.randf() < 0.55 and _ambush(p):
+	if _rng.randf() < Tuning.DIRECTOR_AMBUSH and _ambush(p):
 		return
 	entity.hint(vague(p))
 
@@ -143,7 +143,7 @@ func tick(delta: float, alive: Array[Player]) -> void:
 ## guesses where they went and sets another.
 func search_failed(alive: Array[Player]) -> void:
 	var p := pick(alive)
-	if p and _rng.randf() < 0.35:
+	if p and _rng.randf() < Tuning.DIRECTOR_AMBUSH_AGAIN:
 		_ambush(p)
 
 

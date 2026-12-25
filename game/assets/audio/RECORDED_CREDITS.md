@@ -41,7 +41,7 @@ Los sonidos se montan con `tools/gen_recorded.py` a partir de estas grabaciones 
 |---|---|
 | `ann_chime` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-interference, oga/doorbell-1, oga/steam_whistle-2 |
 | `ann_hum` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, fx/Interior/Spark-Zap-Short, oga/steam_whistle-2 |
-| `ann_screech` | kit/digital/digital-interference, oga/scream-1, oga/steam_whistle-2, voz |
+| `ann_screech` | kit/digital/digital-interference, oga/scream-1, oga/steam_whistle-2 |
 | `ann_step` | fx/Footsteps/Footsteps-Concrete-Corridor, hit/footstep_concrete_001 |
 | `ann_wake` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, fx/Interior/Switch-Breaker-Heavy, kit/impacts/impact-deep-hard, oga/steam_whistle-1 |
 | `battery_insert` | kit/foley/foley-plastic-slide, kit/mechanical/mechanical-latch-light, oga/reload-4, rpg/metalLatch |
@@ -70,8 +70,6 @@ Los sonidos se montan con `tools/gen_recorded.py` a partir de estas grabaciones 
 | `lamp_tick2` | fx/Interior/Light-Tube-Flicker-On, fx/Interior/Spark-Zap-Short |
 | `lamp_tick3` | fx/Interior/Light-Tube-Flicker-On, fx/Interior/Spark-Zap-Short |
 | `menu_theme` | kit/digital/digital-static, oga/doorbell-1, oga/rain-1, vsco1/Keys/Upright Piano/Player_dyn2_rr1_008, vsco1/Keys/Upright Piano/Player_dyn2_rr1_010, vsco1/Keys/Upright Piano/Player_dyn2_rr1_012, vsco1/Keys/Upright Piano/Player_dyn2_rr1_014, vsco1/Keys/Upright Piano/Player_dyn2_rr1_016, vsco1/Keys/Upright Piano/Player_dyn2_rr1_018, vsco1/Keys/Upright Piano/Player_dyn2_rr1_020, vsco2/Keys/Upright Piano/Player_dyn2_rr1_022, vsco2/Keys/Upright Piano/Player_dyn2_rr1_024, vsco2/Keys/Upright Piano/Player_dyn2_rr1_030, vsco2/Keys/Upright Piano/Player_dyn2_rr1_032, vsco2/Keys/Upright Piano/Player_dyn2_rr1_034, vsco2/Keys/Upright Piano/Player_dyn2_rr1_036, vsco2/Keys/Upright Piano/Player_dyn2_rr1_038, vsco2/Strings/Cello Section/susvib/susvib_A2_v1_1, vsco2/Strings/Cello Section/susvib/susvib_B1_v1_1, vsco2/Strings/Cello Section/susvib/susvib_C1_v1_1, vsco2/Strings/Cello Section/susvib/susvib_C3_v1_1, vsco2/Strings/Cello Section/susvib/susvib_E1_v1_1, vsco2/Strings/Cello Section/susvib/susvib_E3_v1_1, vsco2/Strings/Cello Section/susvib/susvib_G1_v1_1, vsco2/Strings/Cello Section/susvib/susvib_G3_v1_1, vsco2/Strings/Violin Section/susVib/VlnEns_susVib_A3_v1, vsco2/Strings/Violin Section/susVib/VlnEns_susVib_C4_v1, vsco2/Strings/Violin Section/susVib/VlnEns_susVib_E4_v1, vsco2/Strings/Violin Section/susVib/VlnEns_susVib_F#3_v1 |
-| `pa_chime` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, oga/doorbell-1 |
-| `pa_voice` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, voz |
 | `pickup` | kit/mechanical/mechanical-switch-light, oga/plastic-2 |
 | `pilot_heart` | oga/heartbeat-1 |
 | `pilot_land` | fx/Impacts/Thud-Heavy-Dirt, hit/impactSoft_heavy_001 |
@@ -79,36 +77,29 @@ Los sonidos se montan con `tools/gen_recorded.py` a partir de estas grabaciones 
 | `pipe_knock` | hit/impactMetal_heavy_000, hit/impactMetal_heavy_001, hit/impactMetal_heavy_002, oga/clang-1, oga/clang-3 |
 | `pipe_knock2` | hit/impactMetal_heavy_000, hit/impactMetal_heavy_001, hit/impactMetal_heavy_002, hit/impactMetal_heavy_003, hit/impactMetal_heavy_004, oga/clang-1, oga/clang-3 |
 | `power_down` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, fx/Interior/Switch-Breaker-Heavy, kit/impacts/impact-deep-hard |
-| `pr_ad` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_ad` | kit/mechanical/mechanical-switch-heavy, oga/applause-1 |
 | `pr_applause` | kit/mechanical/mechanical-switch-heavy, oga/applause-1 |
 | `pr_chase` | kit/digital/digital-interference, kit/digital/digital-static, oga/heartbeat-1, oga/rain-1 |
 | `pr_crouch` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_dark` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_end` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_fail` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_fail` | kit/digital/digital-interference |
 | `pr_find` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_found` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_freeze` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_giggle` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/laugh-2, oga/rain-1, voz |
-| `pr_good` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_gotcha` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_giggle` | oga/laugh-2 |
+| `pr_good` | oga/doorbell-1 |
 | `pr_hello` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_hide_out` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_hiding` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_light_off` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_light_on` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_look` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_pause` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, kit/mechanical/mechanical-latch-heavy, oga/rain-1, oga/reload-4, sp/ambi_glass_rub |
 | `pr_quiet` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_raise` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_ready` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_seen` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_seen2` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_ready` | kit/mechanical/mechanical-switch-heavy, oga/horse-1, oga/steam_whistle-2 |
 | `pr_simon` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_skip` | kit/digital/digital-static, kit/impacts/impact-deep-hard, kit/mechanical/mechanical-switch-heavy, oga/rain-1, sp/vinyl_scratch |
 | `pr_stand` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_tag` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
-| `pr_where` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `prop_ball` | hit/impactSoft_medium_000, hit/impactSoft_medium_001, hit/impactSoft_medium_002, hit/impactSoft_medium_003, hit/impactSoft_medium_004, oga/pop-5 |
 | `prop_can` | hit/impactTin_medium_000, hit/impactTin_medium_001, hit/impactTin_medium_002, hit/impactTin_medium_003, hit/impactTin_medium_004, oga/clang-4, rpg/metalPot2 |
 | `prop_glass` | hit/impactGlass_light_003, hit/impactGlass_medium_003, oga/dishes-2 |

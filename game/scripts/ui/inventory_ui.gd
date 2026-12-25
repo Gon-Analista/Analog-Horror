@@ -3,7 +3,8 @@ extends Control
 ## The toolbar and the inventory (I).
 ##   Toolbar: bottom centre, the left and the right hand (what each holds;
 ##   the camcorder's battery, the flashlight on or off). Minimal: it shows
-##   when something changes or is used, or when the mouse wheel moves, and
+##   when something changes or is used, or when the mouse wheel moves (not
+##   filming: there it is the zoom), and
 ##   fades away after a moment.
 ##   Inventory: Tab opens it (you can still walk; you cannot look around or
 ##   use things). The bag and both hands; drag anything onto any slot to
@@ -99,7 +100,7 @@ func _input(event: InputEvent) -> void:
 	if _player == null:
 		return
 	var mb := event as InputEventMouseButton
-	if mb and mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	if mb and mb.pressed and _player.camcorder.raise <= 0.0 and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_poke()
 	if event.is_action_pressed("inventory"):
 		_toggle(not _panel.visible)

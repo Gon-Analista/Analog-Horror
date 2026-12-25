@@ -1,109 +1,188 @@
-"""The Presentadora of Canal 9, out of a natural voice and real recordings
-(see gen_recorded.py): a television hostess whose broadcast is dying on the
-air. She drags, a man reads along far below her and a whisper just behind,
-all through a set's small loudspeaker; the tape warbles and skips, words
-fall into snow, and the line-up tone comes in under the last syllable. The
-words are there; the subtitle has them too.
+"""The Presentadora of Canal 9 (see gen_recorded.py). Nobody is speaking: it
+is a station's machine putting words together. A natural voice gives only
+the shape of the mouth; what sounds is a dead buzz, the same note for a whole
+word and another for the next, as if each had been cut from a different tape,
+an octave of itself below and air just behind. No joy, no exclamation marks,
+no hurry (as a cheerful hostess she was embarrassing, not frightening: the
+user, 2026-12-25). Then the recipe of the Visita's own voice
+(gen_visita_audio.py): a metallic ring, crushed, breathed in backwards before
+it starts, a dying tape, corridors.
+
+«Canal nueve dice» is not her: it is the station, a man, after a pip. A trap
+comes without it, so the ear can tell. Everything else she used to say is a
+sound now: the bell, the buzzer, the applause.
 """
+import re
+
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
+from scipy.signal import istft, stft
 
 import gen_entity_audio as ea
-from rec_audio import (BUILDERS, LEVELS, SR, bp, crush, cut, echo, ending, fill, lay, loop, looped, lp, norm, rec, reverb, room,
-    saturate, say, shape, silence, snow, sound, steady, stutter, tape, tape_stop, whispered)
+from rec_audio import (BUILDERS, SR, bar, bp, crush, cut, echo, ending, fill, lay, loop, looped, lp, norm, rec, reverb, room,
+    saturate, say, shape, silence, snow, sound, tape, tape_stop, whispered)
 
 HOSTESS, MAN = 1, 9
 HALLS = ((0.09, 0.36), (0.19, 0.24), (0.31, 0.14), (0.47, 0.08))   # down the corridors
 CLOSE = ((0.05, 0.25), (0.12, 0.14), (0.2, 0.06))
+NOTES = (0.0, -1.0, 0.0, 1.5, -2.0, 0.0, -1.0, -3.0)   # semitones, a word each
 
 
 def lost_signal(x, count: int):
     """The signal goes for an instant: snow where a piece of a word was."""
     x = x.copy()
     for _ in range(count):
-        m = int(ea.rng.uniform(0.05, 0.12) * SR)
-        at = int(ea.rng.uniform(0.2, 0.8) * (len(x) - m))
-        x[at:at + m] = x[at:at + m] * 0.1 + snow(m + 64)[:m] * np.hanning(m) ** 0.3 * 0.3
+        m = int(ea.rng.uniform(0.04, 0.08) * SR)
+        at = int(ea.rng.uniform(0.25, 0.8) * (len(x) - m))
+        x[at:at + m] = x[at:at + m] * 0.15 + snow(m + 64)[:m] * np.hanning(m) ** 0.3 * 0.3
     return x
 
 
-def on_air(text: str, seconds: float, slow=1.12, whisper=0.35, drops=2, skips=1, stop=False, tone=True, rev=False, pa=True):
-    """seconds: all of it, the room's tail included."""
-    body = seconds - (0.95 if pa else 0.8)
-    drag = 1.0 / (1.0 + (slow - 1.0) * 0.75)   # (dragged: lower as well as slower)
-    host = steady(say(text, HOSTESS, body, drag))
-    n = len(host)
-    x = host * 0.9
-    lay(x, steady(say(text, MAN, body, drag * 0.86)), 0.0, 0.34)
-    lay(x, whispered(host), 0.07, whisper * 0.6)
-    x = bp(crush(saturate(norm(x), 2.0), 7, 0.25), 300, 3900, 2)   # a set's loudspeaker
-    x = norm(x + bp(x, 1400, 3600, 1) * 0.8)
-    for _ in range(skips):
-        x = stutter(x, ea.rng.uniform(0.2, 0.7) * n / SR, ea.rng.uniform(0.05, 0.1), int(ea.rng.integers(1, 3)))
+def mouth(voice, note: float, words: int, air: float = 0.3):
+    """`voice` said by a buzz: its own pitch thrown away, one flat note to
+    each word (about: they are cut where the voice is quietest)."""
+    n = len(voice)
+    level = gaussian_filter1d(np.abs(voice), 0.02 * SR)
+    cuts = [0]
+    for k in range(1, words):
+        a, b = int((k - 0.4) / words * n), int((k + 0.4) / words * n)
+        cuts.append(max(cuts[-1] + 1, a + int(np.argmin(level[a:b]))))
+    hz = np.zeros(n)
+    for k, (a, b) in enumerate(zip(cuts, cuts[1:] + [n])):
+        hz[a:b] = note * 2 ** (NOTES[k % len(NOTES)] / 12)
+    hz[int(0.8 * n):] *= np.linspace(1.0, 0.9, n - int(0.8 * n))   # it runs down
+    ph = np.cumsum(hz) / SR
+    buzz = (2 * (ph % 1.0) - 1) * 0.7 + (2 * ((ph * 1.006) % 1.0) - 1) * 0.35 + (2 * ((ph * 0.5) % 1.0) - 1) * 0.45
+    buzz = buzz + ea.rng.standard_normal(n) * air
+    size = 1024
+    _, _, V = stft(voice, SR, nperseg=size, noverlap=size * 3 // 4)
+    _, _, B = stft(buzz, SR, nperseg=size, noverlap=size * 3 // 4)
+    even = lambda S: gaussian_filter1d(np.abs(S), 4.0, axis=0) + 1e-4
+    m = min(V.shape[1], B.shape[1])
+    _, y = istft(B[:, :m] / even(B[:, :m]) * even(V[:, :m]), SR, nperseg=size, noverlap=size * 3 // 4)
+    y = norm(np.concatenate([y, np.zeros(n)])[:n])
+    for c in cuts[1:]:   # the splice
+        y[max(0, c - 60):c + 60] *= 1 - 0.8 * np.hanning(len(y[max(0, c - 60):c + 60]))
+    return y
+
+
+def on_air(text: str, body: float, note: float = 138.0, who: int = HOSTESS, drops: int = 1, stop: bool = False, before: float = 0.5, halls=HALLS,
+        tail: float = 0.8):
+    """body: seconds of words. Everything has its own room before and after
+    it: on the loudspeakers one clip follows another, never over it."""
+    voice = say(text, who, body, 0.96)
+    words = len(re.findall(r"\w+", text))
+    x = mouth(voice, note, words) + whispered(voice) * 0.16
+    n = len(x)
+    t = np.arange(n) / SR
+    x = norm(x) * (0.8 + 0.2 * np.sin(2 * np.pi * 37 * t))
+    x = crush(saturate(norm(x), 2.2), 6, 0.4)
+    x = bp(x, 260, 3300, 2)   # a ceiling loudspeaker
+    x = norm(x + bp(x, 1200, 3000, 1) * 0.7)
     x = lost_signal(x, drops)
-    x = tape(x, wow=0.028, flutter=0.005, drags=[(len(x) / SR * ea.rng.uniform(0.45, 0.8), 0.18, 0.22)])
-    t = np.arange(len(x)) / SR
-    x += snow(len(x) + 64)[:len(x)] * 0.03 + fill(rec("bed/Bed/Bed-Room-Tone-Electrical-Buzz", 1.0, 3, 6), len(x) / SR + 0.01)[:len(x)] * 0.05
-    if tone:
-        x += np.sin(2 * np.pi * 1000 * t) * np.clip((t / t[-1] - 0.6) / 0.4, 0, 1) ** 2 * 0.1
+    x = np.concatenate([silence(before), x, silence(0.15)])
+    if before > 0.2:   # breathed in, backwards
+        y = norm(reverb(x[::-1], 1.3, 0.85, 2400)[::-1])
+        x = x + y * 0.4
+    n = len(x)
+    x = tape(x, wow=0.022, flutter=0.005, drags=[(n / SR * 0.7, 0.16, 0.25)])
+    x += snow(n + 64)[:n] * 0.035 + fill(rec("bed/Bed/Bed-Room-Tone-Electrical-Buzz", 1.0, 3, 6), n / SR + 0.01)[:n] * 0.06
     if stop:
-        x = tape_stop(x, 0.6)
-    if rev:
-        y = np.concatenate([silence(0.3), x])
-        x = y + norm(reverb(y[::-1], 1.3, 0.8, 2600)[::-1]) * 0.35
-    x = ending(lp(x, 5200, 3), 0.2)
-    x = echo(np.concatenate([x, silence(0.9)]), HALLS if pa else CLOSE)
-    return x
+        x = tape_stop(x, 0.7)
+    return ending(echo(lp(np.concatenate([x, silence(tail)]), 4200, 3), halls), 0.35)
 
 
-# Her lines (the game shows each as a subtitle; StationNight.text_for):
-# key -> text, extra options for broadcast_voice.
+# What she says (the game shows each as a subtitle; StationNight.text_for):
+# key -> (text, seconds of words, options).
 LINES = {
-    "pr_hello": ("¡Buenas noches, niños! Bienvenidos al concurso de Canal Nueve.", {"stop": True}),
-    "pr_simon": ("Canal Nueve dice:", {"tone": False, "drops": 0, "skips": 0}),
-    "pr_freeze": ("¡Todos quietos!", {"drops": 1}),
-    "pr_crouch": ("¡Agáchate!", {"drops": 1}),
-    "pr_stand": ("¡De pie!", {"drops": 1}),
-    "pr_light_on": ("¡Enciende la linterna!", {}),
-    "pr_light_off": ("¡Apaga la linterna!", {}),
-    "pr_look": ("¡Mírame!", {"slow": 1.25, "drops": 1}),
-    "pr_raise": ("¡Levanta la cámara!", {}),
-    "pr_hide_out": ("¡Sal de tu escondite!", {}),
-    "pr_good": ("¡Muy bien! Diez puntos.", {}),
-    "pr_fail": ("Ha perdido. Vamos a por él.", {"slow": 1.22, "stop": True}),
-    "pr_find": ("¡Escondite! Contad hasta diez, y buscadme.", {}),
-    "pr_giggle": ("Ji, ji, ji, ji.", {"slow": 1.3, "rev": True, "tone": False, "pa": False}),
-    "pr_found": ("Me has encontrado.", {"slow": 1.2, "pa": False}),
-    "pr_quiet": ("Silencio en el plató.", {"slow": 1.2, "whisper": 0.6}),
-    "pr_tag": ("¡Pilla pilla! Corred, niños. Corred.", {"slow": 1.15}),
-    "pr_ready": ("Lista o no. Allá voy.", {"slow": 1.3, "pa": False, "stop": True}),
-    "pr_gotcha": ("Te pillé.", {"slow": 1.35, "pa": False, "rev": True}),
-    "pr_seen": ("Te veo.", {"slow": 1.4, "pa": False, "rev": True, "drops": 1}),
-    "pr_seen2": ("Concursante. No corras.", {"slow": 1.3, "pa": False, "drops": 1}),
-    "pr_hiding": ("No se vale esconderse.", {"slow": 1.3, "pa": False, "whisper": 0.7}),
-    "pr_where": ("¿Dónde te has metido?", {"slow": 1.25, "pa": False, "whisper": 0.6, "stop": True}),
-    "pr_ad": ("Pausa publicitaria. Volvemos enseguida.", {"stop": True}),
-    "pr_dark": ("¡Se ha ido la luz! ¡Qué emoción!", {}),
-    "pr_end": ("Fin del programa. No se vayan.", {"slow": 1.3, "stop": True}),
+    "pr_hello": ("Buenas noches, niños. Obedezcan, solo si Canal Nueve lo dice.", 5.6, {"stop": True, "before": 0.7}),
+    "pr_freeze": ("Todos quietos.", 1.15, {}),
+    "pr_crouch": ("Agáchate.", 0.95, {}),
+    "pr_stand": ("De pie.", 0.8, {}),
+    "pr_light_on": ("Enciende la linterna.", 1.4, {}),
+    "pr_light_off": ("Apaga la linterna.", 1.35, {}),
+    "pr_look": ("Mírame.", 0.9, {}),
+    "pr_raise": ("Levanta la cámara.", 1.35, {}),
+    "pr_hide_out": ("Sal de tu escondite.", 1.4, {}),
+    "pr_find": ("Escondite. Contad hasta diez, y buscadme.", 3.6, {}),
+    "pr_quiet": ("Silencio en el plató.", 1.7, {"before": 0.3, "tail": 0.6}),
+    "pr_tag": ("Pilla pilla. Corred, niños.", 2.7, {}),
+    "pr_end": ("Fin del programa. No se vayan.", 3.6, {"stop": True, "before": 0.7}),
 }
+for _name, (_text, _body, _how) in LINES.items():
+    if _name[3:] in ("freeze", "crouch", "stand", "light_on", "light_off", "look", "raise", "hide_out"):
+        _how = {"before": 0.12, "drops": 0, "tail": 0.6, **_how}   # (to be understood, and quickly)
+    BUILDERS[_name] = ((lambda text=_text, body=_body, how=_how: on_air(text, body, **how)), False)
 
 
-def _register() -> None:
-    for name, (text, how) in LINES.items():
-        if name == "pr_giggle":
-            continue
-        BUILDERS[name] = ((lambda name=name, text=text, how=how: on_air(text, LEVELS[name]["samples"] / SR, **how)), False)
-
-
-_register()
+@sound("pr_simon")
+def pr_simon():
+    """The station itself: a pip, and a man who is only reading."""
+    x = on_air("Canal Nueve dice.", 1.35, 78.0, MAN, 0, before=0.24, tail=0.1)
+    t = np.arange(int(0.13 * SR)) / SR
+    lay(x, np.sin(2 * np.pi * 1000 * t) * np.minimum(1, np.minimum(t, t[-1] - t) / 0.004), 0.02, 0.22)
+    return x
 
 
 @sound("pr_giggle")
 def pr_giggle():
-    """She has hidden, and cannot help it."""
-    x = on_air("Ji, ji, ji, ji. Ji, ji, ji, ji, ji.", 5.6, slow=1.3, tone=False, pa=False, rev=True)
-    girl = bp(rec("oga/laugh-2", 0.86), 300, 3800, 2)
-    lay(x, tape(girl, wow=0.03), 0.45, 0.4)
-    return echo(x, CLOSE)
+    """She has hidden, and cannot help it: no words, no throat either."""
+    girl = cut(rec("oga/laugh-2", 0.7), 2.6, 0.3)
+    x = mouth(girl, 175.0, 5, 0.4) * 0.8 + bp(girl, 300, 3000, 1) * 0.3
+    x = crush(saturate(norm(x), 2.0), 6, 0.4)
+    x = np.concatenate([silence(0.6), x, silence(0.6)])
+    x = x + norm(reverb(x[::-1], 1.5, 0.85, 2400)[::-1]) * 0.5
+    x = tape_stop(tape(bp(x, 260, 3300, 2), wow=0.035, drags=[(2.0, 0.25, 0.3)]), 0.9)
+    return ending(echo(np.concatenate([x, silence(0.7)]), CLOSE), 0.4)
+
+
+@sound("pr_good")
+def pr_good():
+    """Right: the show's bell, once, on a tape that has run down."""
+    x = silence(1.6)
+    lay(x, bar(1318.5 * 0.8, 1.3, 0.5), 0.05, 0.9)
+    lay(x, bar(1046.5 * 0.8, 1.3, 0.5), 0.05, 0.4)
+    return echo(lp(tape(bp(crush(saturate(x, 1.6), 7, 0.3), 300, 4000, 2), wow=0.03, drags=[(0.7, 0.2, 0.3)]), 3800), HALLS)
+
+
+@sound("pr_fail")
+def pr_fail():
+    """Wrong: the buzzer, held too long, and it sinks."""
+    d = 1.5
+    t = np.arange(int(d * SR)) / SR
+    hz = 98 * np.interp(t, [0, 0.8, d], [1, 1, 0.62])
+    ph = np.cumsum(hz) / SR
+    x = np.sign(np.sin(2 * np.pi * ph)) * 0.6 + np.sign(np.sin(2 * np.pi * ph * 1.414)) * 0.4
+    x += fill(rec("kit/digital/digital-interference", 0.8), d)[:len(x)] * 0.4
+    x = bp(crush(saturate(x, 2.5), 5, 0.5), 180, 3000, 2) * np.minimum(1, np.minimum(t / 0.005, (d - t) / 0.12))
+    return ending(echo(np.concatenate([x, silence(0.6)]), HALLS), 0.4)
+
+
+@sound("pr_ready")
+def pr_ready():
+    """She has counted. Her microphone opens: breath, then the howl climbs."""
+    x = silence(2.2)
+    lay(x, rec("kit/mechanical/mechanical-switch-heavy"), 0.0, 0.6)
+    air = bp(rec("oga/horse-1", 0.6), 300, 3000, 1)
+    lay(x, cut(air[::-1], 1.0, 0.05), 0.15, 0.5)
+    src = fill(rec("oga/steam_whistle-2", 1.0, 0.4, 1.7), 6.0, 0.1)
+    m = int(1.25 * SR)
+    u = np.linspace(0, 1, m)
+    lay(x, np.interp(np.cumsum(0.7 + 1.1 * u ** 1.5), np.arange(len(src)), src) * u ** 1.5 * np.clip((1 - u) / 0.04, 0, 1), 0.7, 0.8)
+    x = bp(crush(saturate(norm(x), 2.4), 6, 0.4), 260, 3600, 2)
+    return ending(echo(np.concatenate([x, silence(0.6)]), HALLS), 0.4)
+
+
+@sound("pr_ad")
+def pr_ad():
+    """The break: canned applause cut dead, and the line-up tone over
+    nobody."""
+    x = silence(5.0)
+    lay(x, pr_applause(), 0.0, 1.0)
+    t = np.arange(int(2.4 * SR)) / SR
+    tone = np.sin(2 * np.pi * 1000 * t) * np.minimum(1, np.minimum(t / 0.01, (2.4 - t) / 0.5))
+    lay(x, tape(tone, wow=0.01, drags=[(2.0, 0.2, 0.3)]), 2.35, 0.13)
+    return ending(x, 0.4)
 
 
 @sound("pr_applause")
@@ -179,13 +258,12 @@ def ann_hum():
 
 @sound("ann_screech")
 def ann_screech():
-    """She takes somebody: the loudspeaker howls, and the last word is torn."""
+    """She takes somebody: the loudspeaker howls, and somebody inside it."""
     n = int(1.65 * SR)
     src = fill(rec("oga/steam_whistle-2", 1.0, 0.4, 1.7), 8.0, 0.1)
     u = np.linspace(0, 1, n)
     x = norm(np.interp(np.cumsum(1.7 + 2.0 * u ** 0.6), np.arange(len(src)), src)) * 0.55
     lay(x, cut(rec("oga/scream-1", 0.9), 1.6, 0.1), 0.0, 0.7)
-    lay(x, say("¡En el aire!", HOSTESS, 1.2, 0.85), 0.05, 0.6)
     lay(x, fill(rec("kit/digital/digital-interference"), 1.6), 0.0, 0.3)
     x = bp(crush(saturate(norm(x), 4.0), 6, 0.4), 300, 5000, 1)
     x[:300] *= np.linspace(0, 1, 300)

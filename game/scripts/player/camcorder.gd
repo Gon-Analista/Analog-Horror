@@ -26,6 +26,11 @@ var _cooldown := 0.0
 var _was_held := false
 ## A punch-in of the lens (degrees), easing back (the screamer).
 var fov_kick := 0.0
+## The lens: 0 wide .. 1 all the way in (Tuning.ZOOM_MAX times closer).
+var zoom := 0.0
+## Where the motor is taking it.
+var _zoom_goal := 0.0
+var _wheel_rest := 0.0
 ## Seconds until the flash has recharged.
 var flash_cooldown := 0.0
 
@@ -49,6 +54,10 @@ func _process(delta: float) -> void:
 			held = false  # still lowering: wait for it
 		else:
 			_was_held = held
+		if not held:
+			_zoom_goal = 0.0  # it always comes up wide
+		_wheel_rest = Tuning.ZOOM_WHEEL_REST if Input.is_action_pressed("zoom") else maxf(0.0, _wheel_rest - delta)
+		zoom = move_toward(zoom, _zoom_goal, delta / Tuning.ZOOM_TIME)
 		raise = move_toward(raise, 1.0 if held else 0.0, delta / Tuning.CAMCORDER_RAISE_TIME)
 		if filming and not _player.away:  # (the Cara B asks for it all the time: it is free there)
 			var drain := Tuning.BATTERY_DRAIN * (Tuning.SOLO_BATTERY_MULT if Net.is_solo() else 1.0)
@@ -73,16 +82,42 @@ func _process(delta: float) -> void:
 				Sfx.play(self, "click", -8.0, 0.6)  # not ready
 	else:
 		raise = move_toward(raise, _player.net_raise, delta / Tuning.CAMCORDER_RAISE_TIME)
+		zoom = _player.net_zoom
 	# FOV matters for the remote cameras too: the host checks their frame.
 	var cam := _player.camera
 	fov_kick = move_toward(fov_kick, 0.0, delta * 14.0)
-	cam.fov = lerpf(Settings.fov, Tuning.FILM_FOV, smoothstep(0.0, 1.0, raise)) - fov_kick
+	cam.fov = lens_fov(Settings.fov, raise, zoom) - fov_kick
 	if _player.seated:
 		cam.fov = _player.seat_fov  # sat: eyes on the screen
 	if filming or reveal or peeked:
 		cam.cull_mask |= Entity.LAYER_MASK
 	else:
 		cam.cull_mask &= ~Entity.LAYER_MASK
+
+
+## The angle of view with the camcorder at `raised` and the lens at `zoomed`
+## (from `eye`, the naked eye's). Each step of the zoom brings things
+## closer by the same amount.
+static func lens_fov(eye: float, raised: float, zoomed: float) -> float:
+	var film := rad_to_deg(2.0 * atan(tan(deg_to_rad(Tuning.FILM_FOV * 0.5)) / lerpf(1.0, Tuning.ZOOM_MAX, zoomed)))
+	return lerpf(eye, film, smoothstep(0.0, 1.0, raised))
+
+
+## The wheel and its button, while the camcorder is up.
+func zoom_input(event: InputEvent) -> void:
+	if not _was_held:
+		return
+	if event.is_action_pressed("zoom"):
+		# (By halves: pressing the wheel often turns it a notch too.)
+		_zoom_goal = 0.0 if _zoom_goal > 0.5 else 1.0
+	elif _wheel_rest <= 0.0 and not Input.is_action_pressed("zoom"):
+		var notch := 1.0 if event.is_action_pressed("zoom_in") else (-1.0 if event.is_action_pressed("zoom_out") else 0.0)
+		_zoom_goal = clampf(_zoom_goal + notch * Tuning.ZOOM_STEP, 0.0, 1.0)
+
+
+## How much slower the view turns zoomed in, so aiming feels the same.
+func aim_scale() -> float:
+	return 1.0 / lerpf(1.0, Tuning.ZOOM_MAX, zoom)
 
 
 func add_battery(amount: float) -> void:

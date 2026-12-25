@@ -88,10 +88,12 @@ def block(lo, hi, r=0.004):
 
 
 GRIPS = {
-    # The palm under and to the right of the grip, the torch lying across it
-    # at a slant; the fingers come up on the left, the thumb along the top.
-    "hand_flashlight": Grip((-0.45, -0.60, -0.66), (-0.80, 0.60, 0.0), (0.0133, -0.0100, 0.028), (0.003, 0.082), (0.33, -0.20, 0.92), tube(0.0160),
-                            [(0.020, 0.016, 0.006), (0.006, 0.0250, -0.016), (-0.002, 0.0245, -0.043)]),
+    # A fist closed round the grip, the back of the hand outwards and the
+    # forearm coming up from below: the fingers go over the top, the thumb
+    # shuts the ring behind them. (Held from underneath, with the palm in
+    # sight, it never looked held.)
+    "hand_flashlight": Grip((-0.28, 0.80, -0.52), (-0.95, -0.30, 0.0), (0.0158, 0.0050, 0.010), (0.003, 0.086), (0.36, -0.62, 0.70), tube(0.0160),
+                            [(0.024, 0.004, 0.064), (0.012, 0.024, 0.052), (-0.010, 0.024, 0.034)], spread=0.1),
     # Between the camcorder and its strap: the fingers over the top edge.
     "hand_camcorder": Grip((0.0, 0.80, -0.60), (-1.0, 0.0, 0.0), (0.0505, 0.007, 0.012), (0.000, 0.078), (0.24, -0.72, 0.62),
                            block((-0.043, -0.054, -0.094), (0.0505, 0.046, 0.102)), [(0.064, -0.010, 0.074), (0.062, 0.014, 0.094), (0.054, 0.034, 0.108)], spread=-0.35),

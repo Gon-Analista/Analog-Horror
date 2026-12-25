@@ -1491,6 +1491,16 @@ func _check_neck(run: Run, player: Player, entity: Entity) -> void:
 		entity._start_neck()
 		var end := entity._neck_curve[entity._neck_curve.size() - 1]
 		player.global_position = level.center(level.cell_of(end))
+		# Facing somewhere with room for it (nose to a wall, there is no
+		# "before your eyes": it comes as near as it can).
+		var facing := EntityNeck.head_query()
+		for turn in 4:
+			player.set_view(turn * PI * 0.5)
+			player.force_update_transform()
+			var eye := player.camera.global_position
+			var ahead := eye + entity._flat(-entity._view_of(player).basis.z).normalized() * Tuning.NECK_LUNGE_GAP
+			if EntityNeck.fits(space, facing, ahead) and entity._clear(space, eye, ahead):
+				break
 		player.light_on = true
 		entity.set_physics_process(true)
 		var stared := false

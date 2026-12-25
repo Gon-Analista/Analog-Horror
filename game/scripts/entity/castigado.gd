@@ -8,7 +8,7 @@ extends Entity
 ## «CON LOS OJOS NO. CON LA CÁMARA, SÍ.»
 ##   STALK   He picks one of you and is at your back, where nobody is
 ##           looking; every few seconds nearer (GAPS), each time with a shoe
-##           on the floor, then his breath, then his counting. Ignore him to
+##           on the floor, then his breath, then him, sobbing. Ignore him to
 ##           the end and he has you: you must do something about him.
 ##           Framed with the camcorder for a moment he turns to the wall and
 ##           is gone for a while (TURN, WALL): looked at through a machine he
@@ -693,13 +693,14 @@ func _said(key: String, who: int) -> void:
 	said.emit(key, who)
 
 
-## Nearer: a shoe on the floor behind you; from close, his voice, counting.
+## Nearer: a shoe on the floor behind you; from close, him (he never speaks:
+## a sob held behind the teeth, nails on the wall).
 @rpc("authority", "call_local", "reliable")
 func _step_fx(at: Vector3, n: int) -> void:
 	Sfx.play_3d(level, at + Vector3.UP * 0.1, "cas_shoe", [-6.0, -4.0, -2.0, -1.0, 0.0, 0.0][clampi(n, 0, 5)], MAX_DB)
 	_note(sounds, "zapato")
 	if n in [2, 4]:
-		_utter("cas_count" if n == 2 else "cas_count2", 0.0)
+		_utter("cas_near" if n == 2 else "cas_near2", 0.0)
 
 
 @rpc("authority", "call_local", "reliable")

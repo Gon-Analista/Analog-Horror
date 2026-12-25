@@ -23,9 +23,12 @@ extends Entity
 ##           places: the user wanted less hiding and more running,
 ##           2026-12-02.)
 ## Losers are marked: she knows where they are for a while and goes for
-## them («¡Vamos a por ti!»). A round won by everyone buys a commercial
+## them. A round won by everyone buys a commercial
 ## break (AD): she stands frozen. Her voice is a broadcast dying on
-## the air (tools/rec_presenter.py); her lines come as subtitles.
+## the air (tools/rec_presenter.py); her lines come as subtitles. She says
+## little, once, one thing at a time (StationNight): what opens a round and
+## the orders. Right and wrong are the show's bell and buzzer, and hunting
+## you she does not speak (the user, 2026-12-25: they need not all talk).
 ## The host decides everything; the rest show it (position, pose, the gait
 ## from how fast she moves, the round from `game`, `game_phase`, `game_left`)
 ## and play her lines as the host says them.
@@ -37,7 +40,7 @@ extends Entity
 ##     you she keeps running where you were going, and running she hears
 ##     further. She sees further in the dark and all round up close.
 ##   * Hiding in front of her does not work: hide while she is after you
-##     and she saw it, and she pulls you out («No se vale esconderse»).
+##     and she saw it, and she pulls you out.
 ##   * Your answer is the camcorder's flash: it freezes her like a paused
 ##     tape (FREEZE_TIME), then she shrugs flashes off for a while. Doors
 ##     still hold her a moment; corners and breaking her line of sight
@@ -127,6 +130,9 @@ var glitch := 0.0
 ## Every machine: she said something (key, the name in it, «Canal 9 dice»,
 ## through the building's speakers or not).
 signal spoke(key: String, who: String, says: bool, pa: bool)
+## Something is being said on the speakers here (StationNight): the host
+## starts no round over it.
+var speaking := false
 
 var _rig: PresenterModel
 var _goal := Vector3.ZERO
@@ -154,7 +160,6 @@ var _giggle_in := 0.0
 var _pulling := {}  # Player -> seconds she knows where they hide
 var _freeze := 0.0
 var _freeze_immune := 0.0
-var _lost_said := false
 # Presentation: the picture of her (stop-motion, sticking, jumping)
 var _chase_snd: AudioStreamPlayer3D
 var _shown := Vector3.ZERO
@@ -296,7 +301,6 @@ func lunge_at(p: Player) -> void:
 	if game == Game.TAG:
 		if not _round_losers.has(p):
 			_round_losers.append(p)
-		_line("pr_gotcha", p.display_name, false, true, true)
 
 
 func screamer(seconds: float) -> void:
@@ -372,7 +376,7 @@ func _physics_process(delta: float) -> void:
 		match game:
 			Game.NONE:
 				_round_in -= delta
-				if _round_in <= 0.0 and mode != Mode.CHASE and _marked.is_empty():
+				if _round_in <= 0.0 and not speaking and mode != Mode.CHASE and _marked.is_empty():
 					_start_round(alive)
 				else:
 					_hunt(alive, delta)
@@ -416,7 +420,6 @@ func _sense_pr(alive: Array[Player]) -> void:
 				and _clue_seen and _clue_age < 1.5 and game != Game.AD:
 			_pulling[p] = PULL_TIME
 			_note(events, "ve a %s esconderse" % p.display_name)
-			_line("pr_hiding", p.display_name, false, false)
 		# Marked, or seen hiding: she knows where they are.
 		if _marked.has(p) or _pulling.has(p):
 			_learn(p, true, false)
@@ -464,12 +467,7 @@ func _hunt(alive: Array[Player], delta: float) -> void:
 	if fresh or keep:
 		if mode != Mode.CHASE:
 			target = _clue_player
-			_lost_said = false
 			_go(Mode.CHASE, "va a por %s" % _clue_player.display_name)
-			if _marked.has(_clue_player):
-				_line("pr_fail", _clue_player.display_name)
-			elif _clue_seen:
-				_line("pr_seen" if _rng.randf() < 0.6 else "pr_seen2", "", false, false)
 		var ahead := clampf(_clue_age + 0.5, 0.5, 2.0)  # (where they were going)
 		_goal = _snap(_clue_pos + _flat(_clue_vel) * ahead)
 		_has_goal = true
@@ -478,9 +476,6 @@ func _hunt(alive: Array[Player], delta: float) -> void:
 		_go(Mode.INVESTIGATE, "le pierde")
 		_goal = _snap(_clue_pos + _flat(_clue_vel) * 2.0)
 		_has_goal = true
-		if not _lost_said:
-			_lost_said = true
-			_line("pr_where", "", false, false)
 	elif _clue_age < 12.0 and not _unreachable:
 		if mode != Mode.INVESTIGATE or _heard_new or not _has_goal:
 			_heard_new = false
@@ -565,12 +560,12 @@ func _end_round(why: String) -> void:
 		game = Game.AD
 		game_phase = 0
 		game_left = AD_TIME
-		_applause.rpc()
 		_line("pr_ad", "", false, true, true)
 		return
 	if not _round_losers.is_empty():
 		_applause.rpc()
-		_line("pr_fail", _round_losers[0].display_name, false, true, true)
+		if game != Game.SIMON:  # (there each lost order has had its buzzer)
+			_line("pr_fail", _round_losers[0].display_name, false, true, true)
 	game = Game.NONE
 	game_phase = 0
 	game_left = 0.0
@@ -737,7 +732,6 @@ func _find(alive: Array[Player], delta: float) -> void:
 		var chest := global_position + Vector3.UP * 1.3
 		if view.origin.distance_to(chest) < FIND_REACH and (-view.basis.z).dot((chest - view.origin).normalized()) > 0.6 \
 				and _clear(space, view.origin, chest):
-			_line("pr_found", p.display_name, false, false, true)
 			_end_round("%s la encuentra" % p.display_name)
 			return
 	if game_left <= 0.0:

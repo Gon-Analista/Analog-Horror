@@ -10,8 +10,9 @@ Every source and its licence is in game/assets/audio/SCHOOL_CREDITS.md
     (unpack each .tgz into a folder of its name inside <dir>)
     python tools/gen_school_audio.py <dir>   (needs scipy, ffmpeg, espeak-ng)
 
-His counting is no recording of a person: espeak-ng says the words and only
-the shape of its mouth is kept, laid over a recorded growl and breath.
+El Castigado never speaks (the user, 2026-12-25), he only makes sounds. What
+is whispered in the Cara B is no recording of a person: espeak-ng says the
+words and only the shape of its mouth is kept, laid over a recorded wind.
 """
 import subprocess
 import sys
@@ -166,15 +167,33 @@ def cas_breath():
     return normalize(drive(loop(lp(x, 5200), 6.4), 1.3), 0.55)
 
 
-def counting(text, seed):
-    def build():
-        words = np.concatenate([spoken(text, 92, 12), seconds(0.2)])
-        words = np.interp(np.arange(0, len(words) - 1, 0.86), np.arange(len(words)), words)
-        growl = mouthed(words, lp(rec("oga:roar-%d" % seed, 0.5), 5000))
-        air = mouthed(words, rec("oga:wind-%d" % (1 + seed % 4), 1.4))
-        x = wobble(growl * 0.75 + hp(air, 900) * 0.55, 0.0011, 3.0)
-        return done(hall(bp(x, 110, 5200), 1.2, 0.26), 0.66, 0.6, 1.5)
-    return build
+def cas_near():
+    """Behind you: a sob held in behind the teeth, and nails starting on the
+    wall. (He never speaks: only sounds.)"""
+    x = seconds(2.9)
+    for at, name, k, long, g in ((0.0, "oga:zombie-4", 0.85, 0.3, 0.5), (0.42, "oga:zombie-4", 0.95, 0.22, 0.6), (0.78, "oga:zombie-2", 0.8, 0.9, 0.8)):
+        a = bp(rec(name, k), 220, 3800)[:int(long * SR)]
+        lay(x, a * np.hanning(len(a)) ** 0.6, at, g)
+    air = hp(rec("oga:wind-2", 1.7), 900)[:int(0.8 * SR)]
+    lay(x, air * np.hanning(len(air)), 1.6, 0.35)
+    nails = bp(rec("rpg:drawKnife2", 0.45), 900, 6000)[:int(1.1 * SR)]
+    lay(x, nails * np.hanning(len(nails)), 1.5, 0.3)
+    return done(hall(wobble(x, 0.0011, 3.0), 1.2, 0.26), 0.66, 0.6, 1.5)
+
+
+def cas_near2():
+    """At your ear: the breath going in, and in, the teeth, and it stops."""
+    x = seconds(2.2)
+    a = bp(rec("oga:zombie-1", 0.55), 250, 4500)
+    a = fit(a, 1.7)[::-1]
+    lay(x, a * np.linspace(0.05, 1.0, len(a)) ** 1.6, 0.0, 0.9)
+    air = hp(fit(rec("oga:wind-2", 1.9), 1.7), 800)
+    lay(x, air * np.linspace(0.0, 1.0, len(air)) ** 2, 0.0, 0.5)
+    for k in range(9):
+        lay(x, bp(rec("hit:impactWood_light_001", 1.7), 900, 6000)[:int(0.05 * SR)], 0.75 + k * (0.115 - 0.003 * k), 0.25 + 0.04 * k)
+    x[int(1.7 * SR):] = 0.0
+    lay(x, rec("oga:squish-2", 0.8)[:int(0.15 * SR)], 1.72, 0.25)
+    return done(hall(wobble(x, 0.0009, 3.0), 0.7, 0.16), 0.7, 0.5, 1.7)
 
 
 def cas_scream():
@@ -354,8 +373,8 @@ def b_back():
 
 
 SOUNDS = {
-    "cas_shoe": cas_shoe, "cas_breath": cas_breath, "cas_count": counting("treinta y uno. treinta y dos. treinta y tres.", 2),
-    "cas_count2": counting("no te des la vuelta.", 4), "cas_scream": cas_scream, "cas_relay": cas_relay, "cas_grab": cas_grab,
+    "cas_shoe": cas_shoe, "cas_breath": cas_breath, "cas_near": cas_near,
+    "cas_near2": cas_near2, "cas_scream": cas_scream, "cas_relay": cas_relay, "cas_grab": cas_grab,
     "cas_step": cas_step, "cas_chase": cas_chase, "cas_pound": cas_pound, "cas_burst": cas_burst, "cas_turn": cas_turn,
     "school_ambience": school_ambience, "b_ambience": b_ambience, "b_whispers": b_whispers, "b_swell": b_swell, "b_crack": b_crack,
     "b_seen": b_seen, "b_bubbles": b_bubbles, "b_gasp": b_gasp, "b_drown": b_drown, "b_back": b_back,
@@ -369,7 +388,7 @@ Los sonidos de esta tabla se montan con `tools/gen_school_audio.py` a partir de 
 | [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) | 0.2.2 | `oga` (opengameart), `rpg` (rpg-audio), `hit` (impact-sounds) | Kenney (kenney.nl) y autores de OpenGameArt | CC0 1.0 para los sonidos (README y LICENSE del paquete) |
 | [sfx-brain-kit](https://www.npmjs.com/package/sfx-brain-kit) | 1.0.1 | `kit` | SFX Kit, de Wyzowl | CC0-1.0 (package.json) |
 
-Las palabras (`cas_count`, `cas_count2`, `b_whispers`, y los sollozos de `cas_turn` y `b_gasp`) no son de nadie: espeak-ng las dice y solo se conserva la forma de la boca, puesta sobre un rugido o un viento grabados.
+Los susurros (`b_whispers`, y los sollozos de `cas_turn` y `b_gasp`) no son de nadie: espeak-ng las dice y solo se conserva la forma de la boca, puesta sobre un rugido o un viento grabados.
 
 | Sonido | Grabaciones |
 |---|---|

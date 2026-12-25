@@ -2,15 +2,14 @@ class_name StationNight
 extends Control
 ## The second night's own pieces: the building's public address, the
 ## Presentadora's show on it, as subtitles, and the round on screen.
-##   * Megafonía: the three-note chime, a voice from the ceiling speakers
-##     you cannot quite make out, and what it says as a subtitle. The
-##     building's own announcer gives the rules at first (the same lines on
-##     every machine at the same shared events: nothing of its own on the
-##     network). Once she is awake the speakers are hers: a broken chime and
-##     her voice, her orders by name (those come from the host, through
-##     Presenter.spoke).
-##   * Her own microphone: what she says where she stands, read if you are
-##     close enough to hear it.
+##   * Megafonía: one loudspeaker, one voice at a time. What is said is said
+##     once and to its end; what comes meanwhile waits its turn (_queue).
+##     Silent until the first master is taken: that puts the show on the air
+##     (pr_hello). Then the speakers are the Presentadora's: what opens a round and her orders by name (from the
+##     host, through Presenter.spoke). «Canal 9 dice» is another voice, the
+##     station's, and is missing from a trap.
+##   * Right and wrong are the show's bell and buzzer, not words.
+##   * Her giggle, hiding: from where she is, read if you are close enough.
 ##   * The round: under the subtitle, its name and the seconds left (from
 ##     what the host replicates), and «VA A POR TI» if you are marked.
 
@@ -19,7 +18,6 @@ const LINE_TIME := 5.5
 ## You make out what she says into her own microphone this close.
 const NEAR := 16.0
 const HERS := Color(1.0, 0.62, 0.72)
-const BUILDING := Color(0.86, 0.9, 0.78)
 const AMBER := Color(1.0, 0.82, 0.3)
 const RED := Color(1.0, 0.3, 0.25)
 
@@ -30,8 +28,8 @@ var _banner: Label
 var _sub_left := 0.0
 var _said := {}
 var _queue: Array[Array] = []  # [key, who, says]
-var _busy := 0.0
-var _woke := false
+var _clips: Array[String] = []  # what is left of the line being said
+var _clip_left := 0.0
 var _speaker: AudioStreamPlayer
 
 
@@ -40,7 +38,7 @@ func setup(p_run: Run, p_presenter: Presenter) -> void:
 	presenter = p_presenter
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sub = _label(26, 48, 11, BUILDING)
+	_sub = _label(26, 48, 11, HERS)
 	_sub.modulate.a = 0.0
 	_banner = _label(50, 66, 12, AMBER)
 	_speaker = AudioStreamPlayer.new()
@@ -71,22 +69,12 @@ func _label(top: float, bottom: float, size_px: int, color: Color) -> Label:
 func _process(delta: float) -> void:
 	if run == null:
 		return
-	_busy -= delta
-	if _busy <= 0.0 and not _queue.is_empty():
-		var next: Array = _queue.pop_front()
-		_announce(next[0], next[1], next[2])
+	_speak(delta)
 	_sub_left -= delta
 	_sub.modulate.a = move_toward(_sub.modulate.a, 1.0 if _sub_left > 0.0 else 0.0, delta * 3.0)
 	_banner.text = banner_text()
 	var me := run.local_player
 	_banner.add_theme_color_override("font_color", RED if me and presenter.marked_ids.has(me.peer_id) else AMBER)
-	if run.phase != Run.Phase.PLAYING:
-		return
-	if run.time > 3.0:
-		_say("start")
-	if not _woke and presenter.state != Entity.State.DORMANT:
-		_woke = true
-		_say("wake")
 
 
 ## The round on screen: its name and the seconds left; marked, the warning.
@@ -115,11 +103,9 @@ func _on_tapes(got: int, needed: int) -> void:
 		return
 	if got >= needed:
 		_say("pr_end")
-	elif got == run.blackout_at():
-		_say("pr_dark")
 
 
-## Each of the building's lines once a night.
+## A line said once a night.
 func _say(key: String) -> void:
 	if _said.has(key):
 		return
@@ -138,30 +124,37 @@ func _on_spoke(key: String, who: String, says: bool, pa: bool) -> void:
 		_show(key, who, says)
 
 
-func _announce(key: String, who: String, says: bool) -> void:
-	var hers := key.begins_with("pr_")
-	var order := key.trim_prefix("pr_") in Presenter.ORDERS
-	_speaker.stream = Sfx.get_stream("ann_chime" if hers else "pa_chime")
-	_speaker.play()
-	_busy = 1.2 if order else LINE_TIME
-	await get_tree().create_timer(1.4 if not order else 0.9).timeout
-	if not is_inside_tree():
+## The loudspeaker: the next clip when the last one has ended, never before.
+func _speak(delta: float) -> void:
+	_clip_left -= delta
+	if _clip_left > 0.0 or _speaker.playing:
 		return
-	_show(key, who, says)
-	var clips: Array[String] = [key if hers else "pa_voice"]  # (the count of an order is on screen)
-	if order and says:
-		clips.push_front("pr_simon")
-	for clip in clips:
-		_speaker.stream = Sfx.get_stream(clip)
+	if _clips.is_empty():
+		var k := 0
+		while k < _queue.size() and _queue[k][0] == "pr_end" and presenter.game != Presenter.Game.NONE:
+			k += 1  # (the goodbye waits for the round to end)
+		if k < _queue.size():
+			var next: Array = _queue.pop_at(k)
+			_clips = clips_for(next[0], next[2])
+			_show(next[0], next[1], next[2])
+	if not _clips.is_empty():
+		_speaker.stream = Sfx.get_stream(_clips.pop_front())
 		_speaker.play()
-		await _speaker.finished
-		if not is_inside_tree():
-			return
+		_clip_left = _speaker.stream.get_length()
+		_sub_left = maxf(_sub_left, _clip_left)
+	presenter.speaking = _speaker.playing or not _clips.is_empty()
+
+
+func clips_for(key: String, says: bool) -> Array[String]:
+	if key in ["pr_hello", "pr_end"]:
+		return ["ann_chime", key]
+	if says and key.trim_prefix("pr_") in Presenter.ORDERS:
+		return ["pr_simon", key]
+	return [key]
 
 
 func _show(key: String, who: String, says := false) -> void:
 	_sub.text = text_for(key, who, says)
-	_sub.add_theme_color_override("font_color", HERS if key.begins_with("pr_") else BUILDING)
 	_sub_left = LINE_TIME
 
 
@@ -170,42 +163,24 @@ func text_for(key: String, who := "", says := false) -> String:
 	if order in Presenter.ORDERS:
 		return tr("PRESENTADORA: «%s»") % order_text(order, who, says)
 	match key:
-		"start":
-			return tr("MEGAFONÍA: «Personal de Canal 9: recojan los másteres del programa y salgan por el muelle de carga.»")
-		"wake":
-			return tr("MEGAFONÍA: «Atención: el concurso ha empezado. Obedezcan a la presentadora... solo si dice «Canal 9 dice».»")
 		"pr_hello":
-			return tr("PRESENTADORA: «¡Buenas noches, niños! Bienvenidos al concurso de Canal 9.»")
+			return tr("PRESENTADORA: «Buenas noches, niños. Obedezcan solo si Canal 9 lo dice.»")
 		"pr_good":
 			return tr("PRESENTADORA: «¡Muy bien, %s! Diez puntos.»") % who
 		"pr_fail":
 			return tr("PRESENTADORA: «%s ha perdido. Vamos a por ti.»") % who
 		"pr_find":
-			return tr("PRESENTADORA: «¡Escondite! Contad hasta diez... y buscadme.»")
+			return tr("PRESENTADORA: «Escondite. Contad hasta diez... y buscadme.»")
 		"pr_giggle":
 			return tr("PRESENTADORA: «Ji, ji, ji, ji...»")
-		"pr_found":
-			return tr("PRESENTADORA: «Me has encontrado, %s.»") % who
 		"pr_quiet":
 			return tr("PRESENTADORA: «Silencio en el plató.»")
 		"pr_tag":
-			return tr("PRESENTADORA: «¡Pilla-pilla! Corred, niños. Corred.»")
+			return tr("PRESENTADORA: «Pilla-pilla. Corred, niños.»")
 		"pr_ready":
 			return tr("PRESENTADORA: «Lista o no... allá voy.»")
-		"pr_gotcha":
-			return tr("PRESENTADORA: «Te pillé, %s.»") % who
-		"pr_seen":
-			return tr("PRESENTADORA: «Te veo.»")
-		"pr_seen2":
-			return tr("PRESENTADORA: «Concursante. No corras.»")
-		"pr_hiding":
-			return tr("PRESENTADORA: «No se vale esconderse, %s.»") % who
-		"pr_where":
-			return tr("PRESENTADORA: «¿Dónde te has metido?»")
 		"pr_ad":
 			return tr("PRESENTADORA: «Pausa publicitaria. Volvemos enseguida.»")
-		"pr_dark":
-			return tr("PRESENTADORA: «¡Se ha ido la luz! ¡Qué emoción!»")
 		"pr_end":
 			return tr("PRESENTADORA: «Fin del programa. No se vayan.»")
 	return ""

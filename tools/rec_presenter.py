@@ -21,6 +21,7 @@ from scipy.signal import istft, stft
 import gen_entity_audio as ea
 from rec_audio import (BUILDERS, SR, bar, bp, crush, cut, echo, ending, fill, lay, loop, looped, lp, norm, rec, reverb, room,
     saturate, say, shape, silence, snow, sound, tape, tape_stop, whispered)
+from rec_house import chime
 
 HOSTESS, MAN = 1, 9
 HALLS = ((0.09, 0.36), (0.19, 0.24), (0.31, 0.14), (0.47, 0.08))   # down the corridors
@@ -67,10 +68,10 @@ def mouth(voice, note: float, words: int, air: float = 0.3):
 
 
 def on_air(text: str, body: float, note: float = 138.0, who: int = HOSTESS, drops: int = 1, stop: bool = False, before: float = 0.5, halls=HALLS,
-        tail: float = 0.8):
+        tail: float = 0.8, lang: str = "es"):
     """body: seconds of words. Everything has its own room before and after
     it: on the loudspeakers one clip follows another, never over it."""
-    voice = say(text, who, body, 0.96)
+    voice = say(text, who, body, 0.96, lang)
     words = len(re.findall(r"\w+", text))
     x = mouth(voice, note, words) + whispered(voice) * 0.16
     n = len(x)
@@ -93,35 +94,54 @@ def on_air(text: str, body: float, note: float = 138.0, who: int = HOSTESS, drop
 
 
 # What she says (the game shows each as a subtitle; StationNight.text_for):
-# key -> (text, seconds of words, options).
+# key -> (text, in English, seconds of words, options). The game plays
+# <key>_en to whoever plays in English (Sfx.spoken). «Kill», not «turn off»:
+# through this voice "on" and "off" sound the same.
 LINES = {
-    "pr_hello": ("Buenas noches, niños. Obedezcan, solo si Canal Nueve lo dice.", 5.6, {"stop": True, "before": 0.7}),
-    "pr_freeze": ("Todos quietos.", 1.15, {}),
-    "pr_crouch": ("Agáchate.", 0.95, {}),
-    "pr_stand": ("De pie.", 0.8, {}),
-    "pr_light_on": ("Enciende la linterna.", 1.4, {}),
-    "pr_light_off": ("Apaga la linterna.", 1.35, {}),
-    "pr_look": ("Mírame.", 0.9, {}),
-    "pr_raise": ("Levanta la cámara.", 1.35, {}),
-    "pr_hide_out": ("Sal de tu escondite.", 1.4, {}),
-    "pr_find": ("Escondite. Contad hasta diez, y buscadme.", 3.6, {}),
-    "pr_quiet": ("Silencio en el plató.", 1.7, {"before": 0.3, "tail": 0.6}),
-    "pr_tag": ("Pilla pilla. Corred, niños.", 2.7, {}),
-    "pr_end": ("Fin del programa. No se vayan.", 3.6, {"stop": True, "before": 0.7}),
+    "pr_hello": ("Buenas noches, niños. Obedezcan, solo si Canal Nueve lo dice.", "Good evening, children. Obey, only if Channel Nine says so.",
+        5.6, {"stop": True, "before": 0.7}),
+    "pr_freeze": ("Todos quietos.", "Everybody freeze.", 1.15, {}),
+    "pr_crouch": ("Agáchate.", "Crouch down.", 0.95, {}),
+    "pr_stand": ("De pie.", "Stand up.", 0.8, {}),
+    "pr_light_on": ("Enciende la linterna.", "Turn on your flashlight.", 1.4, {}),
+    "pr_light_off": ("Apaga la linterna.", "Kill your flashlight.", 1.35, {}),
+    "pr_look": ("Mírame.", "Look at me.", 0.9, {}),
+    "pr_raise": ("Levanta la cámara.", "Raise your camera.", 1.35, {}),
+    "pr_hide_out": ("Sal de tu escondite.", "Come out of hiding.", 1.4, {}),
+    "pr_find": ("Escondite. Contad hasta diez, y buscadme.", "Hide and seek. Count to ten, and come find me.", 3.6, {}),
+    "pr_quiet": ("Silencio en el plató.", "Quiet on the set.", 1.7, {"before": 0.3, "tail": 0.6}),
+    "pr_tag": ("Pilla pilla. Corred, niños.", "Tag. Run, children.", 2.7, {}),
+    "pr_end": ("Fin del programa. No se vayan.", "End of the show. Do not leave.", 3.6, {"stop": True, "before": 0.7}),
 }
-for _name, (_text, _body, _how) in LINES.items():
+for _name, (_es, _en, _body, _how) in LINES.items():
     if _name[3:] in ("freeze", "crouch", "stand", "light_on", "light_off", "look", "raise", "hide_out"):
         _how = {"before": 0.12, "drops": 0, "tail": 0.6, **_how}   # (to be understood, and quickly)
-    BUILDERS[_name] = ((lambda text=_text, body=_body, how=_how: on_air(text, body, **how)), False)
+    BUILDERS[_name] = ((lambda text=_es, body=_body, how=_how: on_air(text, body, **how)), False)
+    BUILDERS[_name + "_en"] = ((lambda text=_en, body=_body, how=_how: on_air(text, body, lang="en", **how)), False)
 
 
-@sound("pr_simon")
-def pr_simon():
+def station_says(text: str, lang: str):
     """The station itself: a pip, and a man who is only reading."""
-    x = on_air("Canal Nueve dice.", 1.35, 78.0, MAN, 0, before=0.24, tail=0.1)
+    x = on_air(text, 1.35, 78.0, MAN, 0, before=0.24, tail=0.1, lang=lang)
     t = np.arange(int(0.13 * SR)) / SR
     lay(x, np.sin(2 * np.pi * 1000 * t) * np.minimum(1, np.minimum(t, t[-1] - t) / 0.004), 0.02, 0.22)
     return x
+
+
+def closing(text: str, lang: str):
+    """The same man, as the night begins: the building's own chime, still in
+    tune, and the notice of every night. Nobody has touched a tape yet."""
+    x = silence(8.6)
+    lay(x, echo(bp(saturate(norm(chime(0.0)), 1.6), 300, 3800, 2), HALLS), 0.0, 0.45)
+    lay(x, on_air(text, 5.0, 78.0, MAN, 0, before=0.24, lang=lang), 2.0, 1.0)
+    return ending(x, 0.4)
+
+
+for _tail, _lang, _simon, _close in (
+        ("", "es", "Canal Nueve dice.", "Atención. Canal Nueve va a cerrar. Deben retirarse."),
+        ("_en", "en", "Channel Nine says.", "Attention. Channel Nine is closing. You must leave.")):
+    BUILDERS["pr_simon" + _tail] = ((lambda text=_simon, lang=_lang: station_says(text, lang)), False)
+    BUILDERS["pr_close" + _tail] = ((lambda text=_close, lang=_lang: closing(text, lang)), False)
 
 
 @sound("pr_giggle")

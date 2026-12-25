@@ -21,7 +21,7 @@ const SKINS := [Color8(222, 168, 138), Color8(178, 124, 92), Color8(236, 184, 15
 ## out to the sides: they frame the view instead of covering it.
 const POSES := {
 	"camcorder": [Vector3(0.27, -0.235, -0.31), Vector3(0.18, 0.6, -0.15), Vector3(0.0713, -0.0804, 0.0803), Vector3(0.245, -0.735, 0.633)],
-	"flashlight": [Vector3(0.215, -0.192, -0.385), Vector3(0.24, 0.04, 0.2), Vector3(0.0703, 0.0233, 0.1158), Vector3(0.331, -0.2, 0.922)],
+	"flashlight": [Vector3(0.2, -0.152, -0.375), Vector3(0.14, 0.06, 0.1), Vector3(0.0625, -0.0837, 0.0762), Vector3(0.359, -0.619, 0.699)],
 	"": [Vector3(0.24, -0.23, -0.3), Vector3(0.1, 0.3, 0.0), Vector3(0.0041, 0.0036, 0.125), Vector3(0.121, -0.202, 0.972)],
 }
 ## What the hand brings up from the floor, in an empty hand and in a full one.

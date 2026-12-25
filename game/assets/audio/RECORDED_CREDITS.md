@@ -80,26 +80,42 @@ Los sonidos se montan con `tools/gen_recorded.py` a partir de estas grabaciones 
 | `pr_ad` | kit/mechanical/mechanical-switch-heavy, oga/applause-1 |
 | `pr_applause` | kit/mechanical/mechanical-switch-heavy, oga/applause-1 |
 | `pr_chase` | kit/digital/digital-interference, kit/digital/digital-static, oga/heartbeat-1, oga/rain-1 |
+| `pr_close` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/doorbell-1, oga/rain-1, voz |
+| `pr_close_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/doorbell-1, oga/rain-1, voz |
 | `pr_crouch` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_crouch_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_end` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_end_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_fail` | kit/digital/digital-interference |
 | `pr_find` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_find_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_freeze` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_freeze_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_giggle` | oga/laugh-2 |
 | `pr_good` | oga/doorbell-1 |
 | `pr_hello` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_hello_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_hide_out` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_hide_out_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_light_off` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_light_off_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_light_on` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_light_on_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_look` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_look_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_pause` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, kit/mechanical/mechanical-latch-heavy, oga/rain-1, oga/reload-4, sp/ambi_glass_rub |
 | `pr_quiet` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_quiet_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_raise` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_raise_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_ready` | kit/mechanical/mechanical-switch-heavy, oga/horse-1, oga/steam_whistle-2 |
 | `pr_simon` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_simon_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_skip` | kit/digital/digital-static, kit/impacts/impact-deep-hard, kit/mechanical/mechanical-switch-heavy, oga/rain-1, sp/vinyl_scratch |
 | `pr_stand` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_stand_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `pr_tag` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
+| `pr_tag_en` | bed/Bed/Bed-Room-Tone-Electrical-Buzz, kit/digital/digital-static, oga/rain-1, voz |
 | `prop_ball` | hit/impactSoft_medium_000, hit/impactSoft_medium_001, hit/impactSoft_medium_002, hit/impactSoft_medium_003, hit/impactSoft_medium_004, oga/pop-5 |
 | `prop_can` | hit/impactTin_medium_000, hit/impactTin_medium_001, hit/impactTin_medium_002, hit/impactTin_medium_003, hit/impactTin_medium_004, oga/clang-4, rpg/metalPot2 |
 | `prop_glass` | hit/impactGlass_light_003, hit/impactGlass_medium_003, oga/dishes-2 |

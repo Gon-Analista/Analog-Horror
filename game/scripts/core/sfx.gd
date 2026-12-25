@@ -27,6 +27,15 @@ static func get_stream(id: String, loop := false) -> AudioStreamWAV:
 	return s
 
 
+## The recording of a line in the language of the game: `id` is the one it is
+## written in, `id`_en the English one. (Each machine hears its own.)
+static func spoken(id: String) -> String:
+	var english := id + "_en"
+	if TranslationServer.get_locale().begins_with(Settings.SOURCE_LANGUAGE) or not ResourceLoader.exists("res://assets/audio/%s.wav" % english):
+		return id
+	return english
+
+
 ## Positional one-shot at a point in the world (parented to `parent`, so
 ## it outlives whatever made the sound).
 static func play_3d(parent: Node, at: Vector3, id: String, volume_db := 0.0, max_db := 3.0) -> void:

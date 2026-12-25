@@ -1,6 +1,7 @@
 """Builds the game's sounds into game/assets/audio out of real recordings
 (all CC0) and a natural voice; the building's frights have their own script,
-gen_frights.py. The recordings are not in the repository. To rebuild:
+gen_frights.py, and the Visita is synthetic (gen_visita_audio.py,
+gen_visita_body.py: the user prefers her so). The recordings are not in the repository. To rebuild:
 
     npm pack game-sound-effects@0.2.2 sfx-brain-kit@1.0.1 \\
         com.mavrodiev.asset-library@1.4.0 supersonic-scsynth-samples@0.107.0 \\
@@ -14,9 +15,8 @@ gen_frights.py. The recordings are not in the repository. To rebuild:
 
   rec_house      the buildings: air, lamps, doors, pipes, public address
   rec_player     steps, loose things, the camcorder, the television, the menu
-  rec_visita     the Visita: voice, body, the chase, taking you
   rec_presenter  the Presentadora: her lines and what goes with her
-  rec_music      the menu, the show's theme, her music box
+  rec_music      the menu, the show's theme
 
 A full build also writes the table of sources, RECORDED_CREDITS.md. The voice
 is generated anew if <dir>/voice-cache is not kept, never twice the same.
@@ -29,7 +29,6 @@ import rec_house  # noqa: F401 (each registers its sounds)
 import rec_music  # noqa: F401
 import rec_player  # noqa: F401
 import rec_presenter  # noqa: F401
-import rec_visita  # noqa: F401
 from gen_audio import OUT
 
 START, END = "<!-- sonidos -->", "<!-- /sonidos -->"

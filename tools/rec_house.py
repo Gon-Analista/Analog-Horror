@@ -37,16 +37,6 @@ def station_ambience():
     return looped(lambda y: lp(y, 3800), x)
 
 
-@sound("drone", loop=True)
-def drone():
-    """Near her: the air goes thick. A deep hum and something in it."""
-    d = 10.0
-    x = loop(rec("bed/Bed/Bed-Drone-Deep-Loop", 0.62), d, 1.5) * 0.9
-    x = x + loop(rec("sp/ambi_haunted_hum", 0.6, 1.5, 7.0), d, 1.5) * 0.35
-    x = x + loop(rec("oga/zombie-2", 0.25), d, 1.0) * 0.12
-    return tape(looped(lambda y: lp(y, 1100, 3), x), wow=0.01, loop=True)
-
-
 @sound("hum", loop=True)
 def hum():
     return loop(rec(BUZZ, 1.0, 6, 5), 4.0, 0.5)

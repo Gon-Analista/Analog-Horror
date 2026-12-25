@@ -215,11 +215,6 @@ def steady(x: np.ndarray, how: float = 0.6) -> np.ndarray:
     return norm(x * np.maximum(env / env.max(), 0.06) ** -how)
 
 
-def shadow(voice: np.ndarray, other: np.ndarray) -> np.ndarray:
-    """Another throat saying it too: `other` opens and shuts with the voice."""
-    return norm(fill(other, len(voice) / SR + 0.01)[:len(voice)] * envelope(voice, 40))
-
-
 def together(*layers) -> np.ndarray:
     """[(sound, gain)] from the same start, as long as the longest."""
     x = np.zeros(max(len(y) for y, _ in layers))
@@ -273,54 +268,6 @@ def vcr(x, wow: float = 0.02, dull: float = 4200, drops: int = 1, drags=(), nois
     under = snow(len(x) + SR // 2)
     under = loop(under, len(x) / SR, 0.3)[:len(x)] if is_loop else under[:len(x)]
     return x + lp(under, 6500) * noise
-
-
-def worn(x, wow: float = 0.03, dull: float = 2600, drops: int = 2, drags=(), metal: float = 0.32, metal_hz: float = 41, bits: int = 6,
-        grit: float = 0.5, hiss: float = 0.03, copies: int = 2, is_loop: bool = False) -> np.ndarray:
-    """The Visita's tape: a copy of a copy of something nobody should have
-    recorded. A metallic ring under the voice, crushed, then recorded over
-    again: each copy wanders in pitch, shudders, drags, chokes and loses its
-    top; the sound drops out for an instant and the tape hisses and hums
-    from beginning to end. Without this she is only a good recording."""
-    n = len(x)
-    t = np.arange(n) / SR
-    r = ea.rng = rng_of(_now + " tape")   # (the same tape each time, whatever was built before)
-    x = norm(x)
-    if metal:
-        hz = round(metal_hz * n / SR) * SR / n if is_loop else metal_hz
-        x = x * (1 - metal) + x * np.sin(2 * np.pi * hz * t) * metal * 1.4
-    x = crush(saturate(norm(x), 2.4), bits, grit)
-    for copy in range(copies):
-        rate = np.ones(n)   # (whole turns in the length: a loop closes)
-        for hz, depth in ((0.45, wow), (1.1, wow * 0.6), (2.7, wow * 0.25), (7.3, 0.0045), (11.0, 0.003)):
-            rate += depth * np.sin(2 * np.pi * max(1, round(hz * r.uniform(0.8, 1.25) * n / SR)) * t * SR / n + r.uniform(0, 6.28))
-        for at, depth, width in drags if copy == 0 else ():
-            rate -= depth * np.exp(-((t - at) / width) ** 2)
-        pos = np.cumsum(np.maximum(rate, 0.1))
-        pos *= (n - 1) / pos[-1]
-        x = np.interp(pos, np.arange(n), x, **({"period": n} if is_loop else {}))
-        chain = lambda y: lp(hp(saturate(y + bp(y, 700, 1900, 1) * 0.5, 1.7), 150), dull * (1.3 if copy < copies - 1 else 1.0), 3)
-        x = norm(looped(chain, x) if is_loop else chain(x))
-    x = ea.dropouts(x, drops, is_loop)
-    gate = np.ones(n)
-    for _ in range(drops * 2):   # the oxide gone from a stretch of tape: a hole, not a fade
-        at, long = int(r.uniform(0.08, 0.9) * n), int(r.uniform(0.012, 0.045) * SR)
-        gate[at:at + long] = r.uniform(0.05, 0.3)
-    x *= uniform_filter1d(gate, int(0.003 * SR), mode="wrap" if is_loop else "nearest")
-    under = snow(n + SR // 2)
-    under = loop(under, n / SR, 0.3)[:n] if is_loop else under[:n]
-    under = looped(lambda y: hp(lp(y, 6000), 1200), under) if is_loop else hp(lp(under, 6000), 1200)
-    turns = round(50 * n / SR) * SR / n if is_loop else 50.0
-    hum = sum(g * np.sin(2 * np.pi * turns * k * t) for k, g in ((1, 0.3), (2, 1.0), (3, 0.6), (6, 0.25)))
-    floor = norm(under) * hiss * 2.2 * (1 + 0.35 * gate) + hum * hiss * 0.22
-    if not is_loop:
-        floor *= np.minimum(1, np.minimum(t / 0.06, (t[-1] - t) / 0.15))
-    return x + floor
-
-
-def target() -> int:
-    """How long the sound being built has to be, in samples."""
-    return LEVELS[_now]["samples"]
 
 
 def ending(x, seconds: float = 0.4) -> np.ndarray:

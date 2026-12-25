@@ -51,7 +51,7 @@ enum State { DORMANT, STALKING, FROZEN, FEEDING }
 enum Pose { STAND, REACH, TILT, PEEK, CROUCH, LUNGE, CRAWL, WALK, GALLOP, STRETCH, RUN }
 enum Mode { CHASE, FOLLOW, LURK, CORPSE, WANDER, INVESTIGATE, SEARCH, AMBUSH, FLEE, STALK, PEEK, CORNER, NECK, RETREAT, FLANK }
 ## Mode.FLANK, step by step: out of their sight, quite still there, the long
-## way round; or, with no other way, waiting for them to lower the camcorder.
+## way round; or, with no other way, still, then a trap (_flank_trap).
 enum Flank { COVER, HOLD, ROUND, WAIT }
 ## Mode.NECK, step by step: the neck going out, the head looking about at
 ## the end, coming back; found someone: the stare, the neck whipping back,
@@ -303,6 +303,8 @@ var _flank_t := 0.0
 var _flank_cell := NO_CELL
 var _feints := 0
 var _feint_cool := 0.0
+var _flank_for := 0.0  # since it slipped away
+var _flank_slips := 0  # seen again meanwhile, and out of sight again
 ## Coming out at someone from an unexpected side: it screams and stands there
 ## this long before it moves (time to turn round).
 var _tell := 0.0
@@ -1470,10 +1472,11 @@ func _decide(alive: Array[Player], delta: float) -> void:
 				if mode == Mode.CHASE:
 					target = p
 			Mode.LURK, Mode.AMBUSH:
-				# Close enough to jump out.
-				if global_position.distance_to(p.global_position) < 3.2:
+				# Close enough to jump out: with them looking elsewhere, or right
+				# on top of it (it does not come out to be seen coming).
+				if _may_pounce(p):
 					target = p
-					_start_chase("sale de la esquina")
+					_pounce("sale de la esquina")
 			Mode.CORPSE:
 				if _taking_away:
 					pass  # carrying off its kill: not now
@@ -1550,7 +1553,12 @@ func _react(p: Player, alive: Array[Player]) -> void:
 		_behind_t = -1.0
 		_set_mode(Mode.STALK, 20.0, "te ve de espaldas: sigilo")
 		return
-	if is_alone(p, alive) and d > 3.0 and r < (0.4 - bold * 0.2) * wits.trust(Mode.FOLLOW):
+	# Looking its way: not at them, but out of their sight and round.
+	var facing := wits.faces(p, global_position)
+	if facing and d > Tuning.FLANK_FACED_NEAR and wits.cunning and _feint_cool <= 0.0 and _feints < Tuning.FLANK_MAX \
+			and _rng.randf() < Tuning.FLANK_FACED and _slip_away("la miras: se esconde y te rodea"):
+		return
+	if not facing and is_alone(p, alive) and d > 3.0 and r < (0.4 - bold * 0.2) * wits.trust(Mode.FOLLOW):
 		_set_mode(Mode.FOLLOW, _rng.randf_range(14.0, 22.0), "ve a alguien solo")
 	elif d > 4.0 and r < (0.8 - bold * 0.3) * wits.trust(Mode.LURK) and not camping() and _pick_corner(level.nearest_walkable(level.cell_of(p.global_position)),
 			[p.camera.global_position], p.camera.global_position, 3, 8):
@@ -1563,7 +1571,7 @@ func _react(p: Player, alive: Array[Player]) -> void:
 ## behind a corner on their side and waits for them to come past.
 func _hide_from_noise() -> bool:
 	var p := _clue_player
-	if p == null or p.is_hidden() or camping() or _rng.randf() > 0.6 or _steps_to(p.global_position) > 14:
+	if p == null or p.is_hidden() or camping() or _rng.randf() > Tuning.HIDE_FROM_NOISE or _steps_to(p.global_position) > 14:
 		return false
 	var at := level.nearest_walkable(level.cell_of(p.global_position))
 	var up := _rng.randf() < 0.4 and _pick_ceiling(level.nearest_walkable(level.cell_of(global_position)), at)
@@ -1725,29 +1733,56 @@ func _maybe_feint(why: String, too_near := Tuning.FLANK_TOO_NEAR) -> bool:
 		var at := wits.entry(target, _path)
 		if at < 0 or at > 1:
 			return false  # not at the edge of their view yet
-	if not wits.awaits(target, _path):
+	var waited := wits.awaits(target, _path)
+	if not waited and not (shown and wits.faces(target, global_position)):
 		return false
-	if _feints >= Tuning.FLANK_MAX or _rng.randf() > wits.wariness():
+	if _feints >= Tuning.FLANK_MAX or _rng.randf() > (wits.wariness() if waited else Tuning.FLANK_FACED):
 		_feint_cool = Tuning.FLANK_COMMIT
 		_note(events, "%s la espera, pero va de frente" % target.display_name)
 		return false
+	if not _slip_away(why):
+		_feint_cool = 1.0
+		return false
+	return true
+
+
+## Out of `target`'s sight, to come at them some other way. False if there
+## is nowhere to hide near.
+func _slip_away(why: String) -> bool:
 	var cell := wits.cover(target)
 	if cell.x < 0:
-		_feint_cool = 1.0
 		return false
 	_feints += 1
 	_flank_cell = cell
 	_flank_step = Flank.COVER
 	_flank_t = Tuning.FLANK_COVER_TIME
+	_flank_for = 0.0
+	_flank_slips = 0
 	pose = Pose.STAND
 	_set_mode(Mode.FLANK, Tuning.FLANK_TIME, why)
 	return true
 
 
+## Lying in wait: is this the moment to jump out at `p`?
+func _may_pounce(p: Player) -> bool:
+	var d := global_position.distance_to(p.global_position)
+	return d < Tuning.POUNCE_FACED or (d < Tuning.POUNCE_RANGE and not (wits.cunning and wits.faces(p, global_position)))
+
+
+## Out of its hiding place: its scream, and it is on you.
+func _pounce(why: String) -> void:
+	_shout_in = 0.0
+	_feint_cool = Tuning.FLANK_COOLDOWN
+	_start_chase(why)
+	_tell = Tuning.POUNCE_TELL
+
+
 ## Getting round the one who waits for it. It hides, stands quite still
 ## (now and then a giggle from there: let them watch that door), and comes
-## by a way they are not looking at. With no other way it waits for them to
-## lower the camcorder (the battery runs) or to waste the flash.
+## by a way they are not looking at. With no other way it sends its head out
+## on its neck to look for them, or lies in wait where they will go. Once
+## hidden it stays hidden a while (FLANK_AWAY): it never turns its back on
+## you just to turn round again.
 func _flank_round(delta: float) -> void:
 	if target == null or not target.alive:
 		_set_mode(Mode.WANDER, 0.0, "pierde a quien rodeaba")
@@ -1756,13 +1791,14 @@ func _flank_round(delta: float) -> void:
 		_start_search("se le esconde")
 		return
 	_flank_t -= delta
+	_flank_for += delta
 	if _seen.has(target) and _flank_step != Flank.COVER:
 		var d := global_position.distance_to(target.global_position)
-		if not wits.aims_at(target, global_position):
-			if d < Tuning.FLANK_STRIKE:
+		if not wits.faces(target, global_position):
+			if d < Tuning.FLANK_STRIKE and _flank_for > Tuning.FLANK_AWAY:
 				_strike("te sale por donde no mirabas")
 				return
-		elif d < Tuning.FLANK_TOO_NEAR or _feints >= Tuning.FLANK_MAX:
+		elif d < (Tuning.POUNCE_FACED if _flank_slips < Tuning.FLANK_SLIPS else Tuning.FLANK_FACED_NEAR):
 			_strike("la has visto venir: va de frente")
 			return
 		else:
@@ -1771,7 +1807,7 @@ func _flank_round(delta: float) -> void:
 			if cell.x < 0:
 				_strike("no tiene dónde esconderse")
 				return
-			_feints += 1
+			_flank_slips += 1
 			_flank_cell = cell
 			_flank_step = Flank.COVER
 			_flank_t = Tuning.FLANK_COVER_TIME
@@ -1795,7 +1831,7 @@ func _flank_round(delta: float) -> void:
 				else:
 					_flank_step = Flank.WAIT
 					_flank_t = _rng.randf_range(Tuning.FLANK_WAIT_MIN, Tuning.FLANK_WAIT_MAX)
-					_note(events, "no hay otro camino: espera a que bajes la cámara")
+					_note(events, "no hay otro camino: se queda quieta")
 				_path.clear()
 				_repath = 0.0
 		Flank.ROUND:
@@ -1808,14 +1844,23 @@ func _flank_round(delta: float) -> void:
 			elif _flat(_flank_goal() - global_position).length() < 0.5:
 				_start_search("da el rodeo y ya no estás")
 		Flank.WAIT:
-			if not wits.awaits(target, _flank_way()):
-				_strike("has bajado la cámara")
-			elif _flank_t <= 0.0:
-				var eye := target.camera.global_position
-				if not camping() and _rng.randf() < 0.5 and _pick_corner(level.nearest_walkable(level.cell_of(_clue_pos)), [eye], eye, 3, 8):
-					_set_mode(Mode.LURK, _rng.randf_range(7.0, 11.0), "no entra: te espera ella a ti")
-				else:
-					_strike("se cansa de esperar")
+			if _flank_t <= 0.0:
+				_flank_trap()
+
+
+## No way round them: its head goes to look for them, on its neck, or it
+## lies in wait (over a doorway, behind a corner) on their way.
+func _flank_trap() -> void:
+	if _neck_cool <= Tuning.NECK_HUNT_EARLY and is_3d() and _rng.randf() < Tuning.NECK_HUNT and _start_neck():
+		return
+	var at := level.nearest_walkable(level.cell_of(_clue_pos))
+	var eye := target.camera.global_position
+	var up := _rng.randf() < 0.4 and _pick_ceiling(level.nearest_walkable(level.cell_of(global_position)), at)
+	if up or _pick_corner(at, [eye], eye, 3, 9):
+		_set_mode(Mode.LURK, _rng.randf_range(9.0, 14.0), "te espera ella a ti" + (" en el techo" if up else ""))
+		_ceiling = up
+		return
+	_strike("se cansa de esperar")
 
 
 func _flank_goal() -> Vector3:
@@ -1857,6 +1902,8 @@ func _follow(delta: float) -> void:
 	var looking := target.camera.is_position_in_frustum(global_position + Vector3.UP * 1.2)
 	if d > Tuning.FOLLOW_FAR:
 		_walk_to(goal, maxf(Tuning.CHASE_MIN_SPEED * 0.85, speed() * 1.15) * delta, delta)
+	elif looking and _seen.has(target) and _maybe_feint("la enfocas mientras te sigue: se esconde"):
+		return
 	elif looking and _seen.has(target):
 		# Still as a statue while they look this way... but not for ever:
 		# stared at too long, it comes for them.
@@ -1914,9 +1961,9 @@ func _wait_at_corner(delta: float, alive: Array[Player]) -> void:
 			return
 	# Someone right round the corner (heard, not seen): it comes out.
 	for p in alive:
-		if not p.is_hidden() and _steps_to(p.global_position) <= 2:
+		if not p.is_hidden() and _steps_to(p.global_position) <= 2 and _may_pounce(p):
 			target = p
-			_start_chase("estás a la vuelta de la esquina")
+			_pounce("estás a la vuelta de la esquina")
 			return
 	# Waiting for them: it only leans out when someone is coming.
 	var someone_near := false

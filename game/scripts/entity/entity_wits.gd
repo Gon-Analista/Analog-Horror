@@ -104,6 +104,12 @@ func aims_at(p: Player, at: Vector3) -> bool:
 	return absf(to.y) < Level.FLOOR_H and _in_cone(look.fwd, to) and to.length() < Tuning.FLASH_RANGE + 2.0
 
 
+## As it last saw them (just now), `p` is looking towards `at`, camcorder or not.
+func faces(p: Player, at: Vector3) -> bool:
+	var look: Dictionary = _looks.get(p, {})
+	return not look.is_empty() and entity._clock - float(look.at) < 1.0 and _in_cone(look.fwd, at - (look.eye as Vector3))
+
+
 ## `p` is waiting for it: aiming at where it is, or at where the way it is
 ## going comes into their view.
 func awaits(p: Player, path: Array[Vector3i]) -> bool:

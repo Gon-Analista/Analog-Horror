@@ -63,7 +63,7 @@ const VOICE_THROW_CHANCE := 0.0   # its voice coming from another room (off: it 
 const HIDDEN_VOICE_RAW := 22      # hidden, a voice this loud (mic RMS x1000) gives you away; quieter does not
 const PEEK_TIME := 2.0           # found hiding: it shows its face this long before it takes you
 const AMBUSH_TIME := 14.0        # a director's ambush waits this long at most
-const CAMP_MAX := 16.0           # lying in wait more than this lately: it goes looking instead
+const CAMP_MAX := 24.0           # lying in wait more than this lately: it goes looking instead
 const RAGE_SNIFF_EVERY := 7.0    # enraged: it goes to sniff around somebody this often
 const RAGE_HEARING := 1.5        # enraged: it hears this much further
 const FLASH_COST := 20.0         # % of battery per flash
@@ -159,9 +159,9 @@ const FOUND_OUT_DUCK := 0.6      # ...or, if it has learned, this long, and back
 # wait for it with the camcorder up, stops short of your view and comes
 # another way. It must stay fair: never certain, never for ever, and always
 # a scream and a moment before it runs at you.
-const WARY_BASE := 0.35          # the chance it sees through you waiting for it, before any flash...
-const WARY_PER_BURN := 0.2       # ...this much more for each flash that burned it...
-const WARY_MAX := 0.85           # ...up to this (it always might come head on)
+const WARY_BASE := 0.7           # the chance it sees through you waiting for it, before any flash...
+const WARY_PER_BURN := 0.1       # ...this much more for each flash that burned it...
+const WARY_MAX := 0.9            # ...up to this (it always might come head on)
 const WARY_CONE := 0.62          # cos of half the width it takes your camcorder to cover (~52 degrees)
 const WARY_MEMORY := 10.0        # it trusts how it last saw you standing this long
 const WARY_DISTRUST := 0.5       # each flash while hunting in one way: it hunts that way this much less
@@ -187,8 +187,18 @@ const FLANK_SEEN_COST := 40      # (what a step in your picture costs it: how fa
 const FLANK_STRIKE := 5.0        # this close with you looking elsewhere, it comes out...
 const FLANK_TELL := 0.6          # ...screaming on the spot this long before it runs...
 const FLANK_TELL_NEAR := 1.4     # ...up to this long if it came out right by you
-const FLANK_WAIT_MIN := 5.0      # no other way: it waits for you to lower the camcorder this long
-const FLANK_WAIT_MAX := 8.0
+const FLANK_WAIT_MIN := 2.0      # no other way: quite still this long, then a trap
+const FLANK_WAIT_MAX := 4.0
+const FLANK_AWAY := 4.0          # hidden, it stays hidden this long at least (user 2026-12-25: it turned back at once)
+const FLANK_SLIPS := 3           # seen again meanwhile this often, it loses patience (if you are near; FLANK_FACED_NEAR)
+const FLANK_FACED := 0.8         # you see it coming (no camcorder up): it hides and goes round this likely...
+const FLANK_FACED_NEAR := 2.8    # ...unless it is this close
+const POUNCE_RANGE := 3.2        # lying in wait, it jumps out at you this close, looking elsewhere...
+const POUNCE_FACED := 1.8        # ...or this close, looking at it...
+const POUNCE_TELL := 0.6         # ...with a scream, this long before it runs
+const HIDE_FROM_NOISE := 0.85    # hearing someone, it lies in wait for them this likely (or goes to look)
+const DIRECTOR_AMBUSH := 0.75    # the director's nudge is an ambush this likely (or a vague hint)
+const DIRECTOR_AMBUSH_AGAIN := 0.5  # ...and after a search or an ambush that came to nothing
 const FLANK_TIME := 30.0         # all of it, at most
 const FACE_TIME := 0.6            # on camera, just before it strikes, the picture clears and its face is seen, this long...
 const FACE_REACH := 7.0          # ...from no further than this...
@@ -209,11 +219,13 @@ const CORNER_COOLDOWN := 25.0    # not again before this
 # where anyone is, it stands still and, without a sound, lets its neck out;
 # the head goes along the ceiling and through doorways, rooms away, looking
 # about. This is how it looks for you most of the time.
-const NECK_FIRST := 30.0         # not before this after waking...
-const NECK_COOLDOWN_MIN := 45.0  # ...then again every this long (user 2026-12-13: not so often)...
-const NECK_COOLDOWN_MAX := 75.0
+const NECK_FIRST := 15.0         # not before this after waking...
+const NECK_COOLDOWN_MIN := 18.0  # ...then again every this long (7-12 was too often, 45-75 hardly ever: user 2026-12-13, 12-25)...
+const NECK_COOLDOWN_MAX := 30.0
 const NECK_MOVE_ON := 6.0        # (and only this far from where it last did it)
-const NECK_CHANCE := 0.5         # ...this likely (wandering, searching, investigating)
+const NECK_CHANCE := 0.85        # ...this likely (wandering, searching, investigating)
+const NECK_HUNT := 0.6           # hidden from someone it cannot get round: its head goes to look this likely...
+const NECK_HUNT_EARLY := 12.0    # ...even this long before it would again
 const NECK_ROOMS := 2            # at most this many rooms beyond its own...
 const NECK_MIN_STEPS := 5        # ...this many cells away at least...
 const NECK_MAX_STEPS := 16       # ...and at most

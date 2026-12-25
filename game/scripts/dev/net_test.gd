@@ -200,6 +200,7 @@ func _school(main: Node, run: Run, me: Player) -> void:
 	await _wait(1.5)
 	print("NETBACK role=%s away=%s alive=%s in_school=%s" % [Net.test_role, guest.away, guest.alive, guest.global_position.x < 200.0])
 	if hosting:
+		await _wait(0.6)  # (the guest's clock is behind: it has to have looked)
 		run._on_caught(guest)
 	await _until(func() -> bool: return guest.away, 4.0)
 	await _wait(3.0)

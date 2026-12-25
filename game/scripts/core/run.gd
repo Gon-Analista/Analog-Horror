@@ -584,7 +584,7 @@ func _on_reload() -> void:
 		me.inventory.remove("battery")
 		me.camcorder.add_battery(Tuning.BATTERY_PICKUP)
 		if me.viewmodel:
-			me.viewmodel.play_grab("battery")
+			me.viewmodel.play_reload()
 		_narrate(tr("Batería cargada"))
 		_battery_changed.rpc()
 

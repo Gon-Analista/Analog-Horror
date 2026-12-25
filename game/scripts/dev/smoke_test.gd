@@ -703,11 +703,21 @@ func _check_batteries(run: Run, player: Player) -> void:
 	await get_tree().process_frame
 	_check("a battery goes to the bag, not into the camera", player.inventory.bag.has("battery") and player.inventory.count("battery") == carried + 1 and cam.battery == 0.0,
 			"count %d battery %.0f" % [player.inventory.count("battery"), cam.battery])
+	var vm := player.viewmodel
+	var acts := [vm._act]  # every gesture until the hands are still
+	for i in 300:
+		await get_tree().process_frame
+		if vm._act != acts[-1]:
+			acts.append(vm._act)
+		if vm._act == "":
+			break
+	_check("picking up a battery pockets it, away from the camera", acts == ["grab", "stow", ""], str(acts))
 	var slot := "bag%d" % player.inventory.bag.find("battery")
 	_check("a spare battery cannot go in a hand", not player.inventory.can_swap(slot, "left") and player.inventory.can_swap(slot, "bag%d" % player.inventory.bag.find("")), "")
 	_check("empty with a spare: the hint shows", quiet and run.reload_hint() and Settings.reload_hint_seen, "quiet=%s" % quiet)
 	run._reloaded_at = -Run.RELOAD_LOCK_MS
 	run._on_reload()
+	_check("only R takes it to the camera", vm._act == "take", vm._act)
 	_check("R puts the battery in", cam.battery == Tuning.BATTERY_PICKUP and player.inventory.count("battery") == carried and not run.reload_hint(),
 			"battery %.0f count %d" % [cam.battery, player.inventory.count("battery")])
 	player.inventory.add_to_bag("battery")

@@ -4,7 +4,7 @@ extends Node3D
 ## gear_*.png: each thing from two sides. grip_*.png: each hand on what it
 ## holds, close, from the player's side and round it. hands_*.png: the first-person view
 ## with the hands as they start, swapped, one empty, raising the camcorder,
-## and the gestures (reaching for a battery and a tape, putting it in).
+## and the gestures (reaching for a battery and a tape, pocketing it, putting one in).
 
 const STEP := 1.0 / 60.0
 
@@ -96,13 +96,16 @@ func _hands(who: int) -> void:
 	await _pose(vm, "flashlight", "camcorder", "tape", ViewModel.GRAB_TIME * 0.6, 0.0, "grab_tape")
 	await _pose(vm, "flashlight", "", "tape", ViewModel.GRAB_TIME * 0.6, 0.0, "grab_tape_empty")
 	await _pose(vm, "", "camcorder", "battery", ViewModel.GRAB_TIME * 0.6, 0.0, "grab_battery_empty")
-	await _pose(vm, "flashlight", "camcorder", "battery", ViewModel.GRAB_TIME + ViewModel.INSERT_TIME * 0.4, 0.0, "insert")
+	await _pose(vm, "flashlight", "camcorder", "battery", ViewModel.GRAB_TIME + ViewModel.STOW_TIME * 0.2, 0.0, "stow_battery")
+	await _pose(vm, "flashlight", "camcorder", "reload", ViewModel.STOW_TIME + ViewModel.INSERT_TIME * 0.4, 0.0, "insert")
 
 
 func _pose(vm: ViewModel, left: String, right: String, grab: String, at: float, raise: float, shot: String) -> void:
 	vm._end_act()
 	vm.set_hands(left, right)
-	if grab != "":
+	if grab == "reload":
+		vm.play_reload()
+	elif grab != "":
 		vm.play_grab(grab)
 	var t := 0.0
 	while true:

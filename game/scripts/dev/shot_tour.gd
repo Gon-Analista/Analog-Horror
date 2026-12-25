@@ -464,11 +464,6 @@ func run_tour(main: Node, dir: String) -> void:
 		await _look_shot(player, level, from_c, sp2.inside + Vector3.UP * 0.2, dir, "60_hidden_%s" % ("bed" if kind2 == HideSpot.Kind.BED else "table"))
 		hider.queue_free()
 
-	# The last tape: what to do now, then the line that stays.
-	run.objective.emit(tr("¡TIENES TODAS LAS CINTAS!"), tr("Sal por la puerta por la que entraste"), tr("▶ Vuelve a la puerta de entrada"))
-	await _room_shot(player, level, "hall", dir, "62_objective")
-	await _wait(6.2)  # (Hud.OBJECTIVE_TIME)
-	await _shot(dir, "62b_objective_reminder")
 	main.screens.show_escaped(5, 5, 372.0, 2, "Lucía", PackedStringArray(["Lucía"]), true)
 	await _wait(10.0)
 	await _shot(dir, "21_win")

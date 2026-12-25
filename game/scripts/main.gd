@@ -123,7 +123,7 @@ func _ready() -> void:
 		night.name = "SchoolNight"
 		$UILayer.add_child(night)
 		$UILayer.move_child(night, 0)
-		night.setup(run, entity as Castigado)
+		night.setup(run)
 	var frights := Frights.new()
 	frights.setup(level, run)
 	world.add_child(frights)

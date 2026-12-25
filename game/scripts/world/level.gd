@@ -144,13 +144,13 @@ func build(p_layout: HouseLayout, decor_seed := 14) -> void:
 	_furnishing = Furnishing.new(self, _kit, decor_seed)
 	_build_furniture()
 	_build_decor()
+	if is_school():
+		_build_boards()  # (before what hangs on the walls: nothing over them)
 	_furnishing.dress_rooms()
 	if is_station():
 		_build_set()
 	else:
 		_build_facade()
-	if is_school():
-		_build_boards()
 	_kit.commit(self)
 	_commit()
 	if not is_station():
@@ -1958,8 +1958,13 @@ func _add_poster(c: Vector3i, d: Vector2i) -> void:
 
 # --- the school (the third night) ---------------------------------------------------
 
+## The drawings of chalk.png, and how big they are on the board (metres).
+const CHALK_DRAWINGS := 3
+const CHALK_SIZE := Vector2(2.3, 0.95)
+
 ## The blackboard of each classroom, on the wall its desks face, and on it,
-## in chalk, what the punished were made to write.
+## in chalk, what some child drew of El Castigado. No words: it is how you
+## learn what he does.
 func _build_boards() -> void:
 	for i in layout.rooms.size():
 		var room: Dictionary = layout.rooms[i]
@@ -1990,20 +1995,30 @@ func _build_boards() -> void:
 			_dressed[[cells[best + o], d]] = true
 		boards.append(at + Vector3.UP * 1.5 + out * 0.032)
 		board_faces.append(out)
-	var lines: Array[String] = [tr("No me daré la vuelta."), tr("No le miraré a los ojos."), tr("Está detrás de mí."), tr("Con la cámara, sí.")]
+	# (The first board has the one that matters most.)
 	for i in boards.size():
-		var line := lines[i % lines.size()]
-		var text := Label3D.new()
-		text.name = "Chalk%d" % i
-		text.text = "\n".join(PackedStringArray([line, line, line, line, line]))
-		text.font_size = 40
-		text.pixel_size = 0.0031
-		text.line_spacing = 14.0
-		text.modulate = Color(0.78, 0.78, 0.72, 0.5)
-		text.outline_size = 0
-		text.shaded = true
-		text.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-		text.visibility_range_end = 14.0
-		text.position = boards[i]
-		text.rotation = Vector3(0.0, atan2(board_faces[i].x, board_faces[i].z), deg_to_rad(_decor.randf_range(-1.5, 1.5)))
-		add_child(text)
+		var chalk := chalk_drawing(i)
+		chalk.name = "Chalk%d" % i
+		chalk.position = boards[i]
+		chalk.rotation = Vector3(0.0, atan2(board_faces[i].x, board_faces[i].z), deg_to_rad(_decor.randf_range(-1.0, 1.0)))
+		add_child(chalk)
+
+
+## One of the drawings (tools/gen_chalk.py: one under another in the sheet).
+static func chalk_drawing(i: int) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = CHALK_SIZE
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/textures/chalk.png") as Texture2D
+	m.albedo_color = Color(0.86, 0.86, 0.80, 0.85)
+	m.uv1_scale = Vector3(1.0, 1.0 / CHALK_DRAWINGS, 1.0)
+	m.uv1_offset = Vector3(0.0, float(i % CHALK_DRAWINGS) / CHALK_DRAWINGS, 0.0)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.roughness = 1.0
+	var chalk := MeshInstance3D.new()
+	chalk.mesh = quad
+	chalk.material_override = m
+	chalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chalk.visibility_range_end = 14.0
+	return chalk

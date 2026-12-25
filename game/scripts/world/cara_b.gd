@@ -77,7 +77,6 @@ var _busy := false
 var _seen := 0.0
 var _t := 0.0
 var _level: Level
-var _times := 0                 # he has dragged them here before
 var _was_under := false
 var _bubble_in := 0.0
 var _stare := 0.0               # seconds the lamps stay on whoever they caught
@@ -107,7 +106,6 @@ class BDoor extends Area3D:
 func setup(p_seed: int, slot: int, times: int, level: Level) -> void:
 	_rng.seed = p_seed
 	_level = level
-	_times = times
 	rate = minf(INK_RATE_MAX, INK_RATE * (1.0 + INK_RATE_AGAIN * times))
 	position = Vector3(FAR + APART * slot, 0.0, 0.0)
 
@@ -217,9 +215,9 @@ func _build_rooms() -> void:
 	_stretch(4.0, 0.0, 2.0, true)
 	_box(Vector3(0, HEIGHT * 0.5, 4.1), Vector3(4.4, HEIGHT, 0.2), _wall())
 	_across(-0.1, 3.7)
-	# What could have saved you, drawn there: the door; the next time, if
-	# there is anybody else, the friend who looks.
-	var drawing := Level.chalk_drawing(3 if _times % 2 == 1 and _level.get_parent().find_children("*", "Player", true, false).size() > 1 else 2)
+	# What could have saved you, drawn there: in hiding, in another room,
+	# before he set out.
+	var drawing := Level.chalk_drawing(2)
 	drawing.position = Vector3(0, 1.5, 3.985)
 	drawing.rotation.y = PI
 	drawing.scale = Vector3.ONE * 0.8

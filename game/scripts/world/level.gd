@@ -1959,7 +1959,7 @@ func _add_poster(c: Vector3i, d: Vector2i) -> void:
 # --- the school (the third night) ---------------------------------------------------
 
 ## The drawings of chalk.png, and how big they are on the board (metres).
-const CHALK_DRAWINGS := 4
+const CHALK_DRAWINGS := 3
 const CHALK_SIZE := Vector2(2.3, 0.95)
 
 ## The blackboard of each classroom, on the wall its desks face, and on it,

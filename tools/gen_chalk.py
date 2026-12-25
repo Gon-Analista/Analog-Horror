@@ -4,8 +4,8 @@ player learns him (Level._build_boards), so each one is a rule:
 
     0  your eyes on him: he screams.  The camera on him: he turns to the wall
     1  he comes up behind you, nearer each time
-    2  a shut door between you and him
-    3  he runs at one; another looks at him, and he goes for that one
+    2  he screams in one room; you are already in a wardrobe in another; and
+       he runs past it
 
     python tools/gen_chalk.py [--preview <png>]
 
@@ -188,31 +188,27 @@ def behind():
     return b.done(8)
 
 
-def shut_door():
+def hidden_in_time():
     b = Board(12)
     f = 178
-    b.him(118, f, 1, mode="run")
-    b.door(248, f)
-    b.noise(222, f - 74, 7, 20, 7, (math.pi * 0.55, math.pi * 1.45))
-    b.kid(334, f, 1, run=True, look=False)
-    b.line([(294, f - 40), (312, f - 40)], 2.0, 170)
-    b.line([(290, f - 28), (306, f - 28)], 2.0, 170)
+    b.him(62, f, mode="scream", size=0.92)
+    b.noise(63, f - 118, 32, 45, 11, (-math.pi * 0.98, -0.02 * math.pi))
+    for x in (124, 131):  # the wall between his room and the next
+        b.line([(x, 10), (x + 1, f)], 3.0)
+    # The wardrobe, and who is in it.
+    b.line([(168, f), (168, 62), (242, 62), (242, f), (168, f)], 3.6)
+    b.kid(205, f - 6, look=False, size=0.95)
+    for y in range(74, 172, 12):
+        b.line([(173, y), (190, y)], 1.6, 140)
+        b.line([(220, y), (237, y)], 1.6, 140)
+    b.him(352, f, 1, mode="run")
+    for y in (44, 60, 96):  # (gone by)
+        b.line([(280, f - y), (306, f - y)], 2.0, 170)
     return b.done(12)
 
 
-def someone_else():
-    b = Board(21)
-    f = 178
-    b.kid(46, f, -1, run=True, look=False)
-    b.him(196, f, 1, mode="run")
-    b.dashes((374, f - 64), (222, f - 134))
-    b.kid(398, f, -1)
-    b.line([(112, f - 24), (92, f - 24)], 2.0, 120)
-    return b.done(21)
-
-
 def main():
-    sheet = np.concatenate([eyes_or_camera(), behind(), shut_door(), someone_else()])
+    sheet = np.concatenate([eyes_or_camera(), behind(), hidden_in_time()])
     Image.fromarray(sheet, "RGBA").save(OUT)
     print("wrote", OUT, sheet.shape)
     if "--preview" in sys.argv:

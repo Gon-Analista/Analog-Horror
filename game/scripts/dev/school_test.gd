@@ -137,10 +137,17 @@ func _check_boy() -> void:
 	var cell := level.cell_of(boy.global_position)
 	_check("he stands in the corner of a classroom, his face to the wall", boy.state == Entity.State.DORMANT and level.layout.room_type_at(cell) == "classroom"
 			and level.char_at(cell + Vector3i(roundi(boy._facing.x), 0, roundi(boy._facing.z))) == "#", "%s %s" % [level.layout.room_type_at(cell), boy._facing])
+	await _check_heed(cell)
 	# Before the first tape, his back is only a back.
+	var words: Array[String] = []
+	run.message.connect(func(t: String) -> void: words.append(t))
+	run.objective.connect(func(t: String, _l: String, _r: String) -> void: words.append(t))
 	run._request_pickup(String((tapes[0] as Pickup).name))
 	await get_tree().physics_frame
 	_check("the first tape wakes him, still at his wall", boy.state == Entity.State.STALKING and boy.phase == Castigado.Phase.WALL, Castigado.Phase.keys()[boy.phase])
+
+	_check("...and nothing on screen says so", words.is_empty(), "; ".join(words))
+	_check("no words on the blackboards: a drawing each", level.boards.size() > 0 and range(level.boards.size()).all(func(i: int) -> bool: return level.get_node("Chalk%d" % i) is MeshInstance3D), "")
 
 	# At your back, nearer each time, never where you are looking.
 	player.global_position = there  # (looking on, the corridor behind)
@@ -213,6 +220,22 @@ func _check_boy() -> void:
 	await _check_door()
 	await _check_hiding(there)
 	await _check_relay(here, there, face)
+
+
+## Looked at against his wall, his head comes round; filmed, back it goes.
+func _check_heed(cell: Vector3i) -> void:
+	player.global_position = level.center(_facing_cell(cell, 3))
+	player.light_on = true
+	var to := boy.global_position + Vector3.UP * 1.7 - (player.global_position + Vector3.UP * Player.EYE_HEIGHT)
+	player.set_view(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+	await _wait(Castigado.HEED_AFTER + Castigado.HEED_EVERY * Castigado.HEED_CLICKS + 0.6)
+	var round_ := boy.heed_id == player.peer_id and boy._rig.heed > 0.9
+	player.camcorder.force_held = true
+	await _wait(Tuning.CAMCORDER_RAISE_TIME + 0.6)
+	_check("looked at from behind his head comes round to you; the camcorder sends it back", round_ and boy.heed_id == 0 and boy._rig.heed < 0.05
+			and boy.state == Entity.State.DORMANT, "round=%s heed=%.2f id=%d d=%.1f" % [round_, boy._rig.heed, boy.heed_id, boy.global_position.distance_to(player.global_position)])
+	player.camcorder.force_held = false
+	await _wait(Tuning.CAMCORDER_RAISE_TIME + 0.1)
 
 
 ## A door shut in his face costs him; not for ever.
@@ -465,11 +488,27 @@ func _tour(dir: String) -> void:
 	boy.set_physics_process(false)
 	player.light_on = true
 	await _wait(1.0)
+	for i in level.boards.size():
+		await _look(level.boards[i] * Vector3(1, 0, 1) + level.board_faces[i] * 2.0, level.boards[i], dir, "c_board%d" % i)
 	for t: String in ["classroom", "gym", "canteen", "library", "staff", "office", "restroom", "storage", "hall"]:
 		await _room_shot(t, dir, "c_" + t)
 	var home := boy.global_position
 	if _wants("c_dormant"):
 		await _look(level.center(_facing_cell(level.cell_of(home), 3)), home + Vector3.UP * 1.5, dir, "c_dormant")
+	if _wants("c_heed"):
+		boy._rig.heed = 0.0
+		boy.set_physics_process(true)
+		var from := level.center(_facing_cell(level.cell_of(home), 3))
+		await _look(from, home + Vector3.UP * 1.6, dir, "c_heed0")
+		await _wait(3.0)
+		await _shot(dir, "c_heed1")
+		boy.set_process(false)
+		player.global_position = from.lerp(home, 0.45)
+		await _wait(0.2)
+		await _shot(dir, "c_heed2")
+		boy.set_process(true)
+		boy.set_physics_process(false)
+		boy.heed_id = 0
 	var lay := _corridor(8)
 	var here: Vector3 = lay[0]
 	var way: Vector3 = ((lay[1] as Vector3) - here).normalized()
@@ -510,6 +549,8 @@ func _tour(dir: String) -> void:
 	place.black = 0.0
 	await _wait(1.0)
 	await _shot(dir, "b_corner")
+	await _look(place.to_global(Vector3(0, 0, 0.9)), place.to_global(Vector3(0, 1.0, -4.0)), dir, "b_monitor")
+	await _look(place.to_global(Vector3(0, 0, -0.35)), place._feed_at, dir, "b_monitor2")
 	place.set_physics_process(false)
 	await _look(place.to_global(Vector3(0, 0, -0.9)), place.to_global(Vector3(0, 0, -6.0)), dir, "b_tiles")
 	player.camcorder.force_held = true

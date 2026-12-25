@@ -15,6 +15,10 @@ func run_tour(main: Node, dir: String) -> void:
 	var level: Level = run.level
 	entity.set_physics_process(false)
 	_print_map(level.layout)
+	if OS.get_cmdline_user_args().has("--zoom-only"):  # dev: the lens of the camcorder
+		await zoom_shots(main, dir)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--scare-only"):  # dev: being taken, frame by frame
 		await scare_shots(main, dir)
 		get_tree().quit()
@@ -460,11 +464,6 @@ func run_tour(main: Node, dir: String) -> void:
 		await _look_shot(player, level, from_c, sp2.inside + Vector3.UP * 0.2, dir, "60_hidden_%s" % ("bed" if kind2 == HideSpot.Kind.BED else "table"))
 		hider.queue_free()
 
-	# The last tape: what to do now, then the line that stays.
-	run.objective.emit(tr("¡TIENES TODAS LAS CINTAS!"), tr("Sal por la puerta por la que entraste"), tr("▶ Vuelve a la puerta de entrada"))
-	await _room_shot(player, level, "hall", dir, "62_objective")
-	await _wait(6.2)  # (Hud.OBJECTIVE_TIME)
-	await _shot(dir, "62b_objective_reminder")
 	main.screens.show_escaped(5, 5, 372.0, 2, "Lucía", PackedStringArray(["Lucía"]), true)
 	await _wait(10.0)
 	await _shot(dir, "21_win")
@@ -656,6 +655,37 @@ func _clean_shot(main: Node, dir: String, shot_name: String) -> void:
 	await get_tree().process_frame
 	await _shot(dir, shot_name)
 	post.visible = true
+
+
+## The camcorder's lens on something at the end of a corridor: wide, half
+## way and all the way in.
+##   godot --path game -- --shots <dir> --zoom-only
+func zoom_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	var entity: Entity = main.entity
+	var level: Level = main.run.level
+	entity.set_physics_process(false)
+	entity.quiet = true
+	entity.state = Entity.State.STALKING
+	var space := entity.get_world_3d().direct_space_state
+	for c: Vector3i in level.layout.distances(level.layout.nearest_walkable(Vector3i(1, 0, 1))).keys():
+		var far := c + Vector3i(0, 0, 8)
+		if c.y != 0 or not level.layout.is_walkable(far) \
+				or not entity._clear(space, level.center(c) + Vector3.UP * 1.4, level.center(far) + Vector3.UP * 1.4) \
+				or not entity._clear(space, level.center(c) + Vector3.UP * 0.4, level.center(far) + Vector3.UP * 0.4):
+			continue
+		player.global_position = level.center(c)
+		player.set_view(PI, 0.0)
+		player.camcorder.force_held = true
+		entity.global_position = level.center(far)
+		entity.net_pos = entity.global_position
+		await _wait(1.0)
+		for z: float in [0.0, 0.5, 1.0]:
+			player.camcorder._zoom_goal = z
+			await _wait(Tuning.ZOOM_TIME + 0.5)
+			await _shot(dir, "zoom_%d" % int(z * 100.0))
+		return
+	print("ZOOM shots: no room for it")
 
 
 ## The moment before it strikes (Entity.face_clear): running at you, at a few
@@ -1007,8 +1037,8 @@ func body_shots(main: Node, dir: String) -> void:
 	await _shot(dir, "body_crouch_14")
 
 
-## The toolbar, the inventory, the hands swapped, reaching for a battery and
-## putting it in, and a battery, a tape, a master and a camcorder on the floor.
+## The toolbar, the inventory, the hands swapped, reaching for a battery,
+## pocketing it and putting one in, and a battery, a tape, a master and a camcorder on the floor.
 ##   godot --path game -- --shots <dir> --gear-only
 func gear_shots(main: Node, dir: String) -> void:
 	var player: Player = main.player
@@ -1035,7 +1065,11 @@ func gear_shots(main: Node, dir: String) -> void:
 	player.viewmodel.play_grab("battery")
 	await _wait(ViewModel.GRAB_TIME * 0.55)
 	await _shot(dir, "53_grab")
-	await _wait(ViewModel.GRAB_TIME * 0.45 + ViewModel.INSERT_TIME * 0.35)
+	await _wait(ViewModel.GRAB_TIME * 0.45 + ViewModel.STOW_TIME * 0.4)
+	await _shot(dir, "53b_battery_stow")
+	await _wait(0.4)
+	player.viewmodel.play_reload()
+	await _wait(ViewModel.STOW_TIME + ViewModel.INSERT_TIME * 0.35)
 	await _shot(dir, "54_battery_insert")
 	await _wait(0.6)
 	var floor_at: Vector3 = ahead.call(1)

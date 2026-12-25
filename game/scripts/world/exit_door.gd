@@ -3,14 +3,19 @@ extends Area3D
 ## The front door back to the van. Easy to find in the dark: a lamp above
 ## it, a red emergency sign, light leaking under it and the van's
 ## headlights through its little window. With the quota it lights up
-## (headlights on full, the van honks) and lets the team out.
+## (headlights on full) and lets the team out; the van honks, and goes on
+## calling until someone comes: nothing on screen says where to go.
 ## Local -Z points into the house (Run orients it).
 
 const WARM := Color(1.0, 0.82, 0.55)
 const HEADLIGHTS := Color(0.85, 0.9, 1.0)
 
 var run: Run
+## Between one call of the van and the next (the station says it in words).
+const HORN_EVERY := 14.0
+
 var _open_shown := false
+var _horn_in := 0.0
 var _lamp: OmniLight3D
 var _window: StandardMaterial3D
 var _leak: StandardMaterial3D
@@ -47,7 +52,11 @@ func _process(delta: float) -> void:
 	if open != _open_shown:
 		_open_shown = open
 		if open:
-			Sfx.play_3d(self, global_position + Vector3.UP, "van_horn", -2.0)
+			_honk(-2.0)
+	elif open and run.phase == Run.Phase.PLAYING and not (get_parent() as Level).is_station():
+		_horn_in -= delta
+		if _horn_in <= 0.0:
+			_honk(-5.0)
 	# Headlights through the door's window: steady and dim, on full once
 	# the van is waiting for you.
 	var w := 1.6 if open else 0.4 + 0.05 * sin(_t * 1.3)
@@ -55,6 +64,11 @@ func _process(delta: float) -> void:
 	_leak.emission_energy_multiplier = w * 1.4
 	_lamp.light_energy = 1.4 if open else 0.9
 	_lamp.light_color = HEADLIGHTS if open else WARM
+
+
+func _honk(db: float) -> void:
+	_horn_in = HORN_EVERY
+	Sfx.play_3d(self, global_position + Vector3.UP, "van_horn", db)
 
 
 func _build() -> void:

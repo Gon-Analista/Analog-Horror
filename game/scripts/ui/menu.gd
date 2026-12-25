@@ -665,7 +665,7 @@ func _build_access(col: Control) -> void:
 	_access_box.add_child(_label(tr("CONTROLES Y ACCESIBILIDAD"), FONT, ACCENT))
 	AccessOptions.add_rows(_access_box, _button, func(text: String) -> Label: return _label(text, FONT, TEXT), _style_slider)
 	_access_box.add_child(_spacer(4))
-	var keys := _label(tr("WASD moverse · RATÓN mirar · SHIFT correr\nC agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"), 10, DIM)
+	var keys := _label(tr("WASD moverse · RATÓN mirar · SHIFT correr\nC / CTRL agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · RUEDA zoom · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"), 10, DIM)
 	_access_box.add_child(keys)
 	_access_box.add_child(_spacer(4))
 	_access_box.add_child(_button(tr("VOLVER"), func() -> void: _show_access(false)))

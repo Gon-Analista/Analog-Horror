@@ -6,7 +6,7 @@ extends Node3D
 ## brings it up to the eye from whichever hand holds it (then the view
 ## becomes the viewfinder). Bob with the steps, sway with the mouse. Quick
 ## gestures that never stop you: reaching down for something on the floor,
-## pocketing a tape, sliding a battery into the camcorder. Only the local
+## pocketing a tape or a battery, and (R) sliding one into the camcorder. Only the local
 ## player has one; it lives on its own visual layer, lit by a tiny fill
 ## light that touches nothing else.
 
@@ -21,7 +21,7 @@ const SKINS := [Color8(222, 168, 138), Color8(178, 124, 92), Color8(236, 184, 15
 ## out to the sides: they frame the view instead of covering it.
 const POSES := {
 	"camcorder": [Vector3(0.27, -0.235, -0.31), Vector3(0.18, 0.6, -0.15), Vector3(0.0713, -0.0804, 0.0803), Vector3(0.245, -0.735, 0.633)],
-	"flashlight": [Vector3(0.215, -0.192, -0.385), Vector3(0.24, 0.04, 0.2), Vector3(0.0703, 0.0233, 0.1158), Vector3(0.331, -0.2, 0.922)],
+	"flashlight": [Vector3(0.2, -0.152, -0.375), Vector3(0.14, 0.06, 0.1), Vector3(0.0625, -0.0837, 0.0762), Vector3(0.359, -0.619, 0.699)],
 	"": [Vector3(0.24, -0.23, -0.3), Vector3(0.1, 0.3, 0.0), Vector3(0.0041, 0.0036, 0.125), Vector3(0.121, -0.202, 0.972)],
 }
 ## What the hand brings up from the floor, in an empty hand and in a full one.
@@ -42,7 +42,7 @@ var _hands := {}
 var _sway := Vector2.ZERO
 var _bob := 0.0
 var _t := 0.0
-## The current gesture: "" / "grab" / "stow" / "insert", how far, which hand, what.
+## The current gesture: "" / "grab" / "stow" / "take" / "insert", how far, which hand, what.
 var _act := ""
 var _act_t := 0.0
 var _act_side := "right"
@@ -129,6 +129,14 @@ func play_grab(kind: String) -> void:
 	Sfx.play(self, "grab", -8.0, randf_range(0.95, 1.08))
 
 
+## A spare battery out of the pocket and into the camcorder (Run, on R).
+func play_reload() -> void:
+	_act = "take"
+	_act_t = 0.0
+	_act_kind = "battery"
+	_act_side = ""
+
+
 ## The hand to grab with: an empty one, else the one without the camcorder.
 func _free_side() -> String:
 	for side: String in ["right", "left"]:
@@ -207,25 +215,26 @@ func _advance(delta: float) -> void:
 			carry.visible = _act_t > GRAB_TIME * 0.45 and _act_kind in ["battery", "tape"]
 			if _act_t >= GRAB_TIME:
 				_act_t = 0.0
-				if _act_kind == "battery" and _cam_side() != "" and raise < 0.1:
-					_act = "insert"
-					if _act_side == _cam_side():  # the battery goes in with the other hand
-						carry.visible = false
-						_act_side = "left" if _act_side == "right" else "right"
-						var other: Node3D = _hands[_act_side].carry
-						other.get_child(0).visible = true
-						other.get_child(1).visible = false
-					Sfx.play(self, "battery_insert", -6.0)
-				elif _act_kind == "tape":
+				if _act_kind in ["battery", "tape"]:
 					_act = "stow"
 					Sfx.play(self, "tape_pocket", -8.0)
 				else:
-					if _act_kind == "battery":
-						Sfx.play(self, "battery_insert", -6.0)
 					_end_act()
 		"stow":
+			# Left in the pocket at the bottom: the hand comes back without it.
+			carry.visible = _act_t < STOW_TIME * 0.5
 			if _act_t >= STOW_TIME:
 				_end_act()
+		"take":
+			# The other way round: it comes up from the pocket with it.
+			carry.visible = _act_t > STOW_TIME * 0.5
+			if _act_t >= STOW_TIME:
+				Sfx.play(self, "battery_insert", -6.0)
+				_act_t = 0.0
+				if _cam_side() != "" and raise < 0.1:
+					_act = "insert"
+				else:
+					_end_act()
 		"insert":
 			(_hands[_act_side].carry as Node3D).visible = _act_t < INSERT_TIME * 0.45
 			if _act_t >= INSERT_TIME or raise > 0.1:
@@ -250,7 +259,7 @@ func _gesture(side: String, sgn: float) -> Array:
 			# Forward and towards the middle, the hand turned down to the floor
 			# (not further: the forearm behind it would come up into view).
 			return [Vector3(-0.13 * sgn, -0.02, -0.12) * c, Vector3(-0.35, 0.25 * sgn, 0.0) * c]
-		"stow":
+		"stow", "take":
 			if side != _act_side:
 				return none
 			var c := clampf(_act_t / STOW_TIME, 0.0, 1.0)

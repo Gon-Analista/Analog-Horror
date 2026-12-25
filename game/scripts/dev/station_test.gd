@@ -29,6 +29,8 @@ func run_test(main: Node, shots_dir: String) -> void:
 	var voices: VoiceChat = main.get_node("VoiceChat")
 	var night: StationNight = main.get_node("UILayer/StationNight")
 
+	await _check_speaker(night, pr)
+
 	# On the show's set until the first master is taken.
 	var tapes := run.get_tree().get_nodes_in_group("pickups").filter(func(p: Node) -> bool: return (p as Pickup).kind == Pickup.Kind.TAPE)
 	_check("the masters are on the shelves from the start (%d)" % tapes.size(), tapes.size() >= run.tapes_needed and (tapes[0] as Pickup).master, "")
@@ -36,6 +38,7 @@ func run_test(main: Node, shots_dir: String) -> void:
 	_check("she waits on the show's set", pr.state == Entity.State.DORMANT and level.layout.room_type_at(here) == "studio", level.layout.room_type_at(here))
 	run._request_pickup(String((tapes[0] as Pickup).name))
 	await get_tree().physics_frame
+	_check("the first master puts the show on the air", night._queue.any(func(q: Array) -> bool: return q[0] == "pr_hello") or night._clips.has("pr_hello"), str(night._queue))
 	_check("the first master wakes her", pr.state == Entity.State.STALKING, Entity.State.keys()[pr.state])
 	pr._round_in = 999.0
 
@@ -268,6 +271,42 @@ func run_test(main: Node, shots_dir: String) -> void:
 			"alive=%s d=%.2f mode=%s" % [player.alive, pr.global_position.distance_to(player.global_position), Entity.Mode.keys()[pr.mode]])
 	print("SMOKE done: %d failed" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+## The loudspeaker: lines asked for all at once are said one after another,
+## each clip once and to its end, never over another.
+func _check_speaker(night: StationNight, pr: Presenter) -> void:
+	_check("nothing on the speakers before the first master is taken", night._queue.is_empty() and night._clips.is_empty() and night._speaker.stream == null, "")
+	night._clips.clear()
+	night._queue.clear()
+	night._speaker.stop()
+	night._clip_left = 0.0
+	pr.spoke.emit("pr_crouch", "Ana", true, true)
+	pr.spoke.emit("pr_good", "Ana", false, true)
+	pr.spoke.emit("pr_stand", "Ana", false, true)
+	var want := ["pr_simon", "pr_crouch", "pr_good", "pr_stand"]
+	var total := 0.0
+	for id: String in want:
+		total += Sfx.get_stream(id).get_length()
+	var heard := []
+	var cut := false
+	var last: AudioStream = null
+	var since := 0.0
+	var t := 0.0
+	while t < total + 3.0 and (heard.size() < want.size() or pr.speaking):
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		since += dt
+		if night._speaker.stream != last and night._speaker.stream != null and (night._speaker.playing or last != null):
+			if last != null and since < last.get_length() - 0.1:
+				cut = true
+			last = night._speaker.stream
+			since = 0.0
+			for id: String in want:
+				if Sfx.get_stream(id) == last:
+					heard.append(id)
+	_check("the speakers: one voice at a time, each said once and to its end", heard == want and not cut and not pr.speaking, "%s cut=%s t=%.1f of %.1f" % [heard, cut, t, total])
 
 
 ## An order to `who` (SIMON, one order); `act` does (or not) what it says.

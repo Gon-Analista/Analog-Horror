@@ -39,6 +39,17 @@ func run_test(main: Node) -> void:
 	if not multiplayer.is_server():
 		run._request_pickup.rpc_id(1, "Camcorder1")
 	await _wait(2.0)
+	# The guest zooms in: the host must see (and count) the same frame.
+	if not multiplayer.is_server():
+		me.camcorder.force_held = true
+		me.camcorder._was_held = true
+		me.camcorder._zoom_goal = 1.0
+	await _wait(1.5)
+	for p: Player in run.players.values():
+		if p.peer_id != 1:
+			print("NETZOOM role=%s guest: filming=%s zoom=%.2f fov=%.1f" % [Net.test_role, p.camcorder.filming, p.camcorder.zoom, p.camera.fov])
+	await _wait(0.5)
+	me.camcorder.force_held = false
 	if not multiplayer.is_server() and not run.level.hide_spots.is_empty():
 		me.hide_in(run.level.hide_spots[0])  # the host must see where
 	await _wait(1.0)

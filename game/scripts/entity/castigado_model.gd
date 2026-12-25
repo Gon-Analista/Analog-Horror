@@ -43,6 +43,11 @@ var _looking := Quaternion.IDENTITY
 ## Whose eyes his are on (INF: nobody's), and how near he has come (0..1).
 var watch := Vector3.INF
 var near := 0.0
+## Against the wall: someone is looking at him (`watch`) with their own eyes,
+## and his head comes round to them. 0..1, by whoever drives him.
+var heed := 0.0
+## A flash from too far away: he only turns his face from it. 1..0.
+var flinch := 0.0
 var pose := Pose.WALL
 var speed := 0.0
 var _lens_light: OmniLight3D
@@ -139,6 +144,12 @@ func _advance(p_pose: int, p_speed: float, p_phase: float, delta: float) -> void
 		var curl: float = clip.get("curl%d" % i, 0.3)
 		_want["fing" + s] = Vector3(1.15 * curl - 0.12, 0, 0)
 		_want["tips" + s] = Vector3(1.35 * curl, 0, 0)
+	if p_pose == Pose.WALL and heed > 0.0 and watch != Vector3.INF and is_inside_tree():
+		# Up off the wall and round, from the waist: over the shoulder nearer to them.
+		var side := -1.0 if (global_transform.affine_inverse() * watch).x > 0.0 else 1.0
+		_want["spine"] = (_want["spine"] as Vector3).lerp(Vector3(0.0, 0.22 * side, 0.0), heed)
+		_want["chest"] = (_want["chest"] as Vector3).lerp(Vector3(-0.04, 0.38 * side, 0.0), heed)
+		_want["neck"] = (_want["neck"] as Vector3).lerp(Vector3(-0.02, 0.45 * side, 0.0), heed)
 	_want["jaw"] = Vector3(-JAW * float(clip.get("jaw", 0.0)), 0, 0)
 	var steps := clampi(ceili(delta / STEP), 1, 8)
 	for name: String in _want:
@@ -182,6 +193,9 @@ func _put(clip: Dictionary, delta: float, fresh: bool) -> void:
 	var trunk := hips.basis * (_joints["spine"] as Node3D).basis * (_joints["chest"] as Node3D).basis * neck.basis
 	var want := trunk * Basis.from_euler(_springs["head"][1])
 	var look: float = clip.get("look", 0.0) if watch != Vector3.INF else 0.0
+	if pose == Pose.WALL:
+		look = heed if watch != Vector3.INF else 0.0
+	look *= 1.0 - 0.8 * flinch
 	if look > 0.0 and is_inside_tree():
 		head.basis = Basis.IDENTITY
 		var to_eye := global_transform.affine_inverse() * watch - global_transform.affine_inverse() * (head.global_position + Vector3.UP * 0.1)
@@ -189,7 +203,7 @@ func _put(clip: Dictionary, delta: float, fresh: bool) -> void:
 			want = want.orthonormalized().slerp(Basis.looking_at(to_eye), clampf(look, 0.0, 1.0))
 	for i in 2:
 		_reach(i, float(clip.get("reach%d" % i, 0.0)))
-	want = want.orthonormalized() * Basis(Vector3.BACK, float(clip.get("tilt", 0.0)))
+	want = want.orthonormalized() * Basis(Vector3.BACK, float(clip.get("tilt", 0.0)) + 0.8 * flinch)
 	var turn := want.get_rotation_quaternion()
 	_looking = turn if fresh else _looking.slerp(turn, 1.0 - exp(-delta * 24.0))
 	# (As far as a neck goes, and a bit more.)

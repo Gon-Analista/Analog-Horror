@@ -7,14 +7,14 @@ Los sonidos de esta tabla se montan con `tools/gen_school_audio.py` a partir de 
 | [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) | 0.2.2 | `oga` (opengameart), `rpg` (rpg-audio), `hit` (impact-sounds) | Kenney (kenney.nl) y autores de OpenGameArt | CC0 1.0 para los sonidos (README y LICENSE del paquete) |
 | [sfx-brain-kit](https://www.npmjs.com/package/sfx-brain-kit) | 1.0.1 | `kit` | SFX Kit, de Wyzowl | CC0-1.0 (package.json) |
 
-Las palabras (`cas_count`, `cas_count2`, `b_whispers`, y los sollozos de `cas_turn` y `b_gasp`) no son de nadie: espeak-ng las dice y solo se conserva la forma de la boca, puesta sobre un rugido o un viento grabados.
+Los susurros (`b_whispers`, y los sollozos de `cas_turn` y `b_gasp`) no son de nadie: espeak-ng las dice y solo se conserva la forma de la boca, puesta sobre un rugido o un viento grabados.
 
 | Sonido | Grabaciones |
 |---|---|
 | `cas_shoe` | hit:footstep_concrete_002, oga:chop_food-2, rpg:creak2, rpg:footstep04 |
 | `cas_breath` | oga:squish-2, oga:wind-2, oga:zombie-1, oga:zombie-2, oga:zombie-3 |
-| `cas_count` | oga:roar-2, oga:wind-3 |
-| `cas_count2` | oga:roar-4, oga:wind-1 |
+| `cas_near` | oga:wind-2, oga:zombie-2, oga:zombie-4, rpg:drawKnife2 |
+| `cas_near2` | hit:impactWood_light_001, oga:squish-2, oga:wind-2, oga:zombie-1 |
 | `cas_scream` | kit:impacts/impact-deep-hard, oga:roar-3, oga:scream-1, oga:steam_whistle-2 |
 | `cas_relay` | oga:roar-1, oga:scream-1 |
 | `cas_grab` | kit:cinematic-hits/cinematic-slam-massive, oga:roar-5, oga:scream-1, oga:splash-3 |

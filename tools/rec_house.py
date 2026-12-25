@@ -2,7 +2,7 @@
 the house and of Canal 9, lamps, tubes, the fridge, the tap, the clock, the
 timber, the pipes, doors and windows, the public address."""
 from rec_audio import (SR, bar, bp, crush, cut, echo, ending, far, fill, hp, hump, lay, lay_round, loop, looped, lp, norm, rec,
-    reverb, rng_of, room, saturate, say, shape, silence, sound, strikes, takes, tape, tape_stop, together)
+    rng_of, room, saturate, shape, silence, sound, strikes, takes, tape, tape_stop, together)
 
 ROOM_TONE = "bed/Bed/Bed-Room-Tone"
 BUZZ = "bed/Bed/Bed-Room-Tone-Electrical-Buzz"
@@ -286,11 +286,6 @@ def chime(sag: float):
     return x
 
 
-@sound("pa_chime")
-def pa_chime():
-    return ceiling_speaker(tape(chime(0.0), wow=0.004))
-
-
 @sound("ann_chime")
 def ann_chime():
     """Hers: the notes sagging, the line howling, the last one dragged down."""
@@ -298,17 +293,6 @@ def ann_chime():
     lay(x, shape(fill(rec("oga/steam_whistle-2", 1.9, 0.6, 1.4), 3.6), ((0, 0), (3.0, 0.16), (3.6, 0))), 0.4)
     lay(x, rec("kit/digital/digital-interference"), 1.9, 0.25)
     return ceiling_speaker(tape_stop(crush(saturate(x, 2.2), 7, 0.4), 1.2))
-
-
-@sound("pa_voice")
-def pa_voice():
-    """The building's announcer, down the corridors: the tone of it, not the
-    words (the subtitle has them)."""
-    v = say("Atención, personal del Canal Nueve. Último aviso: apaguen los monitores.", 6, 4.7)
-    x = silence(5.35)
-    lay(x, v, 0.05)
-    x += cut(rec(BUZZ, 1.0, 3, 6), 5.35)[:len(x)] * 0.05
-    return ceiling_speaker(lp(reverb(x, 1.8, 0.45, 2200), 2600))
 
 
 # --- mechanics of the studio --------------------------------------------------------------

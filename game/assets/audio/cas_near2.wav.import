@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://de30bqq7nwmvn"
-path="res://.godot/imported/pr_gotcha.wav-208c3f1cdf9f6b6d7fdf4c531894f75b.sample"
+uid="uid://vdfxwsulaise"
+path="res://.godot/imported/cas_near2.wav-20d222b9618b88858229f139d001ba7e.sample"
 
 [deps]
 
-source_file="res://assets/audio/pr_gotcha.wav"
-dest_files=["res://.godot/imported/pr_gotcha.wav-208c3f1cdf9f6b6d7fdf4c531894f75b.sample"]
+source_file="res://assets/audio/cas_near2.wav"
+dest_files=["res://.godot/imported/cas_near2.wav-20d222b9618b88858229f139d001ba7e.sample"]
 
 [params]
 

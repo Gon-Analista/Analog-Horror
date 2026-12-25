@@ -74,8 +74,8 @@ ENGLISH
 - Play alone, or "Create online room" and give your friends the 5-letter code (up to 4).
 - Headphones recommended. The game starts in your system's language; change it in Options.
 Controls
-- WASD: move · Mouse: look · Shift: run · C: crouch · Space: jump
-- Right click: camcorder (the Visitor can only be seen through it)
+- WASD: move · Mouse: look · Shift: run · C / Ctrl: crouch · Space: jump
+- Right click: camcorder (the Visitor can only be seen through it) · Wheel or its button: zoom
 - Left click while recording: flash (drives it away; uses battery)
 - F: flashlight · E: use / pick up / hide · G: drop or pass the camcorder
 - V: talk (if the microphone is set to "push V") · F11: full screen · Esc: pause
@@ -86,8 +86,8 @@ ESPAÑOL
 - Jugar solo, o "Crear sala online" y pasar el código de 5 letras a tus amigos (hasta 4).
 - Auriculares recomendados. El juego arranca en el idioma de tu sistema; cámbialo en Opciones.
 Controles
-- WASD: moverse · Ratón: mirar · Shift: correr · C: agacharse · Espacio: saltar
-- Clic derecho: videocámara (la Visita solo se ve a través de ella)
+- WASD: moverse · Ratón: mirar · Shift: correr · C / Ctrl: agacharse · Espacio: saltar
+- Clic derecho: videocámara (la Visita solo se ve a través de ella) · Rueda o su botón: zoom
 - Clic izquierdo mientras grabas: flash (la ahuyenta; gasta batería)
 - F: linterna · E: usar / recoger / esconderse · G: soltar o pasar la cámara
 - V: hablar (si el micrófono está en "pulsa V") · F11: pantalla completa · Esc: pausa

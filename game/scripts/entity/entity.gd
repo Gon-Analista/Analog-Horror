@@ -490,7 +490,7 @@ func _in_frame(p: Player, view: Transform3D, point: Vector3) -> bool:
 	var local := view.affine_inverse() * point
 	if local.z > -0.05:
 		return false
-	var fov := lerpf(Tuning.FOV, Tuning.FILM_FOV, smoothstep(0.0, 1.0, p.net_raise))
+	var fov := Camcorder.lens_fov(Tuning.FOV, p.net_raise, p.net_zoom)
 	var t := tan(deg_to_rad(fov * 0.5)) * -local.z
 	return absf(local.y) <= t and absf(local.x) <= t * (16.0 / 9.0)
 
@@ -687,12 +687,13 @@ func flash_hits(p: Player) -> bool:
 	return false
 
 
-## In the frame, with some slack: the flash lights more than the picture.
+## In the frame, with some slack: the flash lights more than the picture
+## (and as wide whatever the zoom: it is a lamp, not the lens).
 func _in_flash(p: Player, view: Transform3D, point: Vector3) -> bool:
 	var local := view.affine_inverse() * point
 	if local.z > -0.05:
 		return false
-	var fov: float = p.camera.fov if p.is_local else lerpf(Tuning.FOV, Tuning.FILM_FOV, smoothstep(0.0, 1.0, p.net_raise))
+	var fov := Camcorder.lens_fov(Settings.fov if p.is_local else Tuning.FOV, p.camcorder.raise if p.is_local else p.net_raise, 0.0)
 	var t := tan(deg_to_rad(fov * 0.5)) * -local.z * Tuning.FLASH_SLACK
 	return absf(local.y) <= t and absf(local.x) <= t * (16.0 / 9.0)
 

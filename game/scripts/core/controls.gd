@@ -9,7 +9,7 @@ const KEYS := {
 	"move_left": [KEY_A],
 	"move_right": [KEY_D],
 	"sprint": [KEY_SHIFT],
-	"crouch": [KEY_C],
+	"crouch": [KEY_C, KEY_CTRL],
 	"jump": [KEY_SPACE],
 	"drop_camera": [KEY_G],
 	"push_to_talk": [KEY_V],
@@ -24,6 +24,9 @@ const KEYS := {
 const MOUSE := {
 	"film": MOUSE_BUTTON_RIGHT,
 	"flash": MOUSE_BUTTON_LEFT,
+	"zoom": MOUSE_BUTTON_MIDDLE,  # all the way in, or back out
+	"zoom_in": MOUSE_BUTTON_WHEEL_UP,
+	"zoom_out": MOUSE_BUTTON_WHEEL_DOWN,
 }
 
 

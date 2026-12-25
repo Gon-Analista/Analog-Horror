@@ -78,6 +78,14 @@ func _draw() -> void:
 			draw_rect(Rect2(fx + 34, fy - 7, 26 * clampf(k, 0.0, 1.0), 4), WHITE)
 		else:
 			draw_circle(Vector2(fx + 40, fy - 5), 2.5, Color(1.0, 0.9, 0.4))
+		if cam.zoom > 0.0:
+			# The lens: from wide (W) to all the way in (T).
+			var zx := w * 0.5 - 30.0
+			var zy := h - m - 32.0  # (clear of the inventory bar)
+			draw_string(font, Vector2(zx - 10, zy + 4), "W", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, WHITE)
+			draw_string(font, Vector2(zx + 64, zy + 4), "T", HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, WHITE)
+			draw_line(Vector2(zx, zy), Vector2(zx + 60, zy), WHITE)
+			draw_rect(Rect2(zx + 57.0 * cam.zoom, zy - 4, 3, 8), WHITE)
 	var mid := Vector2(w, h) * 0.5
 	draw_line(mid - Vector2(4, 0), mid + Vector2(4, 0), WHITE)
 	draw_line(mid - Vector2(0, 4), mid + Vector2(0, 4), WHITE)

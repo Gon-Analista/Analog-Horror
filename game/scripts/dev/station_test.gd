@@ -417,6 +417,13 @@ func _check_generation() -> void:
 				problems.append("exit unreachable")
 			if L.find_all("n").size() < 3:
 				problems.append("%d costumes" % L.find_all("n").size())
+			for i in L.rooms.size():
+				if not L.rooms[i].has("set_back"):
+					continue
+				var back: Vector2i = L.rooms[i].set_back
+				var sofa := L.find_all("s").filter(func(c: Vector3i) -> bool: return L.room_at(c) == i)
+				if StationGenerator._set_in_the_way(L, i, sofa, Vector3i(back.x, 0, back.y), 1):
+					problems.append("the set shuts a door of the studio")
 			if not problems.is_empty():
 				bad.append("seed %d tapes %d: %s" % [seed, tapes, ", ".join(problems)])
 	_check("generated stations are sound (%d)" % count, bad.is_empty(), "; ".join(bad.slice(0, 4)))

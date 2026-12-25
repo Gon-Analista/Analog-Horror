@@ -5,8 +5,6 @@ The notes are the ones it always had (the tune is in gen_music.py).
   menu_theme  "Fin de emisión": slow piano chords, strings, the show's tune
               far away on a bell; nostalgic and wrong. A loop of 60 s
   show_theme  ¡Te estoy viendo! as it was broadcast. A loop of 16 s
-  jingle      the same tune in the empty house: the music box and the piano
-              on a dying tape, the last bar twisted (her song)
 """
 from functools import lru_cache
 
@@ -14,7 +12,7 @@ import numpy as np
 
 import rec_audio
 from gen_music import MELODY, Track, hz
-from rec_audio import (SR, bar, bp, crush, cut, hp, loop, looped, lp, norm, rec, reverb, saturate, say, silence, snow, sound, vcr)
+from rec_audio import (SR, bar, bp, cut, hp, loop, looped, lp, norm, rec, reverb, saturate, say, silence, snow, sound, vcr)
 
 # (MIDI note, the sample's name)
 PIANO = [(21 + 2 * k, ("vsco1" if k <= 20 else "vsco2") + f"/Keys/Upright Piano/Player_dyn2_rr1_{k:03d}") for k in range(4, 40, 2)]
@@ -113,33 +111,3 @@ def show_theme():
     tr.add(say("¡Te estoy viendo!", 2, 1.25, 1.06), 0.1, 0.9)
     x = looped(lambda y: bp(saturate(reverb(y, 0.6, 0.14), 1.5), 150, 6500), norm(tr.buf))
     return x + loop(snow(int(16.6 * SR)), 16.0, 0.4) * 0.004
-
-
-@lru_cache(maxsize=None)
-def _song() -> np.ndarray:
-    step, slow = 0.5, 12 * np.log2(0.82)   # the tape runs slow
-    notes = MELODY + [66, None, 63, None]
-    tr = Track(len(notes) * step)
-    for i, m in enumerate(notes):
-        if m is None:
-            continue
-        tr.add(bell(m + 12 + slow, 2.4), i * step, 0.8)
-        tr.add(play("piano", m + slow, 1.6), i * step + 0.01, 0.35)
-    for b, r in enumerate([48, 45, 41, 43, 48, 45, 41, 42]):
-        tr.add(play("piano", r + slow, 1.7), b * len(notes) * step / 8, 0.38)
-    x = looped(lambda y: crush(reverb(y, 2.2, 0.5, 2700), 8, 0.2), norm(tr.buf))
-    was, rec_audio.ea.rng = rec_audio.ea.rng, rec_audio.rng_of("jingle")   # (the same song whoever asks for it first)
-    x = norm(vcr(x, 0.022, 3200, 3, [(10.2, 0.28, 0.45), (3.1, 0.08, 0.2)], 0.012, 1.7, True))
-    rec_audio.ea.rng = was
-    return x
-
-
-def song() -> np.ndarray:
-    """Her song, for the sounds that carry it."""
-    rec_audio.USED.setdefault(rec_audio._now, set()).add("(la canción, ver `jingle`)")
-    return _song()
-
-
-@sound("jingle", loop=True)
-def jingle():
-    return _song()

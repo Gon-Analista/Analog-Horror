@@ -1063,8 +1063,15 @@ func wall_side(r: Rect2i, f: int) -> Vector2i:
 	return d
 
 
+## The side of a piece against a wall. A long one in a corner stands along
+## the wall of its long side (taken by its end, it stuck out across the room).
 func against_wall(r: Rect2i, f: int) -> Vector2i:
-	for d: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+	var sides: Array[Vector2i] = [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]
+	if r.size.x > r.size.y:
+		sides = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
+	elif r.size.y > r.size.x:
+		sides = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+	for d in sides:
 		var ok := true
 		for z in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):

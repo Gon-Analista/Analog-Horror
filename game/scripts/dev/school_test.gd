@@ -81,6 +81,25 @@ func _check_build() -> void:
 	var lit := level.lamps.filter(func(l: FlickerLight) -> bool: return not l.dead).size()
 	_check("built: %d blackboards, %d lamps (%d lit), %d hiding places, %d doors, %d windows" % [level.boards.size(), level.lamps.size(), lit,
 			level.hide_spots.size(), level.doors.size(), level.windows.size()], level.boards.size() >= 1 and lit >= 3 and level.hide_spots.size() >= 2 and level.doors.size() >= 6, "")
+	# The start he gives is time to get to one that is not in the room
+	# you are in (nor, in a corridor, in sight).
+	var steps: Array[int] = []
+	for z in level.depth:
+		for x in level.width:
+			var c := Vector3i(x, 0, z)
+			if not level.is_walkable(c) or level.layout.room_at(c) < 0:
+				continue
+			var dist := level.layout.distances(c, "U")
+			var best := 999
+			for s in level.hide_spots:
+				if int(dist.get(s.access, 999)) < best and not boy.in_sight(s, level.center(c)):
+					best = dist[s.access]
+			steps.append(best)
+	steps.sort()
+	var reach := int((Castigado.SCREAM_TIME - 1.0) * Tuning.SPRINT_SPEED / Level.CELL)
+	var ok := steps.filter(func(n: int) -> bool: return n <= reach).size()
+	_check("a hiding place in another room within the start he gives: %d%% of the school (half %d steps, nine in ten %d, reach %d)" % [ok * 100 / steps.size(), steps[steps.size() / 2],
+			steps[steps.size() * 9 / 10], reach], ok >= steps.size() * 0.9, "")
 	var space := level.get_world_3d().direct_space_state
 	var missing := PackedStringArray()
 	for z in level.depth:
@@ -116,7 +135,7 @@ func _stalking(at: Vector3, n := 1) -> void:
 	boy.step_n = n
 	boy._next_step = 99.0
 	boy._framed = 0.0
-	boy._run_for = 0.0
+	boy._blind = false
 	boy._relay_in = 0.0
 	boy._door_t = 0.0
 	boy._flash_immune = 0.0
@@ -195,30 +214,41 @@ func _check_boy() -> void:
 	_stalking(there)
 	await _wait(Castigado.LOOK_TIME + 0.2)
 	var screamed := boy.phase == Castigado.Phase.SCREAM
-	boy._left = 0.05
-	await _wait(0.2)
-	var from := boy.global_position
-	await _wait(0.5)
-	var v := boy.global_position.distance_to(from) / 0.5
-	_check("with your own eyes: he screams, and runs at you (%.1f m/s)" % v, screamed and boy.phase == Castigado.Phase.CHASE and v > Tuning.SPRINT_SPEED + 0.6 and v < 8.0,
-			"screamed=%s phase=%s v=%.1f" % [screamed, Castigado.Phase.keys()[boy.phase], v])
-
-	# The flash: from afar, nothing; on top of you, it stops him.
+	# The start: neither the flash nor the camcorder does anything to him.
 	player.set_view(face)
-	_stalking(there)
-	boy._run()
+	var hit := boy.flash_hits(player)
+	player.camcorder.force_held = true
+	await _wait(Castigado.SCREAM_TIME - 0.8)
+	var start := boy.phase == Castigado.Phase.SCREAM and boy._stamps >= CastigadoAnim.STAMPS.size() - 3
+	for i in 90:
+		if boy.phase == Castigado.Phase.CHASE:
+			break
+		await get_tree().physics_frame
+	await _wait(0.1)
+	var from := boy.global_position
+	var clock := boy._left
+	await _wait(0.3)
+	var v := boy.global_position.distance_to(from) / maxf(0.01, clock - boy._left)
+	# (The Visita after you: with the same tapes, and furious.)
+	var hers := (Tuning.ENTITY_SPEED + Tuning.ENTITY_SPEED_PER_TAPE * boy.tapes) * Tuning.CHASE_SPEED_MULT * Tuning.FURY_SPEED_MULT
+	_check("with your own eyes: he screams, stamps for %.0f s, and runs at you (%.1f m/s; the Visita, %.1f)" % [Castigado.SCREAM_TIME, v, hers],
+			screamed and start and boy.phase == Castigado.Phase.CHASE and v > hers + 1.0 and v < 10.0, "screamed=%s start=%s phase=%s" % [screamed, start, Castigado.Phase.keys()[boy.phase]])
+	var top := (Tuning.ENTITY_SPEED + Tuning.ENTITY_SPEED_PER_TAPE * 5.0) * Tuning.CHASE_SPEED_MULT * Tuning.FURY_SPEED_MULT * Tuning.RAGE_SPEED_MULT
+	_check("...faster than her at her worst too", Castigado.RUN_SPEED + Castigado.SPEED_PER_TAPE * 5.0 + Castigado.SPEED_RAGE > top, "hers=%.1f" % top)
 	boy.set_physics_process(false)
-	var far := boy.flash_hits(player)
 	boy.global_position = here + (there - here).normalized() * 2.6
-	var near := boy.flash_hits(player)
+	hit = hit or boy.flash_hits(player)
+	boy.flash_missed(player)
 	boy.set_physics_process(true)
-	if near:
-		boy.flashed(player)
-	await get_tree().physics_frame
-	_check("running, the flash only works with him on top of you", not far and near and boy.phase == Castigado.Phase.TURN, "far=%s near=%s phase=%s" % [far, near, Castigado.Phase.keys()[boy.phase]])
+	boy.global_position = there
+	boy.net_pos = there
+	await _wait(0.4)
+	_check("furious, neither the flash nor the camcorder does anything to him", not hit and player.camcorder.filming and boy.phase == Castigado.Phase.CHASE,
+			"hit=%s filming=%s phase=%s" % [hit, player.camcorder.filming, Castigado.Phase.keys()[boy.phase]])
+	player.camcorder.force_held = false
 
 	await _check_door()
-	await _check_hiding(there)
+	await _check_hiding()
 	await _check_relay(here, there, face)
 
 
@@ -264,34 +294,57 @@ func _check_door() -> void:
 	_check("a shut door holds him %.1f s, then he has it down" % t, beating and door.is_open and t >= Castigado.DOOR_TIME - 0.2 and t < 3.0, "beating=%s open=%s" % [beating, door.is_open])
 
 
-## Hiding is no use while he runs: he pulls you out.
-func _check_hiding(there: Vector3) -> void:
-	var spot: HideSpot = level.hide_spots[0]
-	player.global_position = level.center(spot.access)
-	player.hide_in(spot)
-	await get_tree().physics_frame
+## Hidden when he sets off, in another room: he looks for you and gives up.
+## In his room, or too late, he pulls you out.
+func _check_hiding() -> void:
+	var spot: HideSpot = level.hide_spots.filter(func(h: HideSpot) -> bool: return level.layout.room_type_at(h.access) != "hall")[0]
 	var got := [false]
 	var on := func(_p: Player) -> void: got[0] = true
 	boy.caught.connect(on)
-	var c := level.nearest_walkable(spot.access)
-	var around := level.layout.distances(c, "U")
+	var room := level.layout.room_at(spot.access)
+	var around := level.layout.distances(spot.access, "U")
+	var near := Vector3i.ZERO  # in the same room
+	var far := Vector3i.ZERO  # in another
 	for k: Vector3i in around:
-		if int(around[k]) == 3 and level.char_at(k) != "D":
-			c = k
-			break
-	_stalking(level.center(c))
+		if level.char_at(k) in ["D", "U", "X"] or not level.is_walkable(k):
+			continue
+		if int(around[k]) >= 2 and level.layout.room_at(k) == room:
+			near = k
+		if int(around[k]) in range(7, 13) and level.layout.room_at(k) != room:
+			far = k
+	for case: Array in [["hidden in time in another room, he does not find you", far, true, false], ["hidden in the room he is in, he pulls you out", near, true, true],
+			["hidden once he has set off, he pulls you out", far, false, true]]:
+		got[0] = false
+		player.global_position = level.center(spot.access)
+		await get_tree().physics_frame
+		if case[2]:
+			player.hide_in(spot)
+		_stalking(level.center(case[1]))
+		boy._run()
+		await get_tree().physics_frame
+		player.hide_in(spot)
+		var nearest := INF
+		var t := 0.0
+		while t < Castigado.SEARCH_TIME + 2.0 and not got[0] and boy.phase == Castigado.Phase.CHASE:
+			await _wait(0.1)
+			t += 0.1
+			nearest = minf(nearest, boy.global_position.distance_to(player.global_position))
+		_check("%s (%.1f s, %.1f m)" % [case[0], t, nearest], got[0] == case[3] and nearest < 6.0, "caught=%s phase=%s" % [got[0], Castigado.Phase.keys()[boy.phase]])
+		player.leave_hide()
+	# Out too soon, he has you again.
+	player.hide_in(spot)
+	_stalking(level.center(far))
 	boy._run()
-	for i in 80:
-		await _wait(0.1)
-		if got[0]:
-			break
-	boy.caught.disconnect(on)
-	_check("hiding does not save you from the run", got[0], "phase=%s d=%.1f" % [Castigado.Phase.keys()[boy.phase], boy.global_position.distance_to(player.global_position)])
+	await _wait(0.3)
+	var lost := boy._blind
 	player.leave_hide()
+	await _wait(0.2)
+	_check("out of it while he is about, he is after you again", lost and not boy._blind and boy.target == player and boy.target_id == player.peer_id, "lost=%s" % lost)
+	boy.caught.disconnect(on)
 	boy._wall("prueba", 99.0, true)
 	await _wait(0.1)
-	_check("...and let go, he is against a wall far away", boy.phase == Castigado.Phase.WALL and boy.global_position.distance_to(there) >= 0.0
-			and boy.global_position.distance_to(player.global_position) > 6.0, "d=%.1f" % boy.global_position.distance_to(player.global_position))
+	_check("...and let go, he is against a wall far away", boy.phase == Castigado.Phase.WALL and boy.global_position.distance_to(player.global_position) > 6.0,
+			"d=%.1f" % boy.global_position.distance_to(player.global_position))
 
 
 ## A friend who looks at him takes him off you.
@@ -312,6 +365,7 @@ func _check_relay(here: Vector3, there: Vector3, face: float) -> void:
 	friend.net_god = true
 	friend.global_position = here
 	friend.net_pos = here
+	friend.set_view(face)  # (no frame of its own will turn it)
 	friend.net_yaw = face
 	friend.net_pitch = 0.0
 	friend.net_raise = 0.0
@@ -453,6 +507,7 @@ func _soak() -> void:
 	var route: Array[Vector3i] = []
 	var step := boy.step_n
 	var phase := boy.phase
+	var was := boy.global_position
 	var idle := 0.0
 	var worst := 0.0
 	var t := 0.0
@@ -468,6 +523,9 @@ func _soak() -> void:
 			player.global_position = level.center(at)
 		await _wait(0.45)
 		t += 0.45
+		if boy.global_position.distance_to(was) > 1.0:
+			was = boy.global_position  # (at the shoulder of somebody who never stops)
+			idle = 0.0
 		if boy.step_n != step or boy.phase != phase:
 			log.steps += int(boy.step_n > step)
 			log.screams += int(boy.phase == Castigado.Phase.SCREAM and phase != Castigado.Phase.SCREAM)
@@ -567,7 +625,7 @@ func _tour(dir: String) -> void:
 
 ## Him moving in a corridor, by the light of the torch, a frame at a time (run
 ## it with --fixed-fps 20): [name, pose, seconds, metres a second, how far he is].
-const REEL := [["wall", CastigadoModel.Pose.WALL, 3.5, 0.0, 2.6], ["lurk", CastigadoModel.Pose.LURK, 4.0, 0.0, 2.3], ["scream", CastigadoModel.Pose.SCREAM, 2.5, 0.0, 2.6],
+const REEL := [["wall", CastigadoModel.Pose.WALL, 3.5, 0.0, 2.6], ["lurk", CastigadoModel.Pose.LURK, 4.0, 0.0, 2.3], ["scream", CastigadoModel.Pose.SCREAM, Castigado.SCREAM_TIME, 0.0, 2.6],
 		["run", CastigadoModel.Pose.RUN, 1.7, 5.7, 10.5], ["pound", CastigadoModel.Pose.POUND, 2.0, 0.0, 2.4]]
 
 func _reel(dir: String) -> void:

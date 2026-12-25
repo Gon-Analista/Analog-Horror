@@ -14,7 +14,7 @@ const MODEL := "res://assets/models/castigado.glb"
 enum Pose { WALL, LURK, SCREAM, RUN, POUND, LUNGE, OBEY }
 
 const HEIGHT := 2.3
-const STRIDE := 2.9  # metres a whole running cycle covers
+const STRIDE := 3.8  # metres a whole running cycle covers
 const HIPS := 1.12
 ## How each kind of joint follows: [how fast (rad/s), how damped (1: no overshoot)].
 const SPRINGS := {"pelvis": [26.0, 0.9], "spine": [24.0, 0.75], "chest": [21.0, 0.65], "neck": [20.0, 0.55], "head": [22.0, 0.6], "clav": [20.0, 0.6],
@@ -46,8 +46,6 @@ var near := 0.0
 ## Against the wall: someone is looking at him (`watch`) with their own eyes,
 ## and his head comes round to them. 0..1, by whoever drives him.
 var heed := 0.0
-## A flash from too far away: he only turns his face from it. 1..0.
-var flinch := 0.0
 var pose := Pose.WALL
 var speed := 0.0
 var _lens_light: OmniLight3D
@@ -79,6 +77,11 @@ func set_frame(p_pose: int, p_speed: float, p_phase: float) -> void:
 func settle(p_pose: int, p_speed: float, seconds: float) -> void:
 	for i in int(seconds * 30.0):
 		drive(p_pose, p_speed, 1.0 / 30.0)
+
+
+## Seconds since this pose began.
+func into() -> float:
+	return _in
 
 
 func phase() -> float:
@@ -195,7 +198,6 @@ func _put(clip: Dictionary, delta: float, fresh: bool) -> void:
 	var look: float = clip.get("look", 0.0) if watch != Vector3.INF else 0.0
 	if pose == Pose.WALL:
 		look = heed if watch != Vector3.INF else 0.0
-	look *= 1.0 - 0.8 * flinch
 	if look > 0.0 and is_inside_tree():
 		head.basis = Basis.IDENTITY
 		var to_eye := global_transform.affine_inverse() * watch - global_transform.affine_inverse() * (head.global_position + Vector3.UP * 0.1)
@@ -203,7 +205,7 @@ func _put(clip: Dictionary, delta: float, fresh: bool) -> void:
 			want = want.orthonormalized().slerp(Basis.looking_at(to_eye), clampf(look, 0.0, 1.0))
 	for i in 2:
 		_reach(i, float(clip.get("reach%d" % i, 0.0)))
-	want = want.orthonormalized() * Basis(Vector3.BACK, float(clip.get("tilt", 0.0)) + 0.8 * flinch)
+	want = want.orthonormalized() * Basis(Vector3.BACK, float(clip.get("tilt", 0.0)))
 	var turn := want.get_rotation_quaternion()
 	_looking = turn if fresh else _looking.slerp(turn, 1.0 - exp(-delta * 24.0))
 	# (As far as a neck goes, and a bit more.)

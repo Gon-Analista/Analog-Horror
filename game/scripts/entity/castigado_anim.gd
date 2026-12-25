@@ -19,7 +19,10 @@ const HIP := Vector3(0.075, -0.05, 0.0)  # of a leg, from the hips
 const THIGH := 0.485
 const SHIN := 0.50
 const ANKLE := 0.085
-const RUN := [2.9, 0.32]  # metres a whole cycle covers, the part of it a foot is down
+const RUN := [3.8, 0.25]  # metres a whole cycle covers, the part of it a foot is down
+## After the scream, seconds into it: his feet on the floor where he stands,
+## faster and faster, until he comes (Castigado.SCREAM_TIME).
+const STAMPS := [2.7, 3.45, 4.1, 4.65, 5.1, 5.45, 5.72]
 const SHUFFLE := [0.5, 0.6]
 
 
@@ -111,7 +114,8 @@ static func _lurk(t: float, near: float) -> Dictionary:
 
 ## You looked. He folds in on himself, and it comes up through him: the back
 ## arched, the arms wrenched away, the mouth giving way; it shakes him to the
-## feet. And before it is over he is coming down, both hands out, to run.
+## feet. Then he comes down, both hands out, and stamps: a foot, the other,
+## harder and sooner each time, all of him giving at the knees. And he runs.
 static func _scream(t: float) -> Dictionary:
 	var coil := EntityAnim.key(t, [[0.0, 0.0], [0.08, 1.0], [0.11, 1.0], [0.20, 0.0]])
 	var up := EntityAnim.key(t, [[0.09, 0.0], [0.22, 1.15], [0.40, 0.95], [1.45, 1.0], [2.15, 0.0]])
@@ -124,16 +128,29 @@ static func _scream(t: float) -> Dictionary:
 	var wide := up * (1.0 - hold)
 	var writhe := sin(t * 5.6) * 0.24 * up
 	var stamp := absf(sin(t * 5.2)) * up * 0.06
-	return {"hips": Vector3(0.02 * shake, 0.99 - 0.12 * coil + 0.05 * up - 0.13 * down, 0.10 * up + 0.14 * down), "pelvis": Vector3(0.10 * up - 0.14 * down, 0.03 * shake, 0.03 * rattle),
-			"spine": Vector3(-0.22 - 0.45 * coil + 0.46 * wide - 0.12 * hold - 0.26 * down, writhe + 0.05 * shake, 0.04 * rattle), "chest": Vector3(-0.25 - 0.40 * coil + 0.50 * wide - 0.20 * hold - 0.42 * down, writhe * 0.8 + 0.05 * rattle, writhe * 0.7 + 0.06 * shake),
+	var lift := [0.0, 0.0]
+	var blow := 0.0
+	for i in STAMPS.size():
+		var at: float = STAMPS[i]
+		var rise := minf(0.42, (at - float(STAMPS[i - 1])) * 0.8) if i > 0 else 0.42
+		lift[i % 2] += EntityAnim.key(t, [[at - rise, 0.0], [at - 0.07, 1.0], [at, 0.0]])
+		if t > at:
+			blow = exp(-(t - at) * 8.0) * cos((t - at) * 16.0) * (0.5 + 0.5 * i / STAMPS.size())
+	var lean: float = lift[1] - lift[0]
+	var wind: float = lift[0] + lift[1]  # (gathering himself up for the next)
+	var pant := sin(t * 9.0) * down
+	var worse := smoothstep(2.5, 5.7, t)  # he can hardly be held
+	var j := jolt(t * (1.0 + worse), 3.0) * down
+	return {"hips": Vector3(0.02 * shake, 0.99 - 0.12 * coil + 0.05 * up - 0.13 * down - 0.16 * blow + 0.09 * wind, 0.10 * up + 0.14 * down), "pelvis": Vector3(0.10 * up - 0.14 * down, 0.03 * shake + 0.12 * lean, 0.03 * rattle + 0.10 * lean),
+			"spine": Vector3(-0.22 - 0.45 * coil + 0.46 * wide - 0.12 * hold - 0.26 * down - 0.22 * blow + 0.16 * wind, writhe + 0.18 * lean + 0.05 * shake, 0.04 * rattle), "chest": Vector3(-0.25 - 0.40 * coil + 0.50 * wide - 0.20 * hold - 0.42 * down - 0.34 * blow + 0.30 * wind + 0.05 * pant, writhe * 0.8 + 0.05 * rattle - 0.16 * lean, writhe * 0.7 + 0.06 * shake),
 			"neck": Vector3(-0.15 - 0.40 * coil + 0.22 * up + 0.05 * shake, 0, 0.10 * rattle), "head": Vector3(-0.1 - 0.5 * coil + 0.10 * up, 0, 0),
-			"look": 0.55 + 0.45 * down - 0.55 * coil, "tilt": 0.20 * shake + 0.10 * rattle + 0.28 * down,
+			"look": 0.55 + 0.45 * down - 0.55 * coil, "tilt": 0.20 * shake + 0.10 * rattle + (0.28 - 0.75 * lean) * down + 0.35 * j,
 			"clav0": _limb(0, 0, 0.30 + 0.25 * coil + 0.10 * up, 0.5 * coil - 0.55 * up + 0.4 * down), "clav1": _limb(1, 0, 0.30 + 0.25 * coil + 0.10 * up, 0.5 * coil - 0.55 * up + 0.4 * down),
-			"arm0": _limb(0, 0.25 + 0.55 * coil - 0.85 * wide + 2.15 * hold + 0.80 * down + 0.06 * shake, 0.10 + 0.95 * wide + 0.35 * hold + 0.25 * down), "arm1": _limb(1, 0.25 + 0.55 * coil - 0.70 * wide + 2.05 * hold + 1.00 * down - 0.06 * shake, 0.10 + 0.80 * wide + 0.35 * hold + 0.25 * down),
-			"fore0": _limb(0, 0.40 + 1.30 * coil + 0.20 * wide + 1.75 * hold + 0.40 * down), "fore1": _limb(1, 0.40 + 1.30 * coil + 0.45 * wide + 1.85 * hold + 0.20 * down),
+			"arm0": _limb(0, 0.25 + 0.55 * coil - 0.85 * wide + 2.15 * hold + 0.80 * down + 0.06 * shake - 0.95 * wind + 0.55 * blow + 0.4 * j, 0.10 + 0.95 * wide + 0.35 * hold + 0.25 * down + 0.30 * wind), "arm1": _limb(1, 0.25 + 0.55 * coil - 0.70 * wide + 2.05 * hold + 1.00 * down - 0.06 * shake - 0.55 * wind + 0.75 * blow - 0.4 * j, 0.10 + 0.80 * wide + 0.35 * hold + 0.25 * down + 0.30 * wind),
+			"fore0": _limb(0, 0.40 + 1.30 * coil + 0.20 * wide + 1.75 * hold + 0.40 * down + 1.10 * wind - 0.35 * blow), "fore1": _limb(1, 0.40 + 1.30 * coil + 0.45 * wide + 1.85 * hold + 0.20 * down + 1.30 * wind - 0.20 * blow),
 			"hand0": _limb(0, -0.20 - 0.75 * wide + 0.45 * hold + 0.12 * rattle), "hand1": _limb(1, -0.20 - 0.75 * wide + 0.45 * hold - 0.12 * rattle),
-			"foot0": _foot(0, -0.15 - 0.10 * down, 0.12, stamp), "foot1": _foot(1, 0.16 + 0.12 * down, 0.12), "toe1": -0.3 * down,
-			"curl0": 0.65 * coil + 0.15 + 0.10 * rattle + 0.35 * hold + 0.35 * down, "curl1": 0.65 * coil + 0.15 - 0.10 * rattle + 0.35 * hold + 0.35 * down, "jaw": on * (0.92 + 0.08 * rattle - 0.15 * down)}
+			"foot0": _foot(0, -0.15 - 0.10 * down, 0.12, stamp + 0.50 * lift[0]), "foot1": _foot(1, 0.16 + 0.12 * down, 0.12, 0.50 * lift[1]), "toe1": -0.3 * down,
+			"curl0": 0.65 * coil + 0.15 + 0.10 * rattle + 0.35 * hold + (0.35 + 0.5 * wind - 0.4 * blow) * down, "curl1": 0.65 * coil + 0.15 - 0.10 * rattle + 0.35 * hold + 0.35 * down, "jaw": on * (0.92 + 0.08 * rattle - 0.15 * down - 0.45 * wind + 0.10 * pant)}
 
 
 ## After you: thrown forward from the hips, one arm out at you with the hand

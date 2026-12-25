@@ -746,10 +746,10 @@ static func _add_drawings(L: HouseLayout, room: int, rng: RandomNumberGenerator)
 
 ## Every room with a single way out gets somewhere to hide that conceals
 ## you (a wardrobe, or a bed already there): cornered in there, you hide.
-static func _hideouts_in_dead_ends(L: HouseLayout, rng: RandomNumberGenerator) -> void:
+static func _hideouts_in_dead_ends(L: HouseLayout, rng: RandomNumberGenerator, every_room := false) -> void:
 	for i in L.rooms.size():
 		var r: Dictionary = L.rooms[i]
-		if r.type == "hall" or _exits(L, i) > 1:
+		if r.type == "hall" or (_exits(L, i) > 1 and not every_room):
 			continue
 		var rect: Rect2i = r.rect
 		var has_hide := false

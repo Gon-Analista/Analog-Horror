@@ -45,6 +45,7 @@ var net_pos := Vector3.ZERO
 var net_yaw := 0.0
 var net_pitch := 0.0
 var net_raise := 0.0
+var net_zoom := 0.0
 var net_light := true
 var net_filming := false
 var net_crouch := false
@@ -224,7 +225,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled or not alive or ui_open:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var m: Vector2 = (event as InputEventMouseMotion).screen_relative * Settings.look_scale()
+		var m: Vector2 = (event as InputEventMouseMotion).screen_relative * Settings.look_scale() * camcorder.aim_scale()
 		if seated:
 			rotation.y = clampf(wrapf(rotation.y - m.x - _seat_yaw, -PI, PI), -0.5, 0.5) + _seat_yaw
 		else:
@@ -250,6 +251,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		drop_camera_requested.emit()
 	elif event.is_action_pressed("reload"):
 		reload_requested.emit()
+	else:
+		camcorder.zoom_input(event)
 
 
 func _physics_process(delta: float) -> void:
@@ -300,6 +303,7 @@ func _move_local(delta: float) -> void:
 	net_yaw = rotation.y
 	net_pitch = _pitch
 	net_raise = camcorder.raise
+	net_zoom = camcorder.zoom
 	net_light = flashlight.visible
 	net_filming = camcorder.filming
 	net_crouch = crouching
@@ -570,6 +574,7 @@ func _stay_hidden(delta: float) -> void:
 	net_yaw = rotation.y
 	net_pitch = _pitch
 	net_raise = camcorder.raise
+	net_zoom = camcorder.zoom
 	net_light = flashlight.visible
 	net_filming = camcorder.filming
 	net_crouch = true
@@ -632,7 +637,7 @@ func _add_sync() -> void:
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for prop in ["net_pos", "net_yaw", "net_pitch", "net_raise", "net_battery"]:
+	for prop in ["net_pos", "net_yaw", "net_pitch", "net_raise", "net_zoom", "net_battery"]:
 		var path := NodePath(".:" + prop)
 		cfg.add_property(path)
 		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)

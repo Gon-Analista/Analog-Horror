@@ -45,6 +45,12 @@ func run_smoke(main: Node) -> void:
 		print("SMOKE done, %d failed" % _fails)
 		get_tree().quit(1 if _fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--controls-only"):  # dev: crouching, the zoom of the camcorder
+		await _check_controls(player, entity)
+		print("SMOKE done, %d failed" % _fails)
+		get_tree().quit(1 if _fails > 0 else 0)
+		return
+	await _check_controls(player, entity)
 	_check_generation()
 	entity.wits.cunning = false  # (it comes head on in the checks of its other ways; _check_wits)
 
@@ -841,6 +847,84 @@ func _check(what: String, ok: bool, detail: String) -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+
+
+## Real key and mouse events: C and Ctrl both crouch and stand up; with the
+## camcorder up the wheel and its button zoom, and what the host counts as
+## in the frame narrows with it.
+func _check_controls(player: Player, entity: Entity) -> void:
+	var mouse := Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var pressed: Array[bool] = []
+	for key: Key in [KEY_CTRL, KEY_CTRL, KEY_C, KEY_CTRL]:
+		for down: bool in [true, false]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			ev.keycode = key
+			ev.ctrl_pressed = down and key == KEY_CTRL
+			ev.pressed = down
+			Input.parse_input_event(ev)
+			await _wait(0.05)
+		pressed.append(player.crouching)
+	_check("Ctrl crouches and stands up, like C", pressed == [true, false, true, false], str(pressed))
+
+	var cam := player.camcorder
+	await _mouse(MOUSE_BUTTON_WHEEL_UP)
+	await _wait(0.2)
+	_check("the wheel does nothing with the camcorder down", cam.zoom == 0.0, "zoom %.2f" % cam.zoom)
+	cam.force_held = true
+	await _wait(Tuning.CAMCORDER_RAISE_TIME + 0.2)
+	var wide := player.camera.fov
+	await _mouse(MOUSE_BUTTON_WHEEL_UP)
+	await _mouse(MOUSE_BUTTON_WHEEL_UP)
+	await _wait(Tuning.ZOOM_TIME + 0.1)
+	var two := cam.zoom
+	await _mouse(MOUSE_BUTTON_WHEEL_DOWN)
+	await _wait(Tuning.ZOOM_TIME + 0.1)
+	_check("the wheel zooms the camcorder in and out", is_equal_approx(two, Tuning.ZOOM_STEP * 2.0) and is_equal_approx(cam.zoom, Tuning.ZOOM_STEP), "%.2f then %.2f" % [two, cam.zoom])
+	await _mouse(MOUSE_BUTTON_MIDDLE, [true])
+	await _mouse(MOUSE_BUTTON_WHEEL_DOWN)  # (the notch it turns while you press it)
+	await _mouse(MOUSE_BUTTON_MIDDLE, [false])
+	await _wait(Tuning.ZOOM_TIME + 0.1)
+	var closer := tan(deg_to_rad(wide * 0.5)) / tan(deg_to_rad(player.camera.fov * 0.5))
+	_check("its button goes all the way in", cam.zoom == 1.0 and absf(closer - Tuning.ZOOM_MAX) < 0.05 and player.net_zoom == 1.0, "zoom %.2f, %.2f times closer" % [cam.zoom, closer])
+	# What the host makes of a guest's frame, from what they send.
+	var view := Transform3D(Basis(), Vector3.ZERO)
+	var aside := Vector3(2.5, 0.0, -5.0)
+	player.is_local = false
+	player.net_raise = 1.0
+	var in_close := entity._in_frame(player, view, aside)
+	var flash_close := entity._in_flash(player, view, aside)
+	player.net_zoom = 0.0
+	var in_wide := entity._in_frame(player, view, aside)
+	player.is_local = true
+	_check("zoomed in, the host counts a narrower frame, and the flash is as wide", in_wide and not in_close and flash_close, "wide=%s close=%s flash=%s" % [in_wide, in_close, flash_close])
+	await _mouse(MOUSE_BUTTON_MIDDLE)
+	await _wait(Tuning.ZOOM_TIME + 0.1)
+	var out := cam.zoom
+	await _mouse(MOUSE_BUTTON_MIDDLE)
+	await _wait(Tuning.ZOOM_TIME + 0.1)
+	cam.force_held = false
+	await _wait(Tuning.ZOOM_TIME + 0.1)
+	_check("pressed again it goes back out, and lowering it too", out == 0.0 and cam.zoom == 0.0 and is_equal_approx(player.camera.fov, Settings.fov), "out %.2f lowered %.2f fov %.1f" % [out, cam.zoom, player.camera.fov])
+	Input.mouse_mode = mouse
+
+
+func _mouse(button: MouseButton, presses: Array[bool] = [true, false]) -> void:
+	for down in presses:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = button
+		ev.pressed = down
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.parse_input_event(ev)
+		else:  # (headless there is no mouse to capture: what the button is mapped to)
+			for action: String in Controls.MOUSE:
+				if InputMap.event_is_action(ev, action):
+					var act := InputEventAction.new()
+					act.action = action
+					act.pressed = down
+					Input.parse_input_event(act)
+		await _wait(0.03)
 
 
 ## The small sounds: the lamp over you hums, the Visita's body is heard

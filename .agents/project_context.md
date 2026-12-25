@@ -147,7 +147,8 @@ Fusión de las tres direcciones propuestas: **«Solo la cámara la ve»** + **la
 ## Interfaz e interacciones
 
 - HUD mínimo: un punto de mira, el aviso de interacción y mensajes breves. Todo lo demás es diegético (visor, televisión).
-- Controles: WASD, ratón, **clic derecho mantenido = cámara**, F linterna, E usar, R recargar batería, Shift correr, C agacharse, F3 datos de rendimiento, F11 pantalla completa, R reintentar al final.
+- Controles: WASD, ratón, **clic derecho mantenido = cámara**, con ella en alto rueda = zoom y botón central = zoom entero / fuera, F linterna, E usar, R recargar batería, Shift correr, C o Ctrl agacharse (alterna), F3 datos de rendimiento, F11 pantalla completa, R reintentar al final.
+- **Zoom de la cámara (2026-12-25, usuario):** hasta 3x (`Tuning.ZOOM_*`, `Camcorder.zoom`, replicado en `net_zoom`). Al bajarla vuelve a gran angular. El ratón gira más despacio con zoom. Con zoom el encuadre es más estrecho también para el anfitrión: la Visita solo se queda quieta si sale en la imagen. El flash alumbra igual de ancho. Prueba: `--smoke --controls-only`.
 - Las pantallas de intro y de final forman parte de la ficción (tarjeta de fecha, «SIN SEÑAL», «CINTA RECUPERADA»).
 
 ## Lore

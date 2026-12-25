@@ -143,7 +143,7 @@ msgstr ""
 msgid "Solo el anfitrión puede crear bots"
 msgstr ""
 
-#: scripts/core/run.gd:1033 scripts/main.gd:273 scripts/ui/menu.gd:303
+#: scripts/core/run.gd:1033 scripts/main.gd:278 scripts/ui/menu.gd:303
 msgid "Bot %d"
 msgstr ""
 
@@ -463,27 +463,27 @@ msgstr ""
 msgid "[V]"
 msgstr ""
 
-#: scripts/ui/inventory_ui.gd:158
+#: scripts/ui/inventory_ui.gd:159
 msgid "TAB · inventario"
 msgstr ""
 
-#: scripts/ui/inventory_ui.gd:183
+#: scripts/ui/inventory_ui.gd:184
 msgid "INVENTARIO"
 msgstr ""
 
-#: scripts/ui/inventory_ui.gd:191
+#: scripts/ui/inventory_ui.gd:192
 msgid "EN LAS MANOS"
 msgstr ""
 
-#: scripts/ui/inventory_ui.gd:197
+#: scripts/ui/inventory_ui.gd:198
 msgid "IZQUIERDA"
 msgstr ""
 
-#: scripts/ui/inventory_ui.gd:197
+#: scripts/ui/inventory_ui.gd:198
 msgid "DERECHA"
 msgstr ""
 
-#: scripts/ui/inventory_ui.gd:200
+#: scripts/ui/inventory_ui.gd:201
 msgid "Arrastra para cambiar · TAB: cerrar"
 msgstr ""
 
@@ -696,7 +696,7 @@ msgid "CONTROLES Y ACCESIBILIDAD"
 msgstr ""
 
 #: scripts/ui/menu.gd:668
-msgid "WASD moverse · RATÓN mirar · SHIFT correr\nC agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"
+msgid "WASD moverse · RATÓN mirar · SHIFT correr\nC / CTRL agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · RUEDA zoom · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"
 msgstr ""
 
 #: scripts/ui/menu.gd:692
@@ -819,7 +819,7 @@ msgstr ""
 msgid "sin aliento"
 msgstr ""
 
-#: scripts/ui/pilot_hud.gd:117 scripts/ui/viewfinder.gd:100
+#: scripts/ui/pilot_hud.gd:117 scripts/ui/viewfinder.gd:108
 msgid "CINTAS %d/%d"
 msgstr ""
 
@@ -959,15 +959,15 @@ msgstr ""
 msgid "FLASH"
 msgstr ""
 
-#: scripts/ui/viewfinder.gd:88
+#: scripts/ui/viewfinder.gd:96
 msgid "CÁMARA DE %s"
 msgstr ""
 
-#: scripts/ui/viewfinder.gd:92
+#: scripts/ui/viewfinder.gd:100
 msgid "CINTAS %d/%d · clic: otra cámara"
 msgstr ""
 
-#: scripts/ui/viewfinder.gd:99
+#: scripts/ui/viewfinder.gd:107
 msgid "SIN BATERÍA"
 msgstr ""
 

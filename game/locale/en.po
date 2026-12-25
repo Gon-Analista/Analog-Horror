@@ -143,7 +143,7 @@ msgstr "%s is gone"
 msgid "Solo el anfitrión puede crear bots"
 msgstr "Only the host can add bots"
 
-#: scripts/core/run.gd:1033 scripts/main.gd:273 scripts/ui/menu.gd:303
+#: scripts/core/run.gd:1033 scripts/main.gd:278 scripts/ui/menu.gd:303
 msgid "Bot %d"
 msgstr "Bot %d"
 
@@ -463,27 +463,27 @@ msgstr "IT HEARS YOU"
 msgid "[V]"
 msgstr "[V]"
 
-#: scripts/ui/inventory_ui.gd:158
+#: scripts/ui/inventory_ui.gd:159
 msgid "TAB · inventario"
 msgstr "TAB · inventory"
 
-#: scripts/ui/inventory_ui.gd:183
+#: scripts/ui/inventory_ui.gd:184
 msgid "INVENTARIO"
 msgstr "INVENTORY"
 
-#: scripts/ui/inventory_ui.gd:191
+#: scripts/ui/inventory_ui.gd:192
 msgid "EN LAS MANOS"
 msgstr "IN YOUR HANDS"
 
-#: scripts/ui/inventory_ui.gd:197
+#: scripts/ui/inventory_ui.gd:198
 msgid "IZQUIERDA"
 msgstr "LEFT"
 
-#: scripts/ui/inventory_ui.gd:197
+#: scripts/ui/inventory_ui.gd:198
 msgid "DERECHA"
 msgstr "RIGHT"
 
-#: scripts/ui/inventory_ui.gd:200
+#: scripts/ui/inventory_ui.gd:201
 msgid "Arrastra para cambiar · TAB: cerrar"
 msgstr "Drag to swap · TAB: close"
 
@@ -696,8 +696,8 @@ msgid "CONTROLES Y ACCESIBILIDAD"
 msgstr "CONTROLS & ACCESSIBILITY"
 
 #: scripts/ui/menu.gd:668
-msgid "WASD moverse · RATÓN mirar · SHIFT correr\nC agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"
-msgstr "WASD move · MOUSE look · SHIFT run\nC crouch · E use · F flashlight · R batteries\nRIGHT CLICK camera · LEFT CLICK flash\nTAB inventory · V talk · ESC pause"
+msgid "WASD moverse · RATÓN mirar · SHIFT correr\nC / CTRL agacharse · E usar · F linterna · R pilas\nCLIC DCHO cámara · RUEDA zoom · CLIC IZQ flash\nTAB inventario · V hablar · ESC pausa"
+msgstr "WASD move · MOUSE look · SHIFT run\nC / CTRL crouch · E use · F flashlight · R batteries\nRIGHT CLICK camera · WHEEL zoom · LEFT CLICK flash\nTAB inventory · V talk · ESC pause"
 
 #: scripts/ui/menu.gd:692
 msgid "UN JUEGO DE"
@@ -819,7 +819,7 @@ msgstr "THE FLASH BLINDS YOU!"
 msgid "sin aliento"
 msgstr "out of breath"
 
-#: scripts/ui/pilot_hud.gd:117 scripts/ui/viewfinder.gd:100
+#: scripts/ui/pilot_hud.gd:117 scripts/ui/viewfinder.gd:108
 msgid "CINTAS %d/%d"
 msgstr "TAPES %d/%d"
 
@@ -959,15 +959,15 @@ msgstr "Tapes they took: %d/%d · %s"
 msgid "FLASH"
 msgstr "FLASH"
 
-#: scripts/ui/viewfinder.gd:88
+#: scripts/ui/viewfinder.gd:96
 msgid "CÁMARA DE %s"
 msgstr "%s'S CAMERA"
 
-#: scripts/ui/viewfinder.gd:92
+#: scripts/ui/viewfinder.gd:100
 msgid "CINTAS %d/%d · clic: otra cámara"
 msgstr "TAPES %d/%d · click: other camera"
 
-#: scripts/ui/viewfinder.gd:99
+#: scripts/ui/viewfinder.gd:107
 msgid "SIN BATERÍA"
 msgstr "NO BATTERY"
 

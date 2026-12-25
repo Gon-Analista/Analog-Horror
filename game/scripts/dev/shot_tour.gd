@@ -15,6 +15,10 @@ func run_tour(main: Node, dir: String) -> void:
 	var level: Level = run.level
 	entity.set_physics_process(false)
 	_print_map(level.layout)
+	if OS.get_cmdline_user_args().has("--zoom-only"):  # dev: the lens of the camcorder
+		await zoom_shots(main, dir)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--scare-only"):  # dev: being taken, frame by frame
 		await scare_shots(main, dir)
 		get_tree().quit()
@@ -656,6 +660,37 @@ func _clean_shot(main: Node, dir: String, shot_name: String) -> void:
 	await get_tree().process_frame
 	await _shot(dir, shot_name)
 	post.visible = true
+
+
+## The camcorder's lens on something at the end of a corridor: wide, half
+## way and all the way in.
+##   godot --path game -- --shots <dir> --zoom-only
+func zoom_shots(main: Node, dir: String) -> void:
+	var player: Player = main.player
+	var entity: Entity = main.entity
+	var level: Level = main.run.level
+	entity.set_physics_process(false)
+	entity.quiet = true
+	entity.state = Entity.State.STALKING
+	var space := entity.get_world_3d().direct_space_state
+	for c: Vector3i in level.layout.distances(level.layout.nearest_walkable(Vector3i(1, 0, 1))).keys():
+		var far := c + Vector3i(0, 0, 8)
+		if c.y != 0 or not level.layout.is_walkable(far) \
+				or not entity._clear(space, level.center(c) + Vector3.UP * 1.4, level.center(far) + Vector3.UP * 1.4) \
+				or not entity._clear(space, level.center(c) + Vector3.UP * 0.4, level.center(far) + Vector3.UP * 0.4):
+			continue
+		player.global_position = level.center(c)
+		player.set_view(PI, 0.0)
+		player.camcorder.force_held = true
+		entity.global_position = level.center(far)
+		entity.net_pos = entity.global_position
+		await _wait(1.0)
+		for z: float in [0.0, 0.5, 1.0]:
+			player.camcorder._zoom_goal = z
+			await _wait(Tuning.ZOOM_TIME + 0.5)
+			await _shot(dir, "zoom_%d" % int(z * 100.0))
+		return
+	print("ZOOM shots: no room for it")
 
 
 ## The moment before it strikes (Entity.face_clear): running at you, at a few

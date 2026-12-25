@@ -13,15 +13,16 @@ extends Entity
 ##           Framed with the camcorder for a moment he turns to the wall and
 ##           is gone for a while (TURN, WALL): looked at through a machine he
 ##           obeys. Turn round without it and look at him (`_eyes_on`)...
-##   SCREAM  ...and he screams, with everybody hearing it: a few seconds'
-##           start, and then
-##   CHASE   he runs, faster than you can, his steps shaking the floor, and
-##           he knows where you are: a hiding place is no use (he pulls you
-##           out). What saves you is a door shut in his face (he beats it
-##           down, DOOR_TIME), the camcorder's flash with him on top of you
-##           (FLASH_REACH: from further it does nothing), a friend who looks
-##           at him with their own eyes (he leaves you for them), or running
-##           until he tires.
+##   SCREAM  ...and he screams, with everybody hearing it, and stands there
+##           stamping, each time sooner: the start he gives you, and then
+##   CHASE   he runs, faster than the Visita ever does, his steps shaking the
+##           floor. No machine is any use now, neither the camcorder nor its
+##           flash. Only being hidden saves you, and only if you were already
+##           hidden when he set off, and not in the room he was in (`_blind`):
+##           he comes through looking for you and gives up. Hide later, or
+##           under his nose, and he pulls you out. A door shut in his face
+##           costs him DOOR_TIME, no more; a friend who looks at him with
+##           their own eyes takes him off you, and has him.
 ##   Caught, you do not die: he drags you to the Cara B (CaraB, Run).
 ## Between hunts he is where he was put: against some wall far away, his
 ## back to you. You can look at his back. Do not touch him.
@@ -54,16 +55,24 @@ const LOOK_CONE := 0.82
 const LOOK_RANGE := 17.0
 const LOOK_DARK := 4.0
 const LOOK_TIME := 0.32
-## The start he gives you, and the run (a sprint is 4.2).
-const SCREAM_TIME := 2.5
-const RELAY_SCREAM := 0.9
-const RUN_SPEED := 5.7
-const SPEED_PER_TAPE := 0.05
-const RUN_TIME := 13.0
-const RELAY_TIME := 8.0
+## The start he gives you (CastigadoAnim.STAMPS), and the run: a sprint is
+## 4.2, and the Visita after you, furious and with every tape, 8.8. He does
+## not tire: RUN_TIME is only so that nothing lasts for ever.
+const SCREAM_TIME := 6.0
+const RELAY_SCREAM := 4.0
+const RUN_SPEED := 7.2
+const SPEED_PER_TAPE := 0.15
+const SPEED_RAGE := 1.0
+const RUN_TIME := 45.0
 const RELAY_COOL := 3.0
 const DOOR_TIME := 1.6
-const FLASH_REACH := 4.5
+## You were hidden in time: he looks for you this long at most, stopping to
+## listen; out of your hiding place this near him (steps), he has you again.
+const SEARCH_TIME := 16.0
+const LISTEN_TIME := 2.4
+const NOTICE := 12
+## Whoever he runs into meanwhile.
+const MEET := 3.0
 const CATCH := 1.0
 ## Quiet between hunts (less in company, much less with all the tapes), and
 ## after taking someone.
@@ -106,7 +115,10 @@ var _next_step := 0.0
 var _framed := 0.0
 var _eyes := {}  # Player -> seconds looking at him
 var _left := 0.0  # of the phase
-var _run_for := 0.0  # (what was left of the run when he changed prey)
+var _blind := false  # (his prey was hidden before he set off)
+var _stops: Array[Vector3] = []  # where he looks for them
+var _listening := 0.0
+var _stamps := 0  # of his start, heard here
 var _relay_in := 0.0
 var _door_t := 0.0
 var _touched := 0.0
@@ -146,8 +158,9 @@ func _ready() -> void:
 	voice.unit_size = 5.0
 	voice.max_distance = 60.0
 	steps.stream = Sfx.get_stream("cas_step")
-	steps.unit_size = 5.0
-	steps.max_distance = 45.0
+	steps.unit_size = 10.0
+	steps.max_distance = 80.0
+	steps.max_polyphony = 4  # (one on top of the last: the echo is not cut)
 	# Running: what is under his steps.
 	_heart = AudioStreamPlayer3D.new()
 	_heart.stream = Sfx.get_stream("cas_chase", true)
@@ -195,7 +208,7 @@ func hint(_pos: Vector3) -> void:
 
 func speed() -> float:
 	var s := RUN_SPEED + SPEED_PER_TAPE * tapes
-	return s + 0.35 if enraged else s
+	return s + SPEED_RAGE if enraged else s
 
 
 ## Someone the Cara B has given back.
@@ -205,12 +218,10 @@ func forgive(p: Player) -> void:
 
 # --- the flash ----------------------------------------------------------------------
 
-## Stalking, it is a picture of him like any other: he turns round. Running,
-## only right in his face. Against his wall, it wakes him.
+## Stalking, it is a picture of him like any other: he turns round. Against
+## his wall, it wakes him. Once he has screamed, nothing.
 func flash_hits(p: Player) -> bool:
-	if state != State.STALKING or phase in [Phase.TURN, Phase.SCREAM] or not super.flash_hits(p):
-		return false
-	return phase != Phase.CHASE or p.global_position.distance_to(global_position) <= FLASH_REACH
+	return state == State.STALKING and phase in [Phase.WALL, Phase.STALK] and super.flash_hits(p)
 
 
 func flashed(p: Player) -> void:
@@ -221,9 +232,8 @@ func flashed(p: Player) -> void:
 	_obey("el flash de %s le da en la cara" % p.display_name)
 
 
-func flash_missed(p: Player) -> void:
-	if phase == Phase.CHASE and state == State.STALKING and not p.away:
-		_flinch_fx.rpc()
+func flash_missed(_p: Player) -> void:
+	pass
 
 
 # --- the catch -------------------------------------------------------------------------
@@ -593,7 +603,7 @@ func _scream_at(p: Player, why: String, long := true) -> void:
 	_framed = 0.0
 	pounding = false
 	look = CastigadoModel.Pose.SCREAM
-	_left = (SCREAM_TIME if long else RELAY_SCREAM) * (0.75 if enraged else 1.0)
+	_left = SCREAM_TIME if long else RELAY_SCREAM
 	_face_to(p.global_position)
 	_go_phase(Phase.SCREAM, Mode.STALK, why)
 	_yell.rpc("cas_scream" if long else "cas_relay")
@@ -603,10 +613,45 @@ func _scream_at(p: Player, why: String, long := true) -> void:
 func _run() -> void:
 	_go_phase(Phase.CHASE, Mode.CHASE, "corre a por %s" % target.display_name)
 	look = CastigadoModel.Pose.RUN
-	_left = _run_for if _run_for > 0.0 else RUN_TIME + (3.0 if enraged else 0.0)
-	_run_for = 0.0
+	_left = RUN_TIME
 	_relay_in = RELAY_COOL
 	_door_t = 0.0
+	var spot := _spot_of(target)
+	_blind = spot != null and not in_sight(spot, global_position)
+	if _blind:
+		_note(events, "no sabe dónde está %s" % target.display_name)
+		_left = SEARCH_TIME
+		_listening = 0.0
+		_stops = _places_to_look(spot)
+		target_id = 0  # (his eyes are on nobody)
+
+
+## Is that hiding place in the same room as `at`? (A corridor goes all the
+## way round the school: there, only if there is nothing between.)
+func in_sight(spot: HideSpot, at: Vector3) -> bool:
+	var cell := level.nearest_walkable(level.cell_of(at))
+	var room := level.layout.room_at(cell)
+	if room >= 0 and room != level.layout.room_at(spot.access):
+		return false
+	if room >= 0 and level.layout.room_type_at(cell) != "hall":
+		return true
+	return _clear(get_world_3d().direct_space_state, at + Vector3.UP * 1.9, level.center(spot.access) + Vector3.UP)
+
+
+## Through the room they are in, near enough to be heard breathing, and on to
+## some other.
+func _places_to_look(spot: HideSpot) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var around := level.layout.distances(spot.access, "U")
+	for span: Array in [[2, 4], [9, 16]]:
+		var cells: Array[Vector3i] = []
+		for c: Vector3i in around:
+			if int(around[c]) >= span[0] and int(around[c]) <= span[1] and level.is_walkable(c) and not level.char_at(c) in ["D", "U", "X"] \
+					and (level.layout.room_at(c) == level.layout.room_at(spot.access)) == out.is_empty():
+				cells.append(c)
+		if not cells.is_empty():
+			out.append(level.center(cells[_rng.randi() % cells.size()]))
+	return out
 
 
 func _hunt(here: Array[Player], delta: float) -> void:
@@ -614,18 +659,28 @@ func _hunt(here: Array[Player], delta: float) -> void:
 	if target == null or not target in here:
 		_obey("ya no está")
 		return
-	if _left <= 0.0:
-		_obey("se cansa")
+	if _left <= 0.0 or (_blind and _stops.is_empty()):
+		_obey("no le encuentra" if _blind else "se cansa")
 		return
 	# A friend looks at him: he is theirs.
 	if _relay_in <= 0.0:
 		for p in here:
-			if p != target and float(_eyes.get(p, 0.0)) >= LOOK_TIME:
-				_run_for = maxf(_left, RELAY_TIME)
+			if p != target and not p.is_hidden() and float(_eyes.get(p, 0.0)) >= LOOK_TIME:
 				_scream_at(p, "%s le mira: cambia de presa" % p.display_name, false)
 				return
+	if _blind:
+		_look_for(here, delta)
+		return
 	var spot := _spot_of(target)
-	var goal := level.center(spot.access) if spot else target.global_position
+	_go(level.center(spot.access) if spot else target.global_position, delta)
+	var d := target.global_position - global_position
+	var reach := 1.7 if spot else CATCH
+	if absf(d.y) < 1.2 and Vector2(d.x, d.z).length() < reach and not pounding \
+			and (spot or _clear(get_world_3d().direct_space_state, global_position + Vector3.UP * 1.1, target.global_position + Vector3.UP * (0.7 if target.net_crouch else 1.1))):
+		caught.emit(target)
+
+
+func _go(goal: Vector3, delta: float) -> void:
 	look = CastigadoModel.Pose.RUN
 	var before := global_position
 	_walk(goal, speed() * delta, delta)
@@ -634,12 +689,35 @@ func _hunt(here: Array[Player], delta: float) -> void:
 		_facing = moved.normalized()
 		yaw = atan2(_facing.x, _facing.z) + PI
 	elif not pounding:
-		_face_to(target.global_position)
-	var d := target.global_position - global_position
-	var reach := 1.7 if spot else CATCH
-	if absf(d.y) < 1.2 and Vector2(d.x, d.z).length() < reach and not pounding \
-			and (spot or _clear(get_world_3d().direct_space_state, global_position + Vector3.UP * 1.1, target.global_position + Vector3.UP * (0.7 if target.net_crouch else 1.1))):
-		caught.emit(target)
+		_face_to(goal)
+
+
+## He set off with nobody to be seen: from one place to the next, listening
+## at each. Whoever is out where he can see or hear them, he has.
+func _look_for(here: Array[Player], delta: float) -> void:
+	var space := get_world_3d().direct_space_state
+	for p in here:
+		if p.is_hidden() or _immune.has(p):
+			continue
+		var d := p.global_position.distance_to(global_position)
+		var sees := _clear(space, global_position + Vector3.UP * 1.9, p.global_position + Vector3.UP)
+		if (sees and d < MEET) or (p == target and (sees or level.layout.distances(level.nearest_walkable(level.cell_of(global_position)), "U").get(
+				level.nearest_walkable(level.cell_of(p.global_position)), 999) <= NOTICE)):
+			_blind = false
+			target = p
+			target_id = p.peer_id
+			_left = RUN_TIME
+			_note(events, "da con %s" % p.display_name)
+			return
+	if _listening > 0.0:
+		_listening -= delta
+		look = CastigadoModel.Pose.LURK
+		if _listening <= 0.0:
+			_stops.pop_front()
+		return
+	_go(_stops[0], delta)
+	if _flat(_stops[0] - global_position).length() < 0.2:
+		_listening = LISTEN_TIME
 
 
 func _walk(goal_pos: Vector3, dist: float, delta: float) -> void:
@@ -661,6 +739,16 @@ func _walk(goal_pos: Vector3, dist: float, delta: float) -> void:
 		_path.pop_front()
 	if not _path.is_empty() and _shut_door(_path[0], delta):
 		return
+	# (As fast as he is, a step can be past this cell's middle.)
+	while _path.size() > 1 and level.door_at(_path[1]) == null:
+		var there := level.center(_path[0])
+		there.y = global_position.y
+		var left := global_position.distance_to(there)
+		if left > dist:
+			break
+		global_position = there
+		dist -= left
+		_path.pop_front()
 	var dest := goal_pos if _path.is_empty() else level.center(_path[0])
 	if _path.is_empty() and not level.is_walkable(level.cell_of(goal_pos)):
 		dest = level.center(level.nearest_walkable(level.cell_of(goal_pos)))
@@ -708,12 +796,6 @@ func _go_phase(ph: Phase, m: Mode, why: String) -> void:
 
 
 # --- every machine: what happens ------------------------------------------------------------------
-
-## A flash that does not reach him, running: his face away from it, no more.
-@rpc("authority", "call_local", "reliable")
-func _flinch_fx() -> void:
-	_rig.flinch = 1.0
-
 
 ## Nearer: a shoe on the floor behind you; from close, him (he never speaks:
 ## a sob held behind the teeth, nails on the wall); and the camcorder in the
@@ -785,10 +867,9 @@ func _process(delta: float) -> void:
 	_rig.rotation.y = yaw if state == State.FEEDING or phase == Phase.STALK else lerp_angle(_rig.rotation.y, yaw, minf(1.0, delta * (5.0 if phase == Phase.TURN else 10.0)))
 	var moved := _flat(global_position - _prev_pos).length() / maxf(delta, 0.0001)
 	_prev_pos = global_position
-	_shown_speed = lerpf(_shown_speed, minf(moved, 8.0), minf(1.0, delta * 8.0)) if running else 0.0
+	_shown_speed = lerpf(_shown_speed, minf(moved, 10.0), minf(1.0, delta * 8.0)) if running else 0.0
 	var prey := _prey()
 	_rig.watch = prey.camera.global_position if prey else Vector3.INF
-	_rig.flinch = maxf(0.0, _rig.flinch - delta * 2.6)
 	_show_heed(delta)
 	_rig.near = clampf((step_n - 1) / float(GAPS.size() - 2), 0.0, 1.0) if phase == Phase.STALK else 0.0
 	_rig.drive(look, _shown_speed, delta)
@@ -805,8 +886,10 @@ func _process(delta: float) -> void:
 		breath = [-60.0, -16.0, -10.0, -5.0, 0.0, 5.0][clampi(step_n, 0, 5)]
 	elif phase == Phase.WALL:
 		breath = -14.0
+	elif hunting and phase == Phase.CHASE and look == CastigadoModel.Pose.LURK:
+		breath = 4.0  # (in the room where you are hiding)
 	jingle.volume_db = move_toward(jingle.volume_db, breath, delta * 40.0)
-	var heart := 1.0 if running or (hunting and pounding) else -60.0
+	var heart := 1.0 if (running and look != CastigadoModel.Pose.LURK) or (hunting and pounding) else -60.0
 	_heart.volume_db = move_toward(_heart.volume_db, heart, delta * (90.0 if heart > -60.0 else 25.0))
 	if _heart.volume_db > -59.0 and not _heart.playing:
 		_heart.play()
@@ -816,11 +899,15 @@ func _process(delta: float) -> void:
 		_step_in -= delta * _shown_speed
 		if _step_in <= 0.0:
 			_step_in = CastigadoModel.STRIDE * 0.5
-			steps.pitch_scale = _rng.randf_range(0.9, 1.06)
-			steps.volume_db = 5.0
-			steps.play()
-			Sfx.heard("cas_step", global_position, 5.0, MAX_DB)
-			shake = maxf(shake, clampf(1.0 - d / 16.0, 0.0, 1.0))
+			_stomp(1.0, d)
+	if hunting and look == CastigadoModel.Pose.SCREAM:
+		# On the spot, each sooner than the last: when he will come.
+		var due := CastigadoAnim.STAMPS.filter(func(at: float) -> bool: return _rig.into() >= at).size()
+		if due > _stamps:
+			_stomp(float(due) / CastigadoAnim.STAMPS.size(), d)
+		_stamps = due
+	else:
+		_stamps = 0
 	if hunting and pounding:
 		_pound_in -= delta
 		if _pound_in <= 0.0:
@@ -828,6 +915,17 @@ func _process(delta: float) -> void:
 			Sfx.play_3d(level, global_position + Vector3.UP * 1.3, "cas_pound", 2.0, MAX_DB)
 			shake = maxf(shake, 0.6 * clampf(1.0 - d / 12.0, 0.0, 1.0))
 	_shake_view(me, delta)
+
+
+## A foot of his on the floor (`k`: 0..1, how hard), `d` metres from you.
+func _stomp(k: float, d: float) -> void:
+	var db := lerpf(3.0, 9.0, k)
+	steps.pitch_scale = _rng.randf_range(0.86, 1.0)
+	steps.volume_db = db
+	steps.play()
+	Sfx.heard("cas_step", global_position, db, MAX_DB)
+	_note(sounds, "pisada")
+	shake = maxf(shake, k * clampf(1.15 - d / 26.0, 0.0, 1.0))
 
 
 ## His head, a click at a time, over his shoulder to whoever looks at his

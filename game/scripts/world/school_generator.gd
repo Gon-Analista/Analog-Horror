@@ -24,6 +24,8 @@ const MAX_TAPES := HouseGenerator.MAX_TAPES
 ## the restroom.
 const FIXED: Array[String] = ["canteen", "classroom", "library", "classroom", "staff", "classroom", "office"]
 const POOL: Array[String] = ["classroom", "storage", "classroom", "office", "storage"]
+## Cells between a corridor's lockers.
+const LOCKER_EVERY := 10
 ## A window every so many cells of outer wall: the back corridor, the rooms.
 const WINDOWS_HALL := 4
 const WINDOWS_ROOM := 3
@@ -91,7 +93,8 @@ static func _try(p_seed: int, tapes: int) -> HouseLayout:
 	_assign_types(L, rng)
 	for i in L.rooms.size():
 		_furnish(L, i, rng)
-	HouseGenerator._hideouts_in_dead_ends(L, rng)
+	_hall_lockers(L, rng, spawn)
+	HouseGenerator._hideouts_in_dead_ends(L, rng, true)  # (the only thing that saves you from him: Castigado)
 	HouseGenerator._board_doors(L, rng, 1 + (1 if tapes >= 9 else 0), "U")
 	_add_windows(L, exit_x)
 	_add_lamps(L, rng, _side_of(Rect2i(spine_x, 3, 2, 1), w, flip).position.x, 1 if flip else w - 3)
@@ -316,6 +319,30 @@ static func _add_lamps(L: HouseLayout, rng: RandomNumberGenerator, spine_x: int,
 		if HouseGenerator._floor_char(L.char_at(c)):
 			var hall: bool = L.rooms[L.room_at(c)].type == "hall"
 			L.set_char(c, "l" if rng.randf() < (0.3 if hall else 0.35) else "L")
+
+
+## Lockers along the corridors, one every so often, never two in sight of each
+## other for long: from anywhere there is one round some corner.
+static func _hall_lockers(L: HouseLayout, rng: RandomNumberGenerator, spawn: Vector3i) -> void:
+	var cells: Array[Vector3i] = []
+	for z in L.depth:
+		for x in L.width:
+			var c := Vector3i(x, 0, z)
+			if L.room_type_at(c) == "hall" and HouseGenerator._next_to(L, c, "#") and _steps(c, spawn) > 2:
+				cells.append(c)
+	HouseGenerator._shuffle(cells, rng)
+	var put: Array[Vector3i] = []
+	for c in cells:
+		if put.all(func(o: Vector3i) -> bool: return _steps(c, o) >= LOCKER_EVERY) and HouseGenerator._try_place(L, L.room_at(c), [c], "w"):
+			# (Not leaving a pocket between it and the wall.)
+			if HouseLayout.DIRS.any(func(d: Vector2i) -> bool: return L.is_walkable(c + Vector3i(d.x, 0, d.y)) and L.neighbours(c + Vector3i(d.x, 0, d.y)).size() <= 1):
+				L.set_char(c, ".")
+			else:
+				put.append(c)
+
+
+static func _steps(a: Vector3i, b: Vector3i) -> int:
+	return absi(a.x - b.x) + absi(a.z - b.z)
 
 
 ## The entity's spot: a corner (or a stretch of bare wall) of the classroom

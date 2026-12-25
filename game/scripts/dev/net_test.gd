@@ -184,7 +184,7 @@ func _school(main: Node, run: Run, me: Player) -> void:
 	print("NETBOY role=%s phase=%s pose=%d target_is_guest=%s at=%s" % [Net.test_role, Castigado.Phase.keys()[boy.phase], boy.look, boy.target_id == guest.peer_id,
 			str(boy.global_position.snapped(Vector3.ONE))])
 	# (He gets there: the guest does not move.)
-	await _until(func() -> bool: return guest.away, 8.0)
+	await _until(func() -> bool: return guest.away, 14.0)  # (his start and the run)
 	await _wait(2.2)
 	print("NETDRAG role=%s away=%s alive=%s place=%s host_phase=%d" % [Net.test_role, guest.away, guest.alive, str(guest.global_position.snapped(Vector3(8, 8, 8))), run.phase])
 	if not hosting:
@@ -200,6 +200,7 @@ func _school(main: Node, run: Run, me: Player) -> void:
 	await _wait(1.5)
 	print("NETBACK role=%s away=%s alive=%s in_school=%s" % [Net.test_role, guest.away, guest.alive, guest.global_position.x < 200.0])
 	if hosting:
+		await _wait(0.6)  # (the guest's clock is behind: it has to have looked)
 		run._on_caught(guest)
 	await _until(func() -> bool: return guest.away, 4.0)
 	await _wait(3.0)

@@ -97,13 +97,14 @@ const FREEZE_HOLD := 3.0
 const ORDER_GAP := 2.5
 ## FIND: seconds she counts unseen, then to find her; close enough, in view.
 const FIND_COUNT := 10.0
-const FIND_TIME := 50.0
+const FIND_TIME := 35.0
+const FIND_SOLO := 5.0  # (more, alone)
 const FIND_REACH := 3.5
 ## QUIET, TAG (count, run), AD.
 const QUIET_TIME := 14.0
 const TAG_COUNT := 6.0
 const TAG_TIME := 22.0
-const AD_TIME := 18.0
+const AD_TIME := 15.0
 ## Marked: she knows where they are this long.
 const MARK_TIME := 20.0
 const HOLD_MAX := 2.0
@@ -720,7 +721,7 @@ func _find(alive: Array[Player], delta: float) -> void:
 	if game_phase == 0:
 		if game_left <= 0.0:
 			game_phase = 1
-			game_left = FIND_TIME + (10.0 if Net.is_solo() else 0.0)
+			game_left = FIND_TIME + (FIND_SOLO if Net.is_solo() else 0.0)
 		return
 	_giggle_in -= delta
 	if _giggle_in <= 0.0:

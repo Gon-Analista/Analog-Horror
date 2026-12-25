@@ -4,9 +4,11 @@ extends Control
 ## Presentadora's show on it, as subtitles, and the round on screen.
 ##   * Megafonía: one loudspeaker, one voice at a time. What is said is said
 ##     once and to its end; what comes meanwhile waits its turn (_queue).
-##     Silent until the first master is taken: that puts the show on the air
-##     (pr_hello). Then the speakers are the Presentadora's: what opens a round and her orders by name (from the
-##     host, through Presenter.spoke). «Canal 9 dice» is another voice, the
+##     The night begins with a man's notice that the station is closing
+##     (pr_close). The first master taken puts the show on the air (pr_hello):
+##     then the speakers are the Presentadora's, what opens a round and her
+##     orders by name (from the host, through Presenter.spoke). In the
+##     language of whoever plays (Sfx.spoken). «Canal 9 dice» is another voice, the
 ##     station's, and is missing from a trap.
 ##   * Right and wrong are the show's bell and buzzer, not words.
 ##   * Her giggle, hiding: from where she is, read if you are close enough.
@@ -15,6 +17,8 @@ extends Control
 
 const PA_DB := -4.0
 const LINE_TIME := 5.5
+## The closing notice: this long after you can move.
+const CLOSE_AFTER := 2.0
 ## You make out what she says into her own microphone this close.
 const NEAR := 16.0
 const HERS := Color(1.0, 0.62, 0.72)
@@ -30,6 +34,7 @@ var _said := {}
 var _queue: Array[Array] = []  # [key, who, says]
 var _clips: Array[String] = []  # what is left of the line being said
 var _clip_left := 0.0
+var _close_in := CLOSE_AFTER
 var _speaker: AudioStreamPlayer
 
 
@@ -69,6 +74,7 @@ func _label(top: float, bottom: float, size_px: int, color: Color) -> Label:
 func _process(delta: float) -> void:
 	if run == null:
 		return
+	_closing(delta)
 	_speak(delta)
 	_sub_left -= delta
 	_sub.modulate.a = move_toward(_sub.modulate.a, 1.0 if _sub_left > 0.0 else 0.0, delta * 3.0)
@@ -96,6 +102,16 @@ func banner_text() -> String:
 	if me and presenter.marked_ids.has(me.peer_id):
 		line = (line + "\n" if line != "" else "") + tr("HAS PERDIDO: VA A POR TI")
 	return line
+
+
+## «Channel 9 is closing»: once, as you come in, and only while nobody has
+## taken a master (whoever reads the intro longer than that has missed it).
+func _closing(delta: float) -> void:
+	if _close_in <= 0.0 or not run.local_player.input_enabled:
+		return
+	_close_in -= delta
+	if _close_in <= 0.0 and run.tapes_got == 0:
+		_say("pr_close")
 
 
 func _on_tapes(got: int, needed: int) -> void:
@@ -138,7 +154,7 @@ func _speak(delta: float) -> void:
 			_clips = clips_for(next[0], next[2])
 			_show(next[0], next[1], next[2])
 	if not _clips.is_empty():
-		_speaker.stream = Sfx.get_stream(_clips.pop_front())
+		_speaker.stream = Sfx.get_stream(Sfx.spoken(_clips.pop_front()))
 		_speaker.play()
 		_clip_left = _speaker.stream.get_length()
 		_sub_left = maxf(_sub_left, _clip_left)
@@ -163,6 +179,8 @@ func text_for(key: String, who := "", says := false) -> String:
 	if order in Presenter.ORDERS:
 		return tr("PRESENTADORA: «%s»") % order_text(order, who, says)
 	match key:
+		"pr_close":
+			return tr("PRESENTADOR: «Atención. Canal 9 va a cerrar. Deben retirarse.»")
 		"pr_hello":
 			return tr("PRESENTADORA: «Buenas noches, niños. Obedezcan solo si Canal 9 lo dice.»")
 		"pr_good":

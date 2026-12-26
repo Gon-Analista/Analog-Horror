@@ -1,11 +1,18 @@
 """Lost Signal releases: full builds on itch.io and patches inside the game.
 
+    python tools/release.py test                       # a zip to hand to a friend
     python tools/release.py full [--push] [--hidden]   # the base (itch.io)
     python tools/release.py patch 0.4.1 [--push] [--force]
     python tools/release.py status
     python tools/release.py broadcast "<es>" ["<en>"] [--push]   (no text: removes it)
     (python tools/release.py [--push] is still "full".)
 
+config/version between releases: never that of a published base. The updater
+  mounts the published patch over any build that carries its base's version,
+  so a newer build would run with old scripts in it (2026-12-25: night 3
+  opened the house, patch 0.4.5's main.gd over a build still called 0.4.4).
+test: the same build and zip as full, but nothing is published and the saved
+  base (what patches are made against) is not touched.
 full: every text translated (i18n.py --check), the version stamped into the
   .exe's properties, the "Windows Desktop" preset exported into a clean
   build/itch_windows/ (exe, pck, the Epic DLLs, README.txt; nothing else,
@@ -22,8 +29,8 @@ patch: exported with --export-patch against the base's pck (everything
   patch and the legacy ones stay; manifest.json with the notes of
   tools/release_notes.json. --push: git commit + push (otherwise only a local
   commit). Refuses if project.godot changed since the base (--force only for
-  changes with no effect at runtime); config/version never changes for a
-  patch (it names the base).
+  changes with no effect at runtime). config/version may be ahead of the
+  base: players keep their base's, a patch does not carry it.
 
 Godot is $GODOT or the copy on the Desktop; butler is $BUTLER or the one the
 itch app installed (already logged in: its credentials are never read or
@@ -321,8 +328,29 @@ def commit(message: str, push: bool) -> None:
 
 # --- commands -------------------------------------------------------------------------
 
+def cmd_test(_args) -> None:
+    ver = version()
+    published = {base_info(BASE).get("version")}
+    try:
+        import urllib.request
+        with urllib.request.urlopen(MANIFEST_URL + "?t=%d" % int(time.time()), timeout=8) as r:
+            m = json.loads(r.read().decode("utf-8"))
+        published |= {m.get("base")} | set(m.get("legacy") or {})
+    except OSError as e:
+        print("(the published manifest could not be read: %s)" % e)
+    if ver in published:
+        sys.exit("config/version is %s, a published base: the game would put its patch over this build. "
+                 "Raise config/version in game/project.godot first." % ver)
+    build(ver)
+    if not (GAME / "eos" / "credentials.cfg").exists():
+        print("WARNING: no game/eos/credentials.cfg on this computer: online rooms will not work in this build")
+
+
 def cmd_full(args) -> None:
     ver = version()
+    if not any(n.get("version") == ver for n in notes()):
+        sys.exit("tools/release_notes.json has no notes for %s: is it a release? For a build to try or to hand "
+                 "to a friend: release.py test" % ver)
     if not args.manifest_only:
         build(ver)
         save_base(ver)
@@ -372,9 +400,9 @@ def cmd_patch(args) -> None:
     if not info:
         sys.exit("no base in %s: make a full build first (release.py full)" % BASE)
     base = info["version"]
-    if version() != base:
-        sys.exit("config/version is %s but the base is %s: a patch never changes config/version" % (version(), base))
-    if not same_project(BASE / "project.godot", GAME / "project.godot", ignore_version=False) and not args.force:
+    if vkey(version()) < vkey(base):
+        sys.exit("config/version is %s, older than the base %s" % (version(), base))
+    if not same_project(BASE / "project.godot", GAME / "project.godot", ignore_version=True) and not args.force:
         sys.exit("project.godot changed since the base %s (autoloads, input, translations, export options...): "
                  "that needs a full build. --force only if the change has no effect at runtime." % base)
     if vkey(ver) <= vkey(base):
@@ -447,6 +475,7 @@ def main() -> None:
     pa.add_argument("version")
     pa.add_argument("--push", action="store_true")
     pa.add_argument("--force", action="store_true")
+    sub.add_parser("test", help="a zip to try or to hand to a friend: nothing is published, the base is not touched")
     sub.add_parser("status", help="the base and the published manifest")
     b = sub.add_parser("broadcast", help="a message from the GM (no text or --clear: removes it)")
     b.add_argument("es", nargs="?")
@@ -457,7 +486,7 @@ def main() -> None:
     if not argv or argv[0].startswith("--"):
         argv = ["full"] + argv  # (the old way: release.py [--push])
     args = p.parse_args(argv)
-    {"full": cmd_full, "patch": cmd_patch, "status": cmd_status, "broadcast": cmd_broadcast}[args.cmd](args)
+    {"test": cmd_test, "full": cmd_full, "patch": cmd_patch, "status": cmd_status, "broadcast": cmd_broadcast}[args.cmd](args)
 
 
 if __name__ == "__main__":

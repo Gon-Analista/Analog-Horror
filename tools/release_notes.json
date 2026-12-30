@@ -1,7 +1,12 @@
 [
   {"version": "0.5.0", "items": [
     {"t": "new", "es": "Segunda noche: los estudios de Canal 9. Recupera los másteres del programa.", "en": "Second night: Channel 9's studios. Recover the master tapes of the show."},
-    {"t": "new", "es": "La Presentadora: dirige un concurso con vosotros de concursantes. «Canal 9 dice», el escondite, silencio en el plató... Si pierdes, va a por ti.", "en": "The Hostess: she runs a game show with you as contestants. «Channel 9 says», hide-and-seek, quiet on set... Lose and she comes for you."}
+    {"t": "new", "es": "La Presentadora: dirige un concurso con vosotros de concursantes. «Canal 9 dice», el escondite, silencio en el plató... Si pierdes, va a por ti.", "en": "The Hostess: she runs a game show with you as contestants. «Channel 9 says», hide-and-seek, quiet on set... Lose and she comes for you."},
+    {"t": "new", "es": "Tercera noche: el colegio del barrio y el Castigado. No lo mires a simple vista. Si te atrapa, no mueres: te lleva a otro sitio.", "en": "Third night: the neighborhood school and the Punished Boy. Do not look at him with your own eyes. If he gets you, you do not die: he takes you somewhere else."},
+    {"t": "new", "es": "Las ventanas de la casa se abren y se cierran, la cámara tiene zoom (rueda) y también puedes agacharte con Ctrl.", "en": "The windows of the house open and close, the camera has a zoom (mouse wheel) and you can also crouch with Ctrl."},
+    {"t": "new", "es": "Sustos raros al pasar cerca de algunas cosas.", "en": "Rare scares when you walk past certain things."},
+    {"t": "up", "es": "La Visita, rehecha: estira el cuello hasta dos salas, te embosca, aprende y deja huellas de hollín.", "en": "The Visitor, remade: she stretches her neck up to two rooms away, ambushes you, learns and leaves sooty footprints."},
+    {"t": "up", "es": "Gráficos, casa, compañeros, objetos, menú y sonidos rehechos.", "en": "Graphics, house, teammates, items, menu and sounds remade."}
   ]},
   {"version": "0.4.5", "items": [
     {"t": "fix", "es": "Con 3 o más jugadores, uno veía la partida por los ojos de otro.", "en": "With 3 or more players, one of them saw the game through someone else's eyes."}
